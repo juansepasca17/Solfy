@@ -5,6 +5,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Subir el instalador a esta release ya existente (vX.Y.Z), compilando desde la rama elegida'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -92,6 +97,18 @@ jobs:
             gh release create "${GITHUB_REF_NAME}" app/dist/Solfy-Setup-*.exe app/dist/SHA256SUMS.txt \
               --title "Solfy ${GITHUB_REF_NAME}" --notes-file RELEASE_NOTES.md
           fi
+
+      - name: Subir a una release existente (ejecución manual con release_tag)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event.inputs.release_tag != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          APP=$(node -p "require('./app/package.json').version")
+          [ "v$APP" = "$TAG" ] || { echo "app/package.json ($APP) no coincide con $TAG"; exit 1; }
+          gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" app/dist/Solfy-Setup-*.exe app/dist/SHA256SUMS.txt --clobber
 
       - name: Artefacto (ejecución manual)
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
