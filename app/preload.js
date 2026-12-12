@@ -1,11 +1,14 @@
 'use strict';
 // Puente mínimo entre la interfaz y el proceso principal. La interfaz no tiene acceso a Node.
+// La interfaz solo conoce `window.solfy`: en Android lo crea android/bridge.js con la misma forma.
 
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('solfy', {
+  platform: { name: 'pc', canProcess: true, canExportPackage: true },
+  mediaUrl: (id, file) => `app://solfy/media/${encodeURIComponent(id)}/${encodeURIComponent(file)}`,
   library: {
     list: invoke('library:list'),
     load: invoke('library:load'),
@@ -18,7 +21,11 @@ contextBridge.exposeInMainWorld('solfy', {
     remove: invoke('library:delete'),
     rename: invoke('library:rename'),
     exportMidi: invoke('library:exportMidi'),
+    exportMusicXml: invoke('library:exportMusicXml'),
+    exportPackage: invoke('library:exportPackage'),
+    exportAllPackages: invoke('library:exportAllPackages'),
   },
+  backup: { export: invoke('backup:export'), import: invoke('backup:import') },
   engine: {
     cancel: invoke('engine:cancel'),
     setDevice: invoke('engine:setDevice'),

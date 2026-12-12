@@ -1,0 +1,5 @@
+Signalsmith Stretch (JS/WASM release, npm "signalsmith-stretch" 1.3.2)
+https://signalsmith-audio.co.uk/code/stretch/
+License: MIT (as declared by the package).
+
+Used by Solfy to change the pitch of the instrumental track without changing its speed.

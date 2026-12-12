@@ -33,6 +33,18 @@ function toast(msg) {
 initTheme(settings.theme);
 setNotation(settings.notation);
 
+// ---------- plataforma (PC o celular) ----------
+// El PC procesa MP3; el celular solo abre paquetes .solfy y MIDI (ver android/bridge.js).
+const platform = window.solfy.platform || { name: 'pc', canProcess: true, canExportPackage: true };
+document.documentElement.dataset.platform = platform.name;
+document.querySelectorAll('[data-platform="process"]').forEach((el) => (el.hidden = !platform.canProcess));
+document.querySelectorAll('[data-platform="noprocess"]').forEach((el) => (el.hidden = platform.canProcess));
+document.querySelectorAll('[data-platform="export"]').forEach((el) => (el.hidden = !platform.canExportPackage));
+if (!platform.canProcess) {
+  $('#set-device').closest('label').hidden = true;
+  $('#gpu-info').hidden = true;
+}
+
 // ---------- navegación ----------
 let current = 'library';
 function showView(name) {
@@ -47,6 +59,11 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 
 // ---------- práctica ----------
 const practice = new Practice({ toast, onResult: showResult });
+// estado de solo lectura del reproductor (pruebas automáticas y diagnóstico)
+window.__solfyStatus = () => {
+  const p = practice.player;
+  return { time: p.time, playing: p.playing, hasAudio: p.hasAudio, hasVoice: p.hasVoice, voiceTime: p.hasVoice ? p.voice.currentTime : null, rate: p.rate, shift: p.shiftSemitones, shiftActive: !!p.shiftActive, shiftLatency: p.shiftLatency };
+};
 
 async function openSong(id) {
   try {
@@ -95,8 +112,8 @@ async function renderLibrary() {
       let sub = '';
       let actions = '';
       if (s.status === 'ready') {
-        sub = `${fmtTime(s.duration)}${s.hasLyrics ? ' · con letra' : ''}${s.processSeconds ? ` · procesada en ${fmtDuration(s.processSeconds)}${deviceLabel(s.device)}` : ''}${s.warning ? ` · <span class="err">${esc(s.warning)}</span>` : ''}`;
-        actions = `<button class="btn primary" data-act="open">Practicar</button><button class="btn" data-act="rename">Renombrar</button><button class="btn danger" data-act="delete">Borrar</button>`;
+        sub = `${fmtTime(s.duration)}${s.source === 'midi' ? ' · MIDI (solo piano)' : ''}${s.imported && s.source !== 'midi' ? ' · importada' : ''}${s.hasLyrics ? ' · con letra' : ''}${s.processSeconds ? ` · procesada en ${fmtDuration(s.processSeconds)}${deviceLabel(s.device)}` : ''}${s.warning ? ` · <span class="err">${esc(s.warning)}</span>` : ''}`;
+        actions = `<button class="btn primary" data-act="open">Practicar</button>${platform.canExportPackage ? `<button class="btn" data-act="export" title="Guardar un paquete .solfy para abrirlo en el celular u otro PC">📱 Exportar</button>` : ''}<button class="btn" data-act="rename">Renombrar</button><button class="btn danger" data-act="delete">Borrar</button>`;
       } else if (s.status === 'processing' || s.status === 'queued') {
         const pct = p ? Math.round(p.pct * 100) : 0;
         sub = `${s.status === 'queued' ? 'En cola…' : esc(progressLabel(p))}<div class="progress"><div data-pct="${pct}"></div></div>`;
@@ -120,6 +137,11 @@ $('#song-list').addEventListener('click', async (e) => {
   try {
     if (act === 'open') await openSong(id);
     if (act === 'retry') await window.solfy.library.retry(id);
+    if (act === 'export') {
+      const r = await window.solfy.library.exportPackage(id);
+      if (r) toast(`Paquete guardado (${r.mb} MB). Pásalo al celular por WhatsApp, Drive o cable y ábrelo con Solfy.`);
+      return;
+    }
     if (act === 'cancel') await window.solfy.engine.cancel(id);
     if (act === 'rename') {
       const title = btn.closest('.song').querySelector('.song-title');
@@ -152,14 +174,49 @@ $('#song-list').addEventListener('click', async (e) => {
   renderLibrary();
 });
 
+/** Mensaje según lo que se importó (MP3 procesándose, paquete o MIDI listos, respaldo). */
+function importedToast(r) {
+  if (!r) return;
+  if (r.kind === 'package') toast(r.updated ? `"${r.title}" actualizada con las notas y la letra del paquete.` : `"${r.title}" lista para practicar.`);
+  else if (r.kind === 'midi') toast(`"${r.title}" lista (MIDI: se practica solo con piano).`);
+  else if (r.kind === 'backup') toast(`Respaldo restaurado: ${r.songs} canciones y ${r.scores} intentos nuevos en el historial.`);
+  else toast('Canción agregada. Se está procesando…');
+}
+
 $('#btn-import').addEventListener('click', async () => {
   try {
     const added = await window.solfy.library.pick({ lyrics: $('#opt-lyrics').checked });
-    if (added.length) toast('Canción agregada. Se está procesando…');
+    added.forEach(importedToast);
   } catch (e) {
     toast(e.message);
   }
   renderLibrary();
+});
+
+$('#btn-backup-export').addEventListener('click', async () => {
+  try {
+    const r = await window.solfy.backup.export();
+    if (r) toast(`Respaldo guardado: ${r.songs} canciones (${r.mb} MB).`);
+  } catch (e) {
+    toast('No se pudo guardar el respaldo: ' + e.message);
+  }
+});
+$('#btn-backup-import').addEventListener('click', async () => {
+  try {
+    const r = await window.solfy.backup.import();
+    if (r) importedToast({ kind: 'backup', ...r });
+    renderLibrary();
+  } catch (e) {
+    toast('No se pudo restaurar: ' + e.message);
+  }
+});
+$('#btn-export-all').addEventListener('click', async () => {
+  try {
+    const r = await window.solfy.library.exportAllPackages();
+    if (r) toast(`${r.count} paquetes guardados en ${r.dir}.`);
+  } catch (e) {
+    toast(e.message);
+  }
 });
 
 const drop = $('#dropzone');
@@ -173,13 +230,12 @@ const drop = $('#dropzone');
 drop.addEventListener('drop', async (e) => {
   e.preventDefault();
   for (const f of e.dataTransfer.files) {
-    if (!f.name.toLowerCase().endsWith('.mp3')) {
-      toast(`"${f.name}" no es un MP3.`);
+    if (!/\.(mp3|solfy|mid|midi|kar|solfybackup)$/i.test(f.name)) {
+      toast(`"${f.name}": Solfy abre MP3, paquetes .solfy, MIDI y respaldos.`);
       continue;
     }
     try {
-      await window.solfy.library.importFile(f, { lyrics: $('#opt-lyrics').checked });
-      toast('Canción agregada. Se está procesando…');
+      importedToast(await window.solfy.library.importFile(f, { lyrics: $('#opt-lyrics').checked }));
     } catch (err) {
       toast(err.message);
     }
@@ -275,6 +331,7 @@ async function openSettings() {
   $('#set-latency-out').value = `${settings.latencyMs} ms`;
   $('#set-vol-piano').value = settings.volPiano;
   $('#set-vol-inst').value = settings.volInst;
+  $('#set-vol-voice').value = settings.volVoice;
   const mics = await listMics();
   $('#set-mic').innerHTML = '<option value="">Predeterminado</option>' + mics.filter((m) => m.deviceId && m.deviceId !== 'default').map((m, i) => `<option value="${esc(m.deviceId)}">${esc(m.label || `Micrófono ${i + 1}`)}</option>`).join('');
   $('#set-mic').value = settings.micId;
@@ -288,6 +345,7 @@ $('#btn-settings').addEventListener('click', openSettings);
 
 let gpuInfo = null;
 async function showGpuInfo() {
+  if (!platform.canProcess) return;
   const el = $('#gpu-info');
   try {
     gpuInfo = gpuInfo || (await window.solfy.engine.gpuInfo());
@@ -313,6 +371,7 @@ $('#set-close').addEventListener('click', () => $('#settings-dialog').close());
 $('#set-notation').addEventListener('change', (e) => {
   settings.notation = e.target.value;
   setNotation(settings.notation);
+  practice.refreshScore();
 });
 $('#set-theme').addEventListener('change', (e) => {
   settings.theme = e.target.value;
@@ -331,6 +390,10 @@ $('#set-vol-piano').addEventListener('input', (e) => {
 });
 $('#set-vol-inst').addEventListener('input', (e) => {
   settings.volInst = Number(e.target.value);
+  practice.applySettings();
+});
+$('#set-vol-voice').addEventListener('input', (e) => {
+  settings.volVoice = Number(e.target.value);
   practice.applySettings();
 });
 $('#set-mic').addEventListener('change', (e) => {

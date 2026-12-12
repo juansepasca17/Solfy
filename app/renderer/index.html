@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Solfy</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -25,13 +25,14 @@
     <section class="import-card" id="dropzone">
       <div>
         <h2>Sube una canción</h2>
-        <p class="muted">Solo MP3 (hasta 60 MB / 15 min). Se procesa en tu PC: se separa la voz y se convierte en notas de piano. Tarda unos minutos.</p>
+        <p class="muted" data-platform="process">MP3 (hasta 60 MB / 15 min): se procesa en tu PC, se separa la voz y se convierte en notas de piano. Tarda unos minutos.<br>También puedes abrir un <b>paquete .solfy</b> o un <b>MIDI</b>: quedan listos al instante.</p>
+        <p class="muted" data-platform="noprocess" hidden>Abre un <b>paquete .solfy</b> exportado desde Solfy en tu PC, o un archivo <b>MIDI</b> para practicar solo con piano.</p>
       </div>
       <div class="import-actions">
-        <label class="check"><input type="checkbox" id="opt-lyrics"> Transcribir letra (más lento)</label>
-        <button class="btn primary" id="btn-import">Elegir MP3…</button>
+        <label class="check" data-platform="process"><input type="checkbox" id="opt-lyrics"> Transcribir letra (más lento)</label>
+        <button class="btn primary" id="btn-import">Elegir archivo…</button>
       </div>
-      <div class="drop-hint">o arrastra el archivo aquí</div>
+      <div class="drop-hint" data-platform="process">o arrastra el archivo aquí · para llevar una canción al celular usa <b>📱 Exportar</b> en su tarjeta</div>
     </section>
     <section>
       <h3 class="section-title">Tus canciones</h3>
@@ -42,7 +43,8 @@
 
   <!-- ============ Práctica ============ -->
   <main id="view-practice" class="view practice">
-    <div class="stage" id="stage">
+    <div class="stage" id="stage" data-view="roll">
+      <div id="score" class="score" aria-label="Partitura"></div>
       <canvas id="roll"></canvas>
       <div class="hud">
         <div id="hud-note" class="hud-note">–</div>
@@ -74,6 +76,11 @@
           <button data-play="listen" class="active" title="El piano toca la melodía">Escuchar guía</button>
           <button data-play="sing" title="Canta tú, con micrófono y puntaje">Tu turno</button>
         </div>
+        <div class="seg" role="group" aria-label="Vista">
+          <button data-view-mode="roll" class="active" title="Barras que se acercan a la línea">Barras</button>
+          <button data-view-mode="score" title="Partitura con cursor">Partitura</button>
+          <button data-view-mode="both" title="Partitura arriba y barras abajo">Ambas</button>
+        </div>
         <div class="seg" role="group" aria-label="Dificultad">
           <button data-diff="learning" title="Notas largas y redondeadas">Aprendizaje</button>
           <button data-diff="normal" class="active" title="Como la canta el artista">Normal</button>
@@ -84,6 +91,8 @@
             <option value="piano">Solo piano</option>
             <option value="inst">Solo instrumental</option>
             <option value="pianoSoft">Instrumental + piano bajito</option>
+            <option value="original">Original (con cantante)</option>
+            <option value="originalPiano">Original + piano bajito</option>
           </select>
         </label>
         <label class="field">Velocidad <input type="range" id="speed" min="50" max="100" step="5" value="100"><output id="speed-out">100%</output></label>
@@ -92,6 +101,7 @@
           <output id="tr-out">0</output>
           <button class="btn mini" id="tr-up" title="Subir un semitono">+</button>
         </span>
+        <label class="check" title="Al cambiar el tono, la pista (y el cantante) también cambian de tono sin cambiar la velocidad"><input type="checkbox" id="shift-track" checked> Mover la pista</label>
         <label class="check" title="Cantar una octava arriba o abajo cuenta como correcto"><input type="checkbox" id="octave-free"> Octava libre</label>
         <span class="field">Bucle
           <button class="btn mini" id="loop-a" title="Marcar inicio del bucle">A</button>
@@ -103,7 +113,12 @@
         <button class="btn" id="btn-edit">Editar notas</button>
         <button class="btn" id="btn-midi">Exportar MIDI</button>
       </div>
-      <p id="transpose-hint" class="hint" hidden>Con el instrumental sonando, usa ±12 (una octava) para no desafinar con la banda.</p>
+      <div class="row wrap" id="score-tools" hidden>
+        <label class="check"><input type="checkbox" id="score-solfege" checked> Do-Re-Mi bajo las notas</label>
+        <button class="btn" id="btn-musicxml">Exportar partitura (MusicXML)</button>
+        <span id="score-info" class="muted small"></span>
+      </div>
+      <p id="transpose-hint" class="hint" hidden>"Mover la pista" está apagado: con el instrumental sonando, usa ±12 (una octava) para no desafinar con la banda.</p>
     </div>
   </main>
 
@@ -170,12 +185,21 @@
     <div class="row"><button class="btn" id="btn-calibrate">Calibrar latencia</button><span id="calib-status" class="muted small"></span></div>
     <label class="field block">Volumen piano <input type="range" id="set-vol-piano" min="0" max="100" value="80"></label>
     <label class="field block">Volumen instrumental <input type="range" id="set-vol-inst" min="0" max="100" value="80"></label>
+    <label class="field block">Volumen voz original (mezcla "Original") <input type="range" id="set-vol-voice" min="0" max="100" value="90"></label>
+    <div class="field block">Respaldo (canciones + historial)
+      <div class="row">
+        <button class="btn" id="btn-backup-export">Guardar respaldo…</button>
+        <button class="btn" id="btn-backup-import">Restaurar…</button>
+        <button class="btn" id="btn-export-all" data-platform="export">📱 Exportar todas…</button>
+      </div>
+    </div>
     <p class="muted small privacy">🔒 Solfy funciona sin internet. Tus canciones, notas y puntajes se guardan solo en esta PC y la app bloquea cualquier conexión de red.</p>
     <p class="muted small" id="about"></p>
     <div class="dialog-actions"><button class="btn primary" id="set-close">Listo</button></div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="vendor/osmd/opensheetmusicdisplay.min.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

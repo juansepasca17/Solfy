@@ -7,6 +7,7 @@ const security = require('./lib/security');
 const appProtocol = require('./lib/protocol');
 const { Library } = require('./lib/library');
 const { EngineRunner } = require('./lib/engine-runner');
+const { Packager } = require('./lib/package');
 
 // Sin reporte de fallos ni servicios en segundo plano de Chromium.
 app.commandLine.appendSwitch('disable-background-networking');
@@ -26,6 +27,7 @@ if (!app.requestSingleInstanceLock()) {
 let win = null;
 let library = null;
 let runner = null;
+let packager = null;
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -49,9 +51,14 @@ function registerIpc() {
 
   handle('library:pick', async (opts = {}) => {
     const r = await dialog.showOpenDialog(win, {
-      title: 'Elige una canción (MP3)',
+      title: 'Elige canciones',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'MP3', extensions: ['mp3'] }],
+      filters: [
+        { name: 'Canciones (MP3, paquete Solfy, MIDI)', extensions: ['mp3', 'solfy', 'mid', 'midi', 'kar'] },
+        { name: 'MP3', extensions: ['mp3'] },
+        { name: 'Paquete Solfy', extensions: ['solfy'] },
+        { name: 'MIDI', extensions: ['mid', 'midi', 'kar'] },
+      ],
     });
     if (r.canceled) return [];
     const added = [];
@@ -60,6 +67,64 @@ function registerIpc() {
   });
 
   handle('library:importPath', (p, opts = {}) => importOne(p, opts));
+
+  handle('library:exportMusicXml', async (id, mode, xml) => {
+    if (typeof xml !== 'string' || xml.length > 20 * 2 ** 20 || !xml.startsWith('<?xml') || !xml.includes('<score-partwise')) throw new Error('Partitura inválida');
+    const song = library.song(id);
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Guardar partitura (MusicXML)',
+      defaultPath: `${safeName(song.title)}${mode === 'learning' ? ' (aprendizaje)' : ''}.musicxml`,
+      filters: [{ name: 'MusicXML', extensions: ['musicxml', 'xml'] }],
+    });
+    if (r.canceled || !r.filePath) return false;
+    await fs.promises.writeFile(r.filePath, xml, 'utf8');
+    return true;
+  });
+
+  // ---- paquete .solfy (para el celular u otro PC) ----
+  handle('library:exportPackage', async (id) => {
+    const song = library.song(id);
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Exportar para el celular',
+      defaultPath: `${safeName(song.title)}.solfy`,
+      filters: [{ name: 'Paquete Solfy', extensions: ['solfy'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    const buf = packager.exportSong(id);
+    await fs.promises.writeFile(r.filePath, buf);
+    return { path: r.filePath, mb: Math.round((buf.length / 2 ** 20) * 10) / 10 };
+  });
+
+  handle('library:exportAllPackages', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Carpeta donde guardar los paquetes', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths.length) return null;
+    let count = 0;
+    for (const s of library.list().filter((x) => x.status === 'ready')) {
+      await fs.promises.writeFile(path.join(r.filePaths[0], `${safeName(s.title)}.solfy`), packager.exportSong(s.id));
+      count++;
+    }
+    return { count, dir: r.filePaths[0] };
+  });
+
+  // ---- respaldo completo ----
+  handle('backup:export', async () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Guardar respaldo de Solfy',
+      defaultPath: `Solfy-respaldo-${stamp}.solfybackup`,
+      filters: [{ name: 'Respaldo de Solfy', extensions: ['solfybackup'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    const { buffer, songs } = packager.exportBackup();
+    await fs.promises.writeFile(r.filePath, buffer);
+    return { songs, mb: Math.round((buffer.length / 2 ** 20) * 10) / 10 };
+  });
+
+  handle('backup:import', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Restaurar respaldo', properties: ['openFile'], filters: [{ name: 'Respaldo de Solfy', extensions: ['solfybackup'] }] });
+    if (r.canceled || !r.filePaths.length) return null;
+    return packager.importBackup(await readLimited(r.filePaths[0], 4 * 1024 ** 3));
+  });
 
   handle('library:retry', (id) => {
     library.dir(id);
@@ -83,7 +148,7 @@ function registerIpc() {
   handle('library:exportMidi', async (id, mode) => {
     const song = library.song(id);
     const src = library.midiPath(id, mode);
-    const safe = (song.title || 'melodia').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+    const safe = safeName(song.title || 'melodia');
     const r = await dialog.showSaveDialog(win, {
       title: 'Guardar MIDI',
       defaultPath: `${safe}${mode === 'learning' ? ' (aprendizaje)' : ''}.mid`,
@@ -132,10 +197,35 @@ async function gpuNames() {
   }
 }
 
+function safeName(title) {
+  return String(title || 'cancion').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 100) || 'cancion';
+}
+
+async function readLimited(p, max) {
+  const st = await fs.promises.stat(p);
+  if (!st.isFile() || st.size > max) throw new Error('El archivo es demasiado grande');
+  return fs.promises.readFile(p);
+}
+
+/** Importa según la extensión: MP3 se procesa; .solfy y .mid quedan listos al instante. */
 async function importOne(p, opts) {
+  if (typeof p !== 'string') throw new Error('Archivo inválido');
+  const ext = path.extname(p).toLowerCase();
+  if (ext === '.solfy') {
+    const { song, updated } = await packager.importPackage(await readLimited(p, 300 * 1024 ** 2));
+    return { ...song, kind: 'package', updated };
+  }
+  if (ext === '.mid' || ext === '.midi' || ext === '.kar') {
+    const { song } = await packager.importMidi(await readLimited(p, 5 * 1024 ** 2), path.basename(p));
+    return { ...song, kind: 'midi' };
+  }
+  if (ext === '.solfybackup') {
+    const res = await packager.importBackup(await readLimited(p, 4 * 1024 ** 3));
+    return { kind: 'backup', ...res };
+  }
   const song = await library.importMp3(p, { lyrics: !!(opts && opts.lyrics) });
   runner.enqueue(song.id);
-  return song;
+  return { ...song, kind: 'mp3' };
 }
 
 function createWindow() {
@@ -182,13 +272,14 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   security.hardenSession();
   library = new Library(app.getPath('userData'));
+  packager = new Packager(library, app.getVersion());
   library.markInterrupted();
   runner = new EngineRunner(library, (ev) => send('engine:event', ev));
   gpuNames().then((names) => (runner.hardwareGpu = names.length > 0));
   appProtocol.install(library);
   registerIpc();
   createWindow();
-  if (!app.isPackaged && process.env.SOLFY_SMOKE) require('./scripts/smoke')({ win, library, runner });
+  if (!app.isPackaged && process.env.SOLFY_SMOKE) require('./scripts/smoke')({ win, library, runner, packager });
 });
 
 app.on('before-quit', () => runner && runner.shutdown());

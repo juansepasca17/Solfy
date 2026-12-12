@@ -30,3 +30,6 @@ Componentes de terceros incluidos en el instalador:
 - PyTorch — BSD-3-Clause
 - librosa — ISC
 - Electron — MIT
+- OpenSheetMusicDisplay (partitura) — BSD-3-Clause
+- Signalsmith Stretch (cambio de tono) — MIT
+- fflate (paquetes .solfy) — MIT

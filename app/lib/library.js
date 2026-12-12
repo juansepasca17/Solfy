@@ -143,6 +143,11 @@ class Library {
       notesLearning: readJson(path.join(dir, 'notes_learning.json'), []),
       pitchCurve: readJson(path.join(dir, 'pitch_curve.json'), null),
       lyrics: readJson(path.join(dir, 'lyrics.json'), null),
+      // qué audios trae (un .mid importado no trae ninguno; un paquete puede venir sin voz)
+      media: {
+        instrumental: fs.existsSync(path.join(dir, 'instrumental.ogg')),
+        vocals: fs.existsSync(path.join(dir, 'vocals.ogg')),
+      },
       edited: {
         normal: fs.existsSync(path.join(dir, 'notes.orig.json')),
         learning: fs.existsSync(path.join(dir, 'notes_learning.orig.json')),
@@ -204,17 +209,53 @@ class Library {
   }
 
   addScore(entry) {
+    const clean = this._cleanScore(entry, new Date().toISOString());
+    const all = this.scores();
+    all.push(clean);
+    writeJson(this.scoresFile, all);
+    return clean;
+  }
+
+  /** Combina un historial importado (respaldo u otro equipo) sin duplicar intentos. Devuelve cuántos agregó. */
+  mergeScores(incoming) {
+    const all = this.scores();
+    const seen = new Set(all.map((s) => `${s.songId}|${s.date}`));
+    let added = 0;
+    for (const e of incoming.slice(0, 100000)) {
+      try {
+        const date = new Date(e && e.date);
+        if (Number.isNaN(date.getTime())) continue;
+        const clean = this._cleanScore(e, date.toISOString(), e.title);
+        const key = `${clean.songId}|${clean.date}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        all.push(clean);
+        added++;
+      } catch {
+        /* intento inválido: se ignora */
+      }
+    }
+    writeJson(this.scoresFile, all);
+    return added;
+  }
+
+  _cleanScore(entry, date, fallbackTitle = '') {
     assertId(entry && entry.songId);
     const num = (v, lo, hi) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < lo || n > hi) throw new Error('Puntaje inválido');
       return n;
     };
-    const song = this.song(entry.songId);
-    const clean = {
+    let song = null;
+    try {
+      song = this.song(entry.songId);
+    } catch {
+      song = null;
+    }
+    return {
       songId: entry.songId,
-      title: song ? song.title : '',
-      date: new Date().toISOString(),
+      title: song ? song.title : String(fallbackTitle || '').slice(0, 120),
+      date,
       mode: entry.mode === 'learning' ? 'learning' : 'normal',
       speed: num(entry.speed, 0.25, 2),
       transpose: num(entry.transpose, -24, 24),
@@ -225,11 +266,7 @@ class Library {
       notes: Math.round(num(entry.notes, 0, 100000)),
       partial: !!entry.partial,
     };
-    const all = this.scores();
-    all.push(clean);
-    writeJson(this.scoresFile, all);
-    return clean;
   }
 }
 
-module.exports = { Library, assertId };
+module.exports = { Library, assertId, sanitizeNotes, sanitizeWords };

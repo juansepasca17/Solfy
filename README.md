@@ -15,8 +15,10 @@ Subes un MP3 y Solfy separa la voz de la música, convierte la melodía del cant
   - **Normal:** la melodía como la canta el artista.
   - **Aprendizaje:** una versión "redondeada". Las notas rápidas y los adornos se absorben en notas largas, los huecos pequeños se rellenan y todo se ajusta a la grilla de corcheas. Sirve para aprender la línea antes de pasar al modo Normal.
 - **Escuchar guía** (el piano toca la melodía) y **Tu turno** (micrófono, rastro verde y puntaje).
-- **Qué suena:** piano + instrumental, solo piano, solo instrumental, o instrumental con el piano bajito.
-- **Velocidad** del 50 al 100 % sin cambiar el tono, **transposición** de ±12 semitonos, **octava libre** (cantar una octava arriba o abajo cuenta como correcto) y **bucle A-B** para repetir una frase.
+- **Qué suena:** piano + instrumental, solo piano, solo instrumental, instrumental con el piano bajito, u **Original (con cantante)**, la canción como era, con un volumen propio para la voz.
+- **Velocidad** del 50 al 100 % sin cambiar el tono, **transposición** de ±12 semitonos y **octava libre** (cantar una octava arriba o abajo cuenta como correcto). Al transponer, **la pista también cambia de tono** sin cambiar la velocidad (Signalsmith Stretch). **Bucle A-B** para repetir una frase.
+- **Partitura** (*Barras / Partitura / Ambas*): tonalidad, compases, ligaduras, la clave según la voz, letra y nombres Do-Re-Mi bajo las notas. Un cursor sigue la canción y con un clic saltas ahí. Se exporta a MusicXML.
+- **Llevar canciones a otro equipo:** *📱 Exportar* crea un paquete `.solfy` para el celular u otro PC ([formato](docs/FORMATO-SOLFY.md)). También abre **MIDI** (`.mid`, `.kar`) para practicar solo con piano. **Respaldo** completo de canciones e historial.
 - **Editor básico:** borrar notas, subirlas o bajarlas un semitono, unirlas y escribir la letra por nota. Los cambios se guardan también en el MIDI, y siempre puedes restaurar la versión original.
 - **MIDI** de cada canción (Normal y Aprendizaje), exportable con un clic.
 - **Letra opcional:** se activa con la casilla "Transcribir letra" al subir la canción (usa Whisper, local). Es aproximada: en canto, y más en salsa, se equivoca bastante. Por eso se puede corregir en el editor.
@@ -136,4 +138,4 @@ Solfy es para uso personal y de estudio. Las canciones que subes y todo lo que s
 
 ## Créditos
 
-Piano: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) de Alexander Holm (CC-BY 3.0). Separación: [Demucs](https://github.com/facebookresearch/demucs) (MIT). Tono: [torchcrepe](https://github.com/maxrmorrison/torchcrepe) (MIT). Letra: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT). Licencia del proyecto: [MIT](LICENSE).
+Partitura: [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3). Cambio de tono: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (MIT). Zip: [fflate](https://github.com/101arrowz/fflate) (MIT). Piano: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) de Alexander Holm (CC-BY 3.0). Separación: [Demucs](https://github.com/facebookresearch/demucs) (MIT). Tono: [torchcrepe](https://github.com/maxrmorrison/torchcrepe) (MIT). Letra: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT). Licencia del proyecto: [MIT](LICENSE).

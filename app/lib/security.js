@@ -7,8 +7,12 @@ const APP_ORIGIN = 'app://solfy';
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // blob: + wasm-unsafe-eval: el cambio de tono del instrumental (Signalsmith Stretch, MIT) crea su
+  // AudioWorklet desde un blob y compila WebAssembly. No habilita eval de JS ni red.
+  "script-src 'self' blob: 'wasm-unsafe-eval'",
   "style-src 'self'",
+  // la partitura (OpenSheetMusicDisplay) posiciona el cursor con atributos style="": solo atributos, no <style> ni scripts
+  "style-src-attr 'unsafe-inline'",
   "img-src 'self' data:",
   "media-src 'self'",
   "connect-src 'self'",

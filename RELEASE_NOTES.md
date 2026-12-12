@@ -1,14 +1,13 @@
-**Solfy v0.2.0** agrega el procesamiento con GPU (DirectML).
+**Solfy v0.3.0**: partitura, llevar canciones al celular y escuchar la canción original.
 
 **Novedades**
-- **Modo GPU con DirectML:** funciona con cualquier GPU DirectX 12 en Windows (AMD, Intel o NVIDIA). Con *Gitana* (6:54) en una Radeon RX 6550M, el procesamiento pasó de ~13 minutos en CPU a **~3 minutos**, con la letra incluida.
-- **Ajustes → Procesamiento de canciones:** Automático (GPU si hay; si no, CPU), Normal (CPU) o GPU. En Ajustes se muestra qué GPU se detectó.
-- **Red de seguridad:** si la GPU falla a mitad del proceso, la canción se termina en CPU automáticamente.
-- Con la letra activada, en modo GPU Whisper transcribe en la CPU al mismo tiempo que la GPU detecta la melodía.
-- Cada tarjeta indica cuánto tardó el procesamiento y si se usó GPU o CPU.
+- **Vista de partitura** (*Barras / Partitura / Ambas*). La melodía se escribe como partitura de verdad: tonalidad detectada, compases, ligaduras, silencios y clave según la voz. Lleva la letra bajo las notas y, si quieres, los nombres **Do-Re-Mi**. Un cursor sigue la canción y con un clic en una nota saltas ahí. Se exporta a **MusicXML** para abrirla en MuseScore.
+- **📱 Exportar**: cada canción se guarda como un paquete `.solfy` (instrumental, voz, notas, letra, MIDI y tus ediciones). Sirve para abrirla en **Solfy para Android** (próximamente) o en otro PC. Si vuelve con ediciones, se actualiza la misma canción.
+- **Abrir un MIDI**: cualquier `.mid` o `.kar` se convierte en una canción para practicar solo con piano. Si el archivo trae letra, se usa.
+- **Escuchar la canción original**: nuevas mezclas *Original (con cantante)* y *Original + piano bajito*, con un volumen propio para la voz. Úsalas con audífonos para oír al cantante en detalle.
+- **Mover la pista al cambiar el tono**: al transponer, el instrumental (y el cantante) cambian de tono sin cambiar la velocidad, así ya no desafinan contra tu voz. Bajar una octava para tu voz no toca la banda.
+- **Respaldo**: guarda y restaura toda tu biblioteca y tu historial en un solo archivo (*Ajustes → Respaldo*). Al restaurar, el historial se combina sin duplicar intentos.
 
-**Detalles**
-- El modo Normal (CPU) es exactamente el mismo de antes. Las notas de los dos modos coinciden en un ~96 %.
-- El instalador pesa unos 250 MB más, porque incluye los modelos del modo GPU. Todo sigue funcionando sin internet.
+**Instalación:** descarga `Solfy-Setup-0.3.0.exe`. El instalador no está firmado, así que SmartScreen muestra un aviso: *Más información → Ejecutar de todas formas*.
 
-**Instalación:** descarga `Solfy-Setup-0.2.0.exe`. El instalador no está firmado, así que SmartScreen muestra un aviso: *Más información → Ejecutar de todas formas*.
+**Privacidad:** sigue sin internet. Las librerías nuevas (partitura y cambio de tono) vienen dentro de la app.

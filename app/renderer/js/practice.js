@@ -8,6 +8,7 @@ import { NoteEditor } from './editor.js';
 import { parseNotes, serializeNotes, midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
 import { onTheme } from './theme.js';
+import { ScoreView } from './score-view.js';
 
 const $ = (s) => document.querySelector(s);
 const TRAIL_SECONDS = 10;
@@ -65,7 +66,14 @@ export class Practice {
     this._raf = null;
     this._lastLive = 0;
 
-    onTheme((t) => this.roll.setTokens(t));
+    this.score = new ScoreView($('#score'), (t) => this.player.seek(t));
+    this.view = settings.scoreView || 'roll'; // 'roll' | 'score' | 'both'
+    this._notesVersion = 0;
+    onTheme((t) => {
+      this.roll.setTokens(t);
+      this.tokens = t;
+      this._scheduleScore();
+    });
     this.editor = new NoteEditor({
       roll: this.roll,
       player: this.player,
@@ -118,7 +126,11 @@ export class Practice {
     $('#tr-out').value = '0';
     $('#hud-title').textContent = data.song.title;
     $('#lyrics-toggle-wrap').hidden = !this.words;
-    await this.player.load(`app://solfy/media/${id}/instrumental.ogg`, data.meta.duration);
+    const media = data.media || { instrumental: true, vocals: true };
+    const url = (f) => window.solfy.mediaUrl(id, f);
+    await this.player.load(media.instrumental ? url('instrumental.ogg') : null, data.meta.duration, media.vocals ? url('vocals.ogg') : null);
+    this._syncMixOptions(media);
+    this._applyTrackShift(); // canción nueva: tono original
     this._applyNotes();
     this._applyMix();
     this.player.seek(0);
@@ -132,6 +144,8 @@ export class Practice {
     this.roll.setNotes(this.notes, this.transpose);
     this.player.setNotes(this.notes);
     this.player.setTranspose(this.transpose);
+    this._notesVersion++;
+    this._scheduleScore();
   }
 
   _setNotes(notes, lyrics) {
@@ -141,6 +155,57 @@ export class Practice {
     this.roll.setNotes(notes, this.transpose);
     this.player.setNotes(notes);
     this._resetSession();
+    this._notesVersion++;
+    this._scheduleScore();
+  }
+
+  // ---------- partitura ----------
+  setView(view) {
+    this.view = ['roll', 'score', 'both'].includes(view) ? view : 'roll';
+    settings.scoreView = this.view;
+    $('#stage').dataset.view = this.view;
+    document.querySelectorAll('[data-view-mode]').forEach((b) => b.classList.toggle('active', b.dataset.viewMode === this.view));
+    $('#score-tools').hidden = this.view === 'roll';
+    this.roll.resize();
+    this._scheduleScore(0);
+  }
+
+  /** Vuelve a dibujar la partitura (con una pequeña espera para agrupar cambios seguidos). */
+  _scheduleScore(delay = 350) {
+    clearTimeout(this._scoreTimer);
+    if (!this.data || this.view === 'roll') return;
+    this._scoreTimer = setTimeout(() => this._renderScore(), delay);
+  }
+
+  async _renderScore() {
+    if (!this.data || this.view === 'roll' || !this.tokens) return;
+    const info = $('#score-info');
+    try {
+      info.textContent = 'Dibujando partitura…';
+      const cs = getComputedStyle(document.documentElement);
+      await this.score.render({
+        notes: this.notes,
+        transpose: this.transpose,
+        beats: this.data.meta.beats,
+        tempo: this.data.meta.tempo_bpm,
+        duration: this.data.meta.duration,
+        title: this.data.song.title,
+        lyrics: settings.showLyrics ? this.noteLyrics : null,
+        solfege: settings.scoreSolfege,
+        notation: settings.notation,
+        colors: { text: cs.getPropertyValue('--text').trim(), cursor: cs.getPropertyValue('--accent').trim() },
+        version: this._notesVersion,
+      });
+      this.score.setTime(this.player.time);
+      info.textContent = `Tonalidad: ${this.score.keyName(settings.notation)} · clic en una nota para saltar ahí`;
+    } catch (e) {
+      info.textContent = 'No se pudo dibujar la partitura: ' + e.message;
+    }
+  }
+
+  /** Refrescar cuando cambian ajustes que afectan la partitura (notación, letra, Do-Re-Mi). */
+  refreshScore() {
+    this._scheduleScore(0);
   }
 
   // ---------- visibilidad y dibujo ----------
@@ -162,7 +227,8 @@ export class Practice {
     this.roll.trail = this.trail;
     this.roll.voice = this.voice && performance.now() - this.voice.at < 200 ? this.voice : null;
     this.roll.noteStatus = this.session ? (i) => this.session.noteRatio(i) : null;
-    this.roll.draw(now);
+    if (this.view !== 'score') this.roll.draw(now);
+    if (this.view !== 'roll') this.score.setTime(now);
     this._hud(now);
   }
 
@@ -286,12 +352,34 @@ export class Practice {
   }
 
   // ---------- controles ----------
+  /** Qué se escucha en cada opción de "Suena": [instrumental, piano, voz original]. */
+  static MIXES = {
+    both: [1, 1, 0],
+    piano: [0, 1, 0],
+    inst: [1, 0, 0],
+    pianoSoft: [1, 0.35, 0],
+    original: [1, 0, 1], // la canción como era, con el cantante
+    originalPiano: [1, 0.35, 1],
+  };
+
+  /** Oculta las mezclas que esta canción no puede dar (sin voz separada o sin audio, p. ej. un .mid). */
+  _syncMixOptions(media) {
+    const sel = $('#mix');
+    for (const opt of sel.options) {
+      const [inst, , voice] = Practice.MIXES[opt.value] || [0, 0, 0];
+      opt.hidden = (inst > 0 && !media.instrumental) || (voice > 0 && !media.vocals);
+      opt.disabled = opt.hidden;
+    }
+    const current = sel.querySelector(`option[value="${settings.mix}"]`);
+    sel.value = current && !current.disabled ? settings.mix : media.instrumental ? 'both' : 'piano';
+    this._mix = sel.value;
+  }
+
   _applyMix() {
-    const inst = settings.volInst / 100;
-    const piano = settings.volPiano / 100;
-    const m = settings.mix;
-    this.player.setMix(m === 'piano' ? 0 : inst, m === 'inst' ? 0 : m === 'pianoSoft' ? piano * 0.35 : piano);
-    $('#transpose-hint').hidden = !(this.transpose % 12 !== 0 && m !== 'piano');
+    const m = this._mix || settings.mix;
+    const [inst, piano, voice] = Practice.MIXES[m] || Practice.MIXES.both;
+    this.player.setMix(inst * (settings.volInst / 100), piano * (settings.volPiano / 100), voice * (settings.volVoice / 100));
+    $('#transpose-hint').hidden = !(this.transpose % 12 !== 0 && inst > 0 && !settings.shiftTrack);
   }
 
   applySettings() {
@@ -324,8 +412,20 @@ export class Practice {
     $('#tr-out').value = (this.transpose > 0 ? '+' : '') + this.transpose;
     this.roll.setNotes(this.notes, this.transpose);
     this.player.setTranspose(this.transpose);
+    this._applyTrackShift();
     this._applyMix();
     this._resetSession();
+    this._scheduleScore();
+  }
+
+  /**
+   * Tono de la pista: el mismo intervalo que la melodía, por el camino más corto (−6..+5).
+   * Bajar una octava para tu voz no toca la banda; +7 se hace como −5 (igual de afinado, menos artefactos).
+   */
+  _applyTrackShift() {
+    const t = this.transpose;
+    const shift = settings.shiftTrack ? ((((t + 6) % 12) + 12) % 12) - 6 : 0;
+    this.player.setInstrumentShift(this.player.hasAudio ? shift : 0).catch((e) => this.toast('No se pudo cambiar el tono de la pista: ' + e.message));
   }
 
   async _setDiff(diff) {
@@ -414,7 +514,9 @@ export class Practice {
     mix.value = settings.mix;
     mix.addEventListener('change', () => {
       settings.mix = mix.value;
+      this._mix = mix.value;
       this._applyMix();
+      if (Practice.MIXES[mix.value][2] > 0 && this.mode === 'sing') this.toast('🎧 Con el cantante sonando, usa audífonos: si no, el micrófono lo capta y el puntaje no vale.');
     });
 
     const speed = $('#speed');
@@ -425,6 +527,14 @@ export class Practice {
 
     $('#tr-down').addEventListener('click', () => this._setTranspose(this.transpose - 1));
     $('#tr-up').addEventListener('click', () => this._setTranspose(this.transpose + 1));
+
+    const shiftTrack = $('#shift-track');
+    shiftTrack.checked = settings.shiftTrack;
+    shiftTrack.addEventListener('change', () => {
+      settings.shiftTrack = shiftTrack.checked;
+      this._applyTrackShift();
+      this._applyMix();
+    });
 
     const oct = $('#octave-free');
     oct.checked = settings.octaveFree;
@@ -467,9 +577,31 @@ export class Practice {
     lyr.addEventListener('change', () => {
       settings.showLyrics = lyr.checked;
       this.applySettings();
+      this.refreshScore();
     });
 
-    $('#btn-edit').addEventListener('click', () => this._toggleEdit());
+    $('#btn-edit').addEventListener('click', () => {
+      if (!this.editor.active && this.view === 'score') this.setView('both'); // el editor trabaja sobre las barras
+      this._toggleEdit();
+    });
+
+    document.querySelectorAll('[data-view-mode]').forEach((b) => b.addEventListener('click', () => this.setView(b.dataset.viewMode)));
+    const solf = $('#score-solfege');
+    solf.checked = settings.scoreSolfege;
+    solf.addEventListener('change', () => {
+      settings.scoreSolfege = solf.checked;
+      this.refreshScore();
+    });
+    $('#btn-musicxml').addEventListener('click', async () => {
+      if (!this.score.xml) return;
+      try {
+        const ok = await window.solfy.library.exportMusicXml(this.id, this.diff, this.score.xml);
+        if (ok) this.toast('Partitura guardada (MusicXML): ábrela en MuseScore u otro editor.');
+      } catch (e) {
+        this.toast('No se pudo guardar: ' + e.message);
+      }
+    });
+    this.setView(this.view);
     $('#ed-save').addEventListener('click', () => this._save());
     $('#ed-restore').addEventListener('click', () => this._restore());
     $('#btn-midi').addEventListener('click', async () => {

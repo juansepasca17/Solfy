@@ -64,4 +64,128 @@ function buildMidi(notes, { title = 'Solfy', tuningCents = 0 } = {}) {
   return Buffer.concat([header, trackHeader, Buffer.from(track)]);
 }
 
-module.exports = { buildMidi, nameToMidi };
+/**
+ * Lee un MIDI (formato 0/1) y devuelve una melodía monofónica + letra.
+ * - Si alguna pista trae letra (meta 0x05, o texto 0x01 de los .kar), se usa esa pista.
+ * - Si no, se toma la nota más aguda en cada instante ("skyline") de todos los canales menos la batería.
+ * Devuelve { notes: [{pitch, start, end}], words: [{word, start, end}], tempoBpm, beats: [s], duration }.
+ */
+function parseMidi(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 14 || buf.toString('latin1', 0, 4) !== 'MThd') throw new Error('No es un archivo MIDI válido');
+  const ntracks = buf.readUInt16BE(10);
+  const division = buf.readUInt16BE(12);
+  if (division & 0x8000) throw new Error('MIDI con tiempo SMPTE no soportado');
+  if (ntracks > 256) throw new Error('MIDI con demasiadas pistas');
+  let pos = 8 + buf.readUInt32BE(4);
+  const tracks = [];
+  const tempos = [{ tick: 0, us: 500000 }];
+  for (let t = 0; t < ntracks && pos + 8 <= buf.length; t++) {
+    if (buf.toString('latin1', pos, pos + 4) !== 'MTrk') break;
+    const len = buf.readUInt32BE(pos + 4);
+    const end = Math.min(buf.length, pos + 8 + len);
+    let i = pos + 8;
+    let tick = 0;
+    let status = 0;
+    const notes = [];
+    const texts = [];
+    const open = new Map();
+    const readVar = () => {
+      let v = 0;
+      for (let k = 0; k < 4 && i < end; k++) {
+        const b = buf[i++];
+        v = v * 128 + (b & 0x7f);
+        if (!(b & 0x80)) break;
+      }
+      return v;
+    };
+    while (i < end) {
+      tick += readVar();
+      let st = buf[i];
+      if (st & 0x80) i++;
+      else st = status; // running status
+      if (st === 0xff) {
+        const type = buf[i++];
+        const l = readVar();
+        const data = buf.subarray(i, Math.min(end, i + l));
+        i += l;
+        if (type === 0x51 && l === 3) tempos.push({ tick, us: (data[0] << 16) | (data[1] << 8) | data[2] });
+        else if (type === 0x05 || type === 0x01) texts.push({ tick, text: data.toString('utf8'), lyric: type === 0x05 });
+        else if (type === 0x2f) break;
+        continue;
+      }
+      if (st === 0xf0 || st === 0xf7) {
+        i += readVar();
+        continue;
+      }
+      status = st;
+      const kind = st & 0xf0;
+      const ch = st & 0x0f;
+      const a = buf[i++];
+      const b = kind === 0xc0 || kind === 0xd0 ? 0 : buf[i++];
+      if (ch === 9) continue; // batería
+      const key = ch * 128 + a;
+      if (kind === 0x90 && b > 0) {
+        if (!open.has(key)) open.set(key, tick);
+      } else if (kind === 0x80 || (kind === 0x90 && b === 0)) {
+        if (open.has(key)) {
+          notes.push({ pitch: a, on: open.get(key), off: tick });
+          open.delete(key);
+        }
+      }
+    }
+    tracks.push({ notes, texts });
+    pos = end;
+  }
+
+  // tiempo: ticks -> segundos con el mapa de tempo
+  tempos.sort((x, y) => x.tick - y.tick);
+  const toSec = (tick) => {
+    let sec = 0;
+    let lastTick = 0;
+    let us = 500000;
+    for (const tp of tempos) {
+      if (tp.tick > tick) break;
+      sec += ((tp.tick - lastTick) * us) / 1e6 / division;
+      lastTick = tp.tick;
+      us = tp.us;
+    }
+    return sec + ((tick - lastTick) * us) / 1e6 / division;
+  };
+
+  const lyricTrack = tracks.find((t) => t.texts.some((x) => x.lyric)) || tracks.find((t) => t.texts.filter((x) => !x.text.startsWith('@')).length > 8 && t.notes.length);
+  let source = lyricTrack && lyricTrack.notes.length ? lyricTrack.notes : tracks.flatMap((t) => t.notes);
+  if (!source.length) throw new Error('El MIDI no tiene notas');
+
+  // skyline: en cada instante, la más aguda; se recorta la nota anterior si la pisa la siguiente
+  source = source.filter((n) => n.off > n.on).sort((x, y) => x.on - y.on || y.pitch - x.pitch);
+  const mono = [];
+  for (const n of source) {
+    const prev = mono[mono.length - 1];
+    if (prev && n.on < prev.off) {
+      if (n.on === prev.on) continue; // misma entrada: ya quedó la más aguda
+      if (n.pitch < prev.pitch && n.off <= prev.off) continue; // nota de acompañamiento bajo la melodía
+      prev.off = n.on;
+    }
+    mono.push({ ...n });
+  }
+  const notes = mono.filter((n) => n.off > n.on).map((n) => ({ pitch: n.pitch, start: toSec(n.on), end: toSec(n.off) }));
+
+  const words = [];
+  if (lyricTrack) {
+    const items = lyricTrack.texts.filter((x) => (lyricTrack.texts.some((y) => y.lyric) ? x.lyric : !x.text.startsWith('@')));
+    for (const x of items) {
+      const word = x.text.replace(/[\\/\r\n]/g, ' ').trim();
+      if (!word) continue;
+      const start = toSec(x.tick);
+      words.push({ word: word.slice(0, 60), start, end: start + 0.3 });
+    }
+  }
+
+  const lastTick = Math.max(...tracks.flatMap((t) => t.notes.map((n) => n.off)), 0);
+  const duration = toSec(lastTick) + 1;
+  const beats = [];
+  for (let tick = 0; tick <= lastTick + division; tick += division) beats.push(Math.round(toSec(tick) * 1000) / 1000);
+  return { notes, words, tempoBpm: Math.round((60e6 / tempos[tempos.length > 1 && tempos[0].tick === tempos[1].tick ? 1 : 0].us) * 10) / 10, beats, duration };
+}
+
+module.exports = { buildMidi, parseMidi, nameToMidi };

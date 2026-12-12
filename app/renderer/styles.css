@@ -160,6 +160,17 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
 .stage { position: relative; flex: 1; min-height: 0; background: var(--stage-bg); overflow: hidden; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hud { position: absolute; left: 14px; top: 6px; pointer-events: none; }
+
+/* Partitura: sola, o arriba de las barras en "Ambas" */
+.score { position: absolute; left: 0; right: 0; top: 0; overflow-y: auto; overflow-x: hidden; background: var(--surface-2); display: none; padding: 4px 8px; }
+.stage[data-view="score"] .score { display: block; bottom: 0; }
+.stage[data-view="score"] canvas,
+.stage[data-view="score"] .hud,
+.stage[data-view="score"] .hud-right { display: none; }
+.stage[data-view="both"] .score { display: block; height: 42%; border-bottom: 1px solid var(--border); }
+.stage[data-view="both"] canvas { top: 42%; height: 58%; }
+.stage[data-view="both"] .hud, .stage[data-view="both"] .hud-right { top: calc(42% + 6px); }
+.score svg { max-width: 100%; height: auto; }
 .hud-note { font-size: 64px; line-height: 1; color: var(--hud-note); font-weight: 400; }
 .hud-label { font-size: 22px; color: var(--hud-label); }
 .hud-right { position: absolute; right: 16px; top: 12px; text-align: right; pointer-events: none; }

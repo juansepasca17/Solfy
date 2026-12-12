@@ -8,7 +8,7 @@ const { app } = require('electron');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = async function smoke({ win, library, runner }) {
+module.exports = async function smoke({ win, library, runner, packager }) {
   const mp3 = process.env.SOLFY_SMOKE;
   const out = process.env.SOLFY_SMOKE_OUT || path.join(app.getPath('temp'), 'solfy-smoke');
   fs.mkdirSync(out, { recursive: true });
@@ -43,7 +43,14 @@ module.exports = async function smoke({ win, library, runner }) {
     await sleep(800);
     if (process.env.SOLFY_SMOKE_DEVICE) runner.setDevice(process.env.SOLFY_SMOKE_DEVICE);
     let song = library.list().find((s) => s.status === 'ready');
-    if (!song) {
+    const ext = path.extname(mp3 || '').toLowerCase();
+    if (!song && (ext === '.solfy' || ext === '.mid')) {
+      step = 'importar paquete o MIDI';
+      const buf = fs.readFileSync(mp3);
+      const t0 = Date.now();
+      ({ song } = ext === '.solfy' ? await packager.importPackage(buf) : await packager.importMidi(buf, path.basename(mp3)));
+      log(`importado ${ext} en ${Date.now() - t0} ms:`, song.title, song.status);
+    } else if (!song) {
       song = await library.importMp3(mp3, { lyrics: process.env.SOLFY_SMOKE_LYRICS === '1' });
       runner.enqueue(song.id);
       await sleep(1500);
@@ -55,6 +62,13 @@ module.exports = async function smoke({ win, library, runner }) {
         await sleep(2000);
       }
       log('estado', library.song(song.id).status, library.song(song.id).error || '', `${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    }
+    if (process.env.SOLFY_SMOKE_EXPORT) {
+      step = 'exportar paquete';
+      const t0 = Date.now();
+      const buf = packager.exportSong(song.id);
+      fs.writeFileSync(process.env.SOLFY_SMOKE_EXPORT, buf);
+      log(`paquete exportado: ${(buf.length / 2 ** 20).toFixed(1)} MB en ${Date.now() - t0} ms`);
     }
     await js(`document.querySelector('[data-view=library]').click()`);
     await sleep(600);
@@ -73,6 +87,69 @@ module.exports = async function smoke({ win, library, runner }) {
     await js(`document.querySelector('[data-diff=learning]').click()`);
     await sleep(1500);
     await shot('05-aprendizaje-oscuro.png');
+
+    // medición real: 440 Hz por el procesador de tono con +12 semitonos debe salir ~880 Hz
+    const peak = await js(`(async () => {
+      const ctx = new AudioContext();
+      const { default: S } = await import('./vendor/signalsmith/SignalsmithStretch.mjs');
+      const st = await S(ctx);
+      const osc = ctx.createOscillator(); osc.frequency.value = 440;
+      const an = ctx.createAnalyser(); an.fftSize = 8192;
+      const mute = ctx.createGain(); mute.gain.value = 0;
+      osc.connect(st); st.connect(an); an.connect(mute); mute.connect(ctx.destination);
+      st.schedule({ active: true, semitones: 12 }); osc.start();
+      await new Promise(r => setTimeout(r, 1500));
+      const bins = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(bins);
+      let best = 0; for (let i = 1; i < bins.length; i++) if (bins[i] > bins[best]) best = i;
+      await ctx.close();
+      return Math.round(best * ctx.sampleRate / an.fftSize);
+    })()`);
+    log('440 Hz con +12 semitonos sale a:', peak, 'Hz');
+    if (Math.abs(peak - 880) > 15) throw new Error('el cambio de tono no da 880 Hz');
+
+    // tono: +2 semitonos -> la pista también sube (Signalsmith), y se vuelve a 0
+    step = 'cambio de tono';
+    await js(`document.querySelector('#tr-up').click(); document.querySelector('#tr-up').click()`);
+    await sleep(2500);
+    const st2 = await js(`window.__solfyStatus()`);
+    log('tono +2:', JSON.stringify({ shift: st2.shift, active: st2.shiftActive, latency: st2.shiftLatency, playing: st2.playing, time: st2.time }));
+    if (st2.hasAudio && !(st2.shift === 2 && st2.shiftActive)) throw new Error('la pista no cambió de tono');
+    await shot('05a-tono.png');
+    await js(`document.querySelector('#tr-down').click(); document.querySelector('#tr-down').click()`);
+    await sleep(800);
+    const st3 = await js(`window.__solfyStatus()`);
+    if (st3.shift !== 0 || st3.shiftActive || st3.shiftLatency !== 0) throw new Error('el tono no volvió a 0: ' + JSON.stringify(st3));
+
+    // partitura: sola y junto a las barras
+    step = 'partitura';
+    await js(`document.querySelector('[data-view-mode=score]').click()`);
+    let scoreInfo = '';
+    for (let i = 0; i < 60 && !/Tonalidad|No se pudo/.test(scoreInfo); i++) {
+      await sleep(500);
+      scoreInfo = await js(`document.querySelector('#score-info').textContent`);
+    }
+    const svgNotes = await js(`document.querySelectorAll('#score svg .vf-stavenote, #score svg g.vf-stavenote').length`);
+    log('partitura:', scoreInfo, '| notas dibujadas:', svgNotes);
+    if (!/Tonalidad/.test(scoreInfo)) throw new Error('la partitura no se dibujó: ' + scoreInfo);
+    await sleep(1500);
+    await shot('05b-partitura.png');
+    await js(`document.querySelector('[data-view-mode=both]').click()`);
+    await sleep(1500);
+    await shot('05c-ambas.png');
+    await js(`document.querySelector('[data-view-mode=roll]').click()`);
+
+    // mezclas disponibles y "Original (con cantante)" si la canción tiene voz separada
+    const mixes = await js(`[...document.querySelectorAll('#mix option')].filter(o => !o.disabled).map(o => o.value)`);
+    log('mezclas disponibles:', mixes.join(', '));
+    if (mixes.includes('original')) {
+      await js(`(() => { const s = document.querySelector('#mix'); s.value = 'original'; s.dispatchEvent(new Event('change')); })()`);
+      await sleep(1500);
+      const st1 = await js(`window.__solfyStatus()`);
+      log('mezcla original activada:', JSON.stringify(st1));
+      if (st1.hasVoice && Math.abs(st1.voiceTime - st1.time) > 0.15) throw new Error(`voz desfasada ${(st1.voiceTime - st1.time).toFixed(3)} s`);
+    } else {
+      log('estado reproductor:', JSON.stringify(await js(`window.__solfyStatus()`)));
+    }
 
     // Tu turno (si hay micrófono)
     await js(`document.querySelector('[data-play=sing]').click()`);
