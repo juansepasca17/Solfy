@@ -182,6 +182,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await js(`document.querySelector('#btn-stop').click()`);
     await sleep(800);
     await shot('07-resultado.png');
+    log('toma grabada disponible:', await js(`!document.querySelector('#res-take-row').hidden`));
     await js(`document.querySelector('#result-dialog').open && document.querySelector('#res-close').click()`);
 
     // Editor: modo Normal, pausa en t=1.2 s, buscar la nota bajo la línea central y subirla un semitono

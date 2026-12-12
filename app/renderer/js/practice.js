@@ -291,7 +291,14 @@ export class Practice {
       const r = this.session.result();
       $('#hud-live').textContent = r.count ? `${Math.round(r.score)}` : '';
     }
-    if (!this.session) $('#hud-live').textContent = '';
+    if (!this.session) {
+      const t = this._tuner;
+      if (this.mode === 'sing' && !this.player.playing && t && performance.now() - t.at < 400) {
+        const nearest = Math.round(t.midi);
+        const cents = Math.round((t.midi - nearest) * 100);
+        $('#hud-live').textContent = `🎤 ${midiName(nearest)} ${cents >= 0 ? '+' : '−'}${Math.abs(cents)}¢`;
+      } else $('#hud-live').textContent = this.mode === 'sing' && !this.player.playing ? '🎤 Canta una nota…' : '';
+    }
   }
 
   // ---------- micrófono ----------
@@ -309,6 +316,8 @@ export class Practice {
       shown += 12 * Math.round((target - shown) / 12);
     }
     if (this.player.playing) this.trail.push({ t: songT, midi: shown });
+    // afinador libre (canción en pausa): nota más cercana y desvío en cents, sin la desafinación de la grabación
+    if (midi != null) this._tuner = { midi, at: performance.now() };
     if (shown != null) this.voice = { midi: shown, at: performance.now(), inTune: !!(res && this.session && this.session.inTune(res.cents)) };
   }
 
@@ -356,6 +365,40 @@ export class Practice {
       level: settings.scoreLevel,
     });
     this.sessionLoop = !!this.player.loop;
+    this._startTake();
+  }
+
+  // ---------- tu toma (grabación en memoria, nunca se guarda en disco) ----------
+  _startTake() {
+    if (this._rec || !this.mic.stream || typeof MediaRecorder === 'undefined') return;
+    try {
+      this._takeChunks = [];
+      this._rec = new MediaRecorder(this.mic.stream);
+      this._rec.ondataavailable = (e) => e.data.size && this._takeChunks.push(e.data);
+      this._rec.start(1000);
+    } catch {
+      this._rec = null;
+    }
+  }
+
+  /** Detiene la grabación y deja la toma lista en this.lastTake (URL en memoria). */
+  _stopTake() {
+    const rec = this._rec;
+    this._rec = null;
+    if (!rec) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      rec.onstop = () => {
+        if (this.lastTake) URL.revokeObjectURL(this.lastTake);
+        const blob = new Blob(this._takeChunks, { type: rec.mimeType || 'audio/webm' });
+        this.lastTake = blob.size > 2000 ? URL.createObjectURL(blob) : null;
+        resolve(this.lastTake);
+      };
+      try {
+        rec.stop();
+      } catch {
+        resolve(null);
+      }
+    });
   }
 
   _resetSession() {
@@ -369,6 +412,7 @@ export class Practice {
     const s = this.session;
     this.session = null;
     if (!s) return;
+    await this._stopTake();
     const r = s.result();
     if (silent || r.count < 3) return;
     const entry = {

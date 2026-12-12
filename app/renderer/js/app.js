@@ -4,6 +4,7 @@ import { setNotation, fmtTime } from './notation.js';
 import { Practice } from './practice.js';
 import { listMics } from './mic.js';
 import { calibrate } from './calibrate.js';
+import { racha } from './racha.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -103,9 +104,26 @@ function progressLabel(p) {
 }
 
 async function renderLibrary() {
-  const songs = await window.solfy.library.list();
+  const all = await window.solfy.library.list();
   const list = $('#song-list');
-  $('#empty-library').hidden = songs.length > 0;
+  $('#empty-library').hidden = all.length > 0;
+  // buscar y ordenar (por intentos o mejor puntaje: según el historial)
+  const q = $('#lib-search').value.trim().toLowerCase();
+  let songs = q ? all.filter((s) => (s.title || '').toLowerCase().includes(q)) : all;
+  const sort = settings.librarySort || 'recent';
+  if (sort === 'title') songs = [...songs].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es'));
+  if (sort === 'practiced' || sort === 'best') {
+    const scores = await window.solfy.scores.list();
+    const per = new Map();
+    for (const r of scores) {
+      const p = per.get(r.songId) || { n: 0, best: 0 };
+      p.n++;
+      p.best = Math.max(p.best, r.score);
+      per.set(r.songId, p);
+    }
+    const key = (s) => (per.get(s.id) || { n: 0, best: 0 })[sort === 'practiced' ? 'n' : 'best'];
+    songs = [...songs].sort((a, b) => key(b) - key(a));
+  }
   list.innerHTML = songs
     .map((s) => {
       const p = progress.get(s.id);
@@ -190,6 +208,13 @@ $('#btn-import').addEventListener('click', async () => {
   } catch (e) {
     toast(e.message);
   }
+  renderLibrary();
+});
+
+$('#lib-search').addEventListener('input', () => renderLibrary());
+$('#lib-sort').value = settings.librarySort || 'recent';
+$('#lib-sort').addEventListener('change', (e) => {
+  settings.librarySort = e.target.value;
   renderLibrary();
 });
 
@@ -282,7 +307,10 @@ async function renderHistory() {
   const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const scores = rows.map((r) => r.score);
   const full = rows.filter((r) => !r.partial).map((r) => r.score);
-  $('#stats').innerHTML = [
+  const r = racha(all);
+  const meta = Number(settings.dailyGoal) || 3;
+  $('#stats').innerHTML = `<div class="stat racha"><div class="v">🔥 ${r.dias} ${r.dias === 1 ? 'día' : 'días'}</div><div class="k">Racha${r.practicoHoy ? '' : ' (practica hoy para no perderla)'}</div></div>` +
+    `<div class="stat"><div class="v">${r.hoy}/${meta}${r.hoy >= meta ? ' ✓' : ''}</div><div class="k">Intentos hoy (meta diaria)</div></div>` + [
     ['Intentos', rows.length],
     ['Promedio', scores.length ? avg(scores).toFixed(1) : '–'],
     ['Mejor', scores.length ? Math.max(...scores).toFixed(1) : '–'],
@@ -317,8 +345,26 @@ async function showResult(r, entry) {
   $('#res-compare').textContent = prevScores.length
     ? `Tu promedio en esta canción: ${(prevScores.reduce((a, b) => a + b, 0) / prevScores.length).toFixed(1)} · mejor: ${Math.max(...prevScores).toFixed(1)}`
     : 'Primer intento en esta canción.';
+  $('#res-take-row').hidden = !practice.lastTake;
+  $('#res-take').textContent = '▶ Escuchar tu toma';
   $('#result-dialog').showModal();
 }
+
+// tu toma: se reproduce desde memoria
+let takeAudio = null;
+$('#res-take').addEventListener('click', () => {
+  if (takeAudio && !takeAudio.paused) {
+    takeAudio.pause();
+    $('#res-take').textContent = '▶ Escuchar tu toma';
+    return;
+  }
+  if (!practice.lastTake) return;
+  takeAudio = new Audio(practice.lastTake);
+  takeAudio.onended = () => ($('#res-take').textContent = '▶ Escuchar tu toma');
+  takeAudio.play();
+  $('#res-take').textContent = '❚❚ Pausar';
+});
+$('#result-dialog').addEventListener('close', () => takeAudio && takeAudio.pause());
 $('#res-close').addEventListener('click', () => $('#result-dialog').close());
 $('#res-history').addEventListener('click', () => {
   $('#result-dialog').close();

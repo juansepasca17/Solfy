@@ -13,6 +13,8 @@ const DEFAULTS = {
   showCurve: false,
   showLyrics: true,
   octaveFree: false,
+  dailyGoal: 3, // intentos por día para la meta diaria del historial
+  librarySort: 'recent',
   countIn: 4, // tiempos de cuenta regresiva antes de empezar (0, 2 o 4)
   metronome: false,
   scoreLevel: 'normal', // exigencia del puntaje: 'relaxed' | 'normal' | 'strict'

@@ -35,7 +35,16 @@
       <div class="drop-hint" data-platform="process">o arrastra el archivo aquí · para llevar una canción al celular usa <b>📱 Exportar</b> en su tarjeta</div>
     </section>
     <section>
-      <h3 class="section-title">Tus canciones</h3>
+      <div class="row library-tools">
+        <h3 class="section-title">Tus canciones</h3>
+        <input type="search" id="lib-search" placeholder="Buscar…" aria-label="Buscar canción">
+        <select id="lib-sort" aria-label="Ordenar">
+          <option value="recent">Más recientes</option>
+          <option value="title">A-Z</option>
+          <option value="practiced">Más practicadas</option>
+          <option value="best">Mejor puntaje</option>
+        </select>
+      </div>
       <div id="song-list" class="song-list"></div>
       <p id="empty-library" class="muted empty">Todavía no hay canciones.</p>
     </section>
@@ -159,6 +168,7 @@
     <p id="res-detail" class="muted"></p>
     <div id="res-map" class="res-map" aria-label="Mapa de notas"></div>
     <p id="res-compare" class="muted"></p>
+    <p id="res-take-row" hidden><button class="btn" id="res-take">▶ Escuchar tu toma</button> <span class="muted small">Se guarda solo en memoria, hasta el próximo intento.</span></p>
     <div class="dialog-actions">
       <button class="btn" id="res-history">Ver historial</button>
       <button class="btn primary" id="res-close">Seguir practicando</button>

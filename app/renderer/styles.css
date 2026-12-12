@@ -145,6 +145,10 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
 .drop-hint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
 
 .song-list { display: grid; gap: 10px; }
+.library-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 24px 0 10px; }
+.library-tools .section-title { margin: 0; flex: 1; }
+#lib-search { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); min-width: 160px; }
+.stat.racha .v { color: var(--accent); }
 .song {
   display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: center;
   padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
