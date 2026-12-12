@@ -14,7 +14,7 @@ const CSP = [
   // la partitura (OpenSheetMusicDisplay) posiciona el cursor con atributos style="": solo atributos, no <style> ni scripts
   "style-src-attr 'unsafe-inline'",
   "img-src 'self' data:",
-  "media-src 'self'",
+  "media-src 'self' blob:", // blob: lo usa el reproductor en Android (ver player.js)
   "connect-src 'self'",
   "worker-src 'self'",
   "font-src 'self'",

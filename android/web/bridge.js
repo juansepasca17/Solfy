@@ -1,0 +1,92 @@
+// Solfy Android: crea window.solfy con la misma forma que app/preload.js del PC,
+// así la interfaz (app/renderer) no cambia. Cada llamada va a Kotlin (Puente.kt).
+// Se inserta en index.html antes de la interfaz, al compilar el APK (android/app/build.gradle.kts).
+(function () {
+  'use strict';
+  if (window.solfy) return;
+  var A = window.SolfyAndroid;
+  if (!A) return;
+
+  function call(metodo) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    var r = JSON.parse(A[metodo].apply(A, args));
+    if (!r.ok) throw new Error(r.error);
+    return r.value;
+  }
+  // Promise para que la interfaz pueda usar await igual que en el PC
+  function sync(metodo) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      try { resolve(call.apply(null, [metodo].concat(args))); } catch (e) { reject(e); }
+    });
+  }
+
+  // métodos que abren un diálogo del sistema: Kotlin responde después con __solfyCb(id, respuesta)
+  var siguiente = 1;
+  var pendientes = {};
+  window.__solfyCb = function (id, texto) {
+    var p = pendientes[id];
+    delete pendientes[id];
+    if (!p) return;
+    var r = JSON.parse(texto);
+    if (r.ok) p.resolve(r.value); else p.reject(new Error(r.error));
+  };
+  function async(metodo) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var id = siguiente++;
+      pendientes[id] = { resolve: resolve, reject: reject };
+      A[metodo].apply(A, [id].concat(args));
+    });
+  }
+
+  window.solfy = {
+    platform: { name: 'android', canProcess: false, canExportPackage: true, mediaAsBlob: true },
+    mediaUrl: function (id, file) { return 'https://appassets.androidplatform.net/media/' + encodeURIComponent(id) + '/' + encodeURIComponent(file); },
+    library: {
+      list: function () { return sync('lista'); },
+      load: function (id) { return sync('cargar', id); },
+      pick: function () { return async('elegirArchivos'); },
+      importFile: function () { return Promise.reject(new Error('Usa "Elegir archivo…"')); },
+      retry: function () { return Promise.resolve(false); },
+      remove: function (id) { return sync('borrar', id); },
+      rename: function (id, t) { return sync('renombrar', id, String(t)); },
+      exportMidi: function (id, mode) { return async('exportarMidi', id, mode); },
+      exportPackage: function (id) { return async('exportarPaquete', id); },
+      exportAllPackages: function () { return window.solfy.backup.export().then(function (r) { return r && { count: r.songs, dir: 'el respaldo' }; }); },
+      exportMusicXml: function (id, mode, xml) { return async('exportarMusicXml', id, mode, xml); },
+    },
+    backup: {
+      export: function () { return async('exportarRespaldo'); },
+      import: function () { return async('importarRespaldo'); },
+    },
+    engine: {
+      cancel: function () { return Promise.resolve(true); },
+      setDevice: function () { return Promise.resolve(true); },
+      gpuInfo: function () { return Promise.resolve({ names: [], available: false, dml: false, models: false }); },
+      onEvent: function () { return function () {}; },
+    },
+    notes: {
+      save: function (id, mode, notes) { return sync('guardarNotas', id, mode, JSON.stringify(notes)); },
+      restore: function (id, mode) { return sync('restaurarNotas', id, mode); },
+    },
+    lyrics: { save: function (id, words) { return sync('guardarLetra', id, JSON.stringify(words)); } },
+    scores: {
+      add: function (e) { return sync('agregarPuntaje', JSON.stringify(e)); },
+      list: function () { return sync('puntajes'); },
+    },
+    info: function () { return sync('info'); },
+  };
+
+  // pantalla encendida mientras suena la canción; barras del sistema con el color del tema
+  var encendida = false;
+  var temaOscuro = null;
+  setInterval(function () {
+    try {
+      var sonando = !!(window.__solfyStatus && window.__solfyStatus().playing);
+      if (sonando !== encendida) { encendida = sonando; A.pantallaEncendida(sonando); }
+      var oscuro = document.documentElement.dataset.theme === 'dark';
+      if (oscuro !== temaOscuro) { temaOscuro = oscuro; A.tema(oscuro); }
+    } catch (e) { /* la interfaz todavía carga */ }
+  }, 1000);
+})();

@@ -1,13 +1,22 @@
-**Solfy v0.3.0**: partitura, llevar canciones al celular y escuchar la canción original.
+**Solfy v0.3.1**: llega **Solfy para Android**, el puntaje es más flexible y la letra se acomoda mejor.
 
-**Novedades**
-- **Vista de partitura** (*Barras / Partitura / Ambas*). La melodía se escribe como partitura de verdad: tonalidad detectada, compases, ligaduras, silencios y clave según la voz. Lleva la letra bajo las notas y, si quieres, los nombres **Do-Re-Mi**. Un cursor sigue la canción y con un clic en una nota saltas ahí. Se exporta a **MusicXML** para abrirla en MuseScore.
-- **📱 Exportar**: cada canción se guarda como un paquete `.solfy` (instrumental, voz, notas, letra, MIDI y tus ediciones). Sirve para abrirla en **Solfy para Android** (próximamente) o en otro PC. Si vuelve con ediciones, se actualiza la misma canción.
-- **Abrir un MIDI**: cualquier `.mid` o `.kar` se convierte en una canción para practicar solo con piano. Si el archivo trae letra, se usa.
-- **Escuchar la canción original**: nuevas mezclas *Original (con cantante)* y *Original + piano bajito*, con un volumen propio para la voz. Úsalas con audífonos para oír al cantante en detalle.
-- **Mover la pista al cambiar el tono**: al transponer, el instrumental (y el cantante) cambian de tono sin cambiar la velocidad, así ya no desafinan contra tu voz. Bajar una octava para tu voz no toca la banda.
-- **Respaldo**: guarda y restaura toda tu biblioteca y tu historial en un solo archivo (*Ajustes → Respaldo*). Al restaurar, el historial se combina sin duplicar intentos.
+**📱 Android (nuevo)**
+- `Solfy-0.3.1-android.apk`: todo lo de la app de PC **menos procesar MP3**. En el PC usa **📱 Exportar** en la tarjeta de una canción, pasa el `.solfy` al celular (WhatsApp, Drive o cable) y ábrelo con Solfy. También abre archivos MIDI.
+- La app **no tiene permiso de internet**. Solo pide el micrófono, y solo al usar "Tu turno".
 
-**Instalación:** descarga `Solfy-Setup-0.3.0.exe`. El instalador no está firmado, así que SmartScreen muestra un aviso: *Más información → Ejecutar de todas formas*.
+**Puntaje más flexible**
+- Nuevo ajuste **Exigencia del puntaje** (*Ajustes*):
+  - **Relajada**: medio tono de margen y una nota acertada con la mitad de sus lecturas.
+  - **Normal** (la nueva predeterminada).
+  - **Estricta**: el criterio de antes.
+- El ataque de cada nota (los primeros 80–150 ms) ya no resta: nadie entra clavado al instante.
+- El historial muestra con qué exigencia se hizo cada intento.
 
-**Privacidad:** sigue sin internet. Las librerías nuevas (partitura y cambio de tono) vienen dentro de la app.
+**Letra**
+- **Sílaba por nota**: las palabras se reparten sílaba por sílaba ("Gi-ta-na"), en las barras y en la partitura.
+- **📝 Pegar letra**: pega la letra real de la canción y Solfy la acomoda con los tiempos que reconoció en la voz, corrigiendo las palabras mal entendidas. Si la canción no tiene letra transcrita, pone una sílaba en cada nota.
+
+**Otros**
+- El editor tiene botones táctiles (▲ ▼ Unir Borrar ↶) además de las teclas.
+
+**Instalación:** en el PC, `Solfy-Setup-0.3.1.exe`; en Android, `Solfy-0.3.1-android.apk`. Ninguno de los dos está firmado por una tienda, así que Windows y Android van a mostrar un aviso la primera vez.

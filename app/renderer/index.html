@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Solfy</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -58,6 +58,13 @@
         <strong>Editor</strong>
         <span class="muted">Clic: seleccionar · Supr: borrar · ↑/↓: semitono · M: unir con la siguiente · Doble clic: letra · Ctrl+Z: deshacer · rueda/arrastre: moverse</span>
         <span class="spacer"></span>
+        <span class="ed-touch" role="group" aria-label="Editar la nota seleccionada">
+          <button class="btn mini" data-ed-key="ArrowUp" title="Subir un semitono (↑)">▲</button>
+          <button class="btn mini" data-ed-key="ArrowDown" title="Bajar un semitono (↓)">▼</button>
+          <button class="btn mini" data-ed-key="m" title="Unir con la siguiente (M)">Unir</button>
+          <button class="btn mini" data-ed-key="Delete" title="Borrar (Supr)">Borrar</button>
+          <button class="btn mini" data-ed-key="z" data-ed-ctrl="1" title="Deshacer (Ctrl+Z)">↶</button>
+        </span>
         <button class="btn" id="ed-restore">Restaurar original</button>
         <button class="btn primary" id="ed-save">Guardar</button>
       </div>
@@ -111,6 +118,7 @@
         <label class="check"><input type="checkbox" id="show-curve"> Voz original</label>
         <label class="check" id="lyrics-toggle-wrap"><input type="checkbox" id="show-lyrics" checked> Letra</label>
         <button class="btn" id="btn-edit">Editar notas</button>
+        <button class="btn" id="btn-paste-lyrics" title="Pega la letra real y Solfy la acomoda en las notas">📝 Pegar letra</button>
         <button class="btn" id="btn-midi">Exportar MIDI</button>
       </div>
       <div class="row wrap" id="score-tools" hidden>
@@ -151,6 +159,17 @@
     </div>
   </dialog>
 
+  <!-- ============ Pegar letra ============ -->
+  <dialog id="lyrics-dialog" class="dialog">
+    <h2>Pegar la letra</h2>
+    <p class="muted small" id="lyrics-help">Pega la letra real de la canción. Solfy la acomoda sílaba por sílaba usando los tiempos que reconoció en la voz.</p>
+    <textarea id="lyrics-text" rows="10" maxlength="20000" placeholder="Por si un día…"></textarea>
+    <div class="dialog-actions">
+      <button class="btn" id="lyrics-cancel">Cancelar</button>
+      <button class="btn primary" id="lyrics-apply">Acomodar letra</button>
+    </div>
+  </dialog>
+
   <!-- ============ Ajustes ============ -->
   <dialog id="settings-dialog" class="dialog">
     <h2>Ajustes</h2>
@@ -165,6 +184,13 @@
         <option value="system">Igual que Windows</option>
         <option value="light">Claro</option>
         <option value="dark">Oscuro</option>
+      </select>
+    </label>
+    <label class="field block">Exigencia del puntaje
+      <select id="set-level">
+        <option value="relaxed">Relajada: medio tono de margen, para aprender</option>
+        <option value="normal">Normal (recomendada)</option>
+        <option value="strict">Estricta: casi perfecto</option>
       </select>
     </label>
     <label class="field block">Procesamiento de canciones

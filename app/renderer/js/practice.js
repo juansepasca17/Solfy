@@ -9,38 +9,11 @@ import { parseNotes, serializeNotes, midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
 import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
+import { letraPorNota } from './silabas.js';
+import { alinearLetra, letraSobreNotas, coincidencias } from './letra.js';
 
 const $ = (s) => document.querySelector(s);
 const TRAIL_SECONDS = 10;
-
-/** Asigna cada palabra a la nota con la que más se solapa. */
-function lyricsForNotes(notes, words) {
-  const out = new Array(notes.length).fill('');
-  if (!words) return out;
-  for (const w of words) {
-    let best = -1;
-    let bestOv = 0;
-    let nearest = -1;
-    let nearestD = 0.4;
-    for (let i = 0; i < notes.length; i++) {
-      const n = notes[i];
-      if (n.start > w.end + 0.5) break;
-      const ov = Math.min(n.end, w.end) - Math.max(n.start, w.start);
-      if (ov > bestOv) {
-        bestOv = ov;
-        best = i;
-      }
-      const d = Math.abs(n.start - w.start);
-      if (d < nearestD) {
-        nearestD = d;
-        nearest = i;
-      }
-    }
-    const i = best >= 0 ? best : nearest;
-    if (i >= 0) out[i] = out[i] ? `${out[i]} ${w.word}` : w.word;
-  }
-  return out;
-}
 
 export class Practice {
   constructor({ toast, onResult }) {
@@ -139,7 +112,7 @@ export class Practice {
   }
 
   _applyNotes() {
-    this.noteLyrics = lyricsForNotes(this.notes, this.words);
+    this.noteLyrics = letraPorNota(this.notes, this.words); // una sílaba por nota
     this.roll.noteLyrics = this.noteLyrics;
     this.roll.setNotes(this.notes, this.transpose);
     this.player.setNotes(this.notes);
@@ -226,7 +199,8 @@ export class Practice {
     while (this.trail.length && this.trail[0].t < cutoff) this.trail.shift();
     this.roll.trail = this.trail;
     this.roll.voice = this.voice && performance.now() - this.voice.at < 200 ? this.voice : null;
-    this.roll.noteStatus = this.session ? (i) => this.session.noteRatio(i) : null;
+    // nota pintada de verde si se acertó según el nivel de exigencia (1 = acertada, 0 = no, null = sin datos)
+    this.roll.noteStatus = this.session ? (i) => (this.session.noteRatio(i) == null ? null : this.session.isHit(i) ? 1 : 0) : null;
     if (this.view !== 'score') this.roll.draw(now);
     if (this.view !== 'roll') this.score.setTime(now);
     this._hud(now);
@@ -273,7 +247,7 @@ export class Practice {
       shown += 12 * Math.round((target - shown) / 12);
     }
     if (this.player.playing) this.trail.push({ t: songT, midi: shown });
-    if (shown != null) this.voice = { midi: shown, at: performance.now(), inTune: res && res.cents != null && Math.abs(res.cents) <= 50 };
+    if (shown != null) this.voice = { midi: shown, at: performance.now(), inTune: !!(res && this.session && this.session.inTune(res.cents)) };
   }
 
   async _setMode(mode) {
@@ -285,7 +259,10 @@ export class Practice {
         this.toast('No se pudo abrir el micrófono: ' + (e.message || e.name));
         return;
       }
-      this.toast('🎧 Usa audífonos: así el micrófono no capta el piano ni la música.');
+      const android = window.solfy.platform && window.solfy.platform.name === 'android';
+      this.toast(android
+        ? '🎧 Usa audífonos, mejor con cable: los Bluetooth agregan retraso. Calibra la latencia en Ajustes.'
+        : '🎧 Usa audífonos: así el micrófono no capta el piano ni la música.');
     } else {
       this._finishSession('mode');
       this.mic.stop();
@@ -314,6 +291,7 @@ export class Practice {
       transpose: this.transpose,
       octaveFree: settings.octaveFree,
       tuningCents: this.player.detuneCents,
+      level: settings.scoreLevel,
     });
     this.sessionLoop = !!this.player.loop;
   }
@@ -342,6 +320,7 @@ export class Practice {
       grade: r.grade,
       notes: r.count,
       partial: this.sessionLoop || r.coverage < 0.9,
+      level: r.level,
     };
     try {
       await window.solfy.scores.add(entry);
@@ -584,6 +563,45 @@ export class Practice {
       if (!this.editor.active && this.view === 'score') this.setView('both'); // el editor trabaja sobre las barras
       this._toggleEdit();
     });
+
+    // pegar la letra real: se alinea con lo que reconoció Whisper (o sílaba por nota si no hay transcripción)
+    $('#btn-paste-lyrics').addEventListener('click', () => {
+      if (!this.data) return;
+      $('#lyrics-help').textContent = this.words && this.words.length
+        ? 'Pega la letra real. Solfy corrige el texto que reconoció en la voz y conserva sus tiempos, sílaba por sílaba.'
+        : 'Esta canción no tiene letra transcrita: Solfy pondrá una sílaba en cada nota, en orden. Luego puedes corregir en el editor.';
+      $('#lyrics-text').value = (this.words || []).map((w) => w.word).join(' ');
+      $('#lyrics-dialog').showModal();
+    });
+    $('#lyrics-cancel').addEventListener('click', () => $('#lyrics-dialog').close());
+    $('#lyrics-apply').addEventListener('click', async () => {
+      const text = $('#lyrics-text').value;
+      const rec = this.words || [];
+      const words = rec.length ? alinearLetra(text, rec, this.data.meta.duration) : letraSobreNotas(text, this.notes);
+      if (!words.length) {
+        this.toast('No hay letra para acomodar.');
+        return;
+      }
+      try {
+        this.words = await window.solfy.lyrics.save(this.id, words);
+        $('#lyrics-dialog').close();
+        $('#lyrics-toggle-wrap').hidden = false;
+        settings.showLyrics = true;
+        $('#show-lyrics').checked = true;
+        this.applySettings();
+        this._applyNotes();
+        this.toast(rec.length ? `Letra acomodada: ${coincidencias(text, rec)} de ${rec.length} palabras coincidieron con la voz.` : 'Letra repartida sobre las notas. Corrige lo que haga falta en el editor.');
+      } catch (e) {
+        this.toast('No se pudo guardar la letra: ' + e.message);
+      }
+    });
+
+    // botones táctiles del editor (en el celular no hay teclado): equivalen a las teclas
+    document.querySelectorAll('[data-ed-key]').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (!this.editor.key({ key: b.dataset.edKey, ctrlKey: !!b.dataset.edCtrl, metaKey: false })) this.toast('Toca primero una nota para seleccionarla.');
+      }),
+    );
 
     document.querySelectorAll('[data-view-mode]').forEach((b) => b.addEventListener('click', () => this.setView(b.dataset.viewMode)));
     const solf = $('#score-solfege');

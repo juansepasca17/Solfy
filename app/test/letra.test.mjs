@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { alinearLetra, letraSobreNotas, normalizar, palabrasDe } from '../renderer/js/letra.js';
+
+const w = (word, start, end) => ({ word, start, end });
+
+test('normaliza tildes, mayúsculas y puntuación', () => {
+  assert.strictEqual(normalizar('¡Corazón,'), 'corazon');
+  assert.deepStrictEqual(palabrasDe('Por si un día [Coro] me muero (x2)\nGitana'), ['Por', 'si', 'un', 'día', 'me', 'muero', 'Gitana']);
+});
+
+test('corrige lo que Whisper entendió mal y conserva sus tiempos', () => {
+  // Whisper oyó "y tú le este papel" en vez de "y tú lees este papel"
+  const rec = [w('y', 1, 1.2), w('tú', 1.2, 1.4), w('le', 1.4, 1.6), w('este', 1.6, 1.9), w('papel', 1.9, 2.5)];
+  const out = alinearLetra('y tú lees este papel', rec);
+  assert.deepStrictEqual(out.map((x) => x.word), ['y', 'tú', 'lees', 'este', 'papel']);
+  assert.deepStrictEqual(out.map((x) => x.start), [1, 1.2, 1.4, 1.6, 1.9]);
+});
+
+test('palabras que Whisper se saltó quedan repartidas entre sus vecinas', () => {
+  const rec = [w('que', 0, 0.3), w('sepas', 0.3, 0.8), w('quiero', 2.0, 2.6)];
+  const out = alinearLetra('que sepas lo mucho que te quiero', rec);
+  assert.strictEqual(out.length, 7);
+  const lo = out[2];
+  assert.ok(lo.start >= 0.8 && lo.start < 2.0, `lo empieza en ${lo.start}`);
+  for (let i = 1; i < out.length; i++) assert.ok(out[i].start >= out[i - 1].start);
+  assert.strictEqual(out[6].start, 2.0);
+});
+
+test('palabras inventadas por Whisper (ruido, coros) se ignoran', () => {
+  const rec = [w('eh', 0, 0.2), w('gitana', 0.5, 1.2), w('oh', 1.3, 1.4), w('gitana', 1.5, 2.2)];
+  const out = alinearLetra('Gitana, gitana', rec);
+  assert.deepStrictEqual(out.map((x) => [x.word, x.start]), [['Gitana,', 0.5], ['gitana', 1.5]]);
+});
+
+test('sin transcripción: una sílaba por nota, en orden', () => {
+  const notes = [0, 1, 2, 3, 4].map((i) => ({ start: i, end: i + 0.8 }));
+  const out = letraSobreNotas('Gitana mía', notes);
+  // "mía" = mí-a (hiato): dos notas
+  assert.deepStrictEqual(out, [w('Gitana', 0, 2.8), w('mía', 3, 4.8)]);
+});

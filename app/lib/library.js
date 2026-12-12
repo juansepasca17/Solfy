@@ -201,6 +201,7 @@ class Library {
     const backup = path.join(dir, 'lyrics.orig.json');
     if (!fs.existsSync(backup) && fs.existsSync(path.join(dir, 'lyrics.json'))) fs.copyFileSync(path.join(dir, 'lyrics.json'), backup);
     writeJson(path.join(dir, 'lyrics.json'), clean);
+    this.update(id, { hasLyrics: clean.length > 0 });
     return clean;
   }
 
@@ -265,6 +266,7 @@ class Library {
       grade: ['S', 'A', 'B', 'C', 'D'].includes(entry.grade) ? entry.grade : 'D',
       notes: Math.round(num(entry.notes, 0, 100000)),
       partial: !!entry.partial,
+      level: ['relaxed', 'normal', 'strict'].includes(entry.level) ? entry.level : 'strict',
     };
   }
 }

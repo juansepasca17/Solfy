@@ -1,0 +1,90 @@
+name: Android
+
+# APK de Solfy para Android. Se compila al subir un tag vX.Y.Z-android (o a mano desde Actions)
+# y se agrega a la release vX.Y.Z de PC. Ver android/PORTAR.md.
+on:
+  push:
+    tags: ['v*-android']
+  pull_request:
+    paths: ['android/**', 'app/renderer/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión
+        id: version
+        shell: bash
+        run: |
+          pc=$(node -p "require('./app/package.json').version")
+          android=$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' android/app/build.gradle.kts)
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then pedida="${GITHUB_REF_NAME#v}"; pedida="${pedida%-android}"; else pedida="$pc"; fi
+          echo "PC: $pc · Android: $android · pedida: $pedida"
+          [[ "$android" == "$pedida" ]] || { echo "::error::versionName ($android) no coincide con $pedida"; exit 1; }
+          echo "version=$pedida" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Clave de firma
+        env:
+          KEYSTORE_B64: ${{ secrets.SOLFY_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/solfy.jks"
+            echo "SOLFY_KEYSTORE=$RUNNER_TEMP/solfy.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin el secreto SOLFY_KEYSTORE_B64 el APK sale con una clave de prueba (no se instala encima de la versión publicada)."
+          fi
+
+      - name: Pruebas y APK
+        working-directory: android
+        env:
+          SOLFY_KEYSTORE_PASS: ${{ secrets.SOLFY_KEYSTORE_PASS }}
+          SOLFY_KEY_ALIAS: ${{ secrets.SOLFY_KEY_ALIAS }}
+          SOLFY_KEY_PASS: ${{ secrets.SOLFY_KEY_PASS }}
+        run: gradle --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Sin permiso de internet
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n1)
+          "$aapt" dump permissions "$apk" | tee permisos.txt
+          if grep -q 'android.permission.INTERNET' permisos.txt; then echo "::error::El APK pide INTERNET"; exit 1; fi
+
+      - name: Nombre del APK
+        id: apk
+        run: |
+          destino="Solfy-${{ steps.version.outputs.version }}-android.apk"
+          cp "$(ls android/app/build/outputs/apk/release/*.apk | head -n1)" "$destino"
+          echo "archivo=$destino" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Solfy-${{ steps.version.outputs.version }}-android
+          path: ${{ steps.apk.outputs.archivo }}
+          retention-days: 30
+
+      - name: Subir a la release (solo con la clave real)
+        if: startsWith(github.ref, 'refs/tags/') && env.SOLFY_KEYSTORE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          APK: ${{ steps.apk.outputs.archivo }}
+        run: |
+          tag="v$VERSION"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Solfy $VERSION" --notes ""
+          gh release upload "$tag" "$APK" --clobber

@@ -66,6 +66,19 @@ def track(mono16k: np.ndarray, report: Callable[[float], None], model: str = "fu
     return freq.astype(np.float32), period.astype(np.float32)
 
 
+def vocal_onsets(mono16k: np.ndarray, delta: float = 0.08) -> np.ndarray:
+    """Ataques de la voz (inicio de sílabas), en segundos.
+
+    Flujo espectral con máximo en frecuencia (max_size=3) para que el vibrato no cuente como ataque.
+    """
+    import librosa
+
+    hop = int(CREPE_SR * HOP_SECONDS)
+    env = librosa.onset.onset_strength(y=mono16k.astype(np.float32), sr=CREPE_SR, hop_length=hop, lag=2, max_size=3)
+    frames = librosa.onset.onset_detect(onset_envelope=env, sr=CREPE_SR, hop_length=hop, delta=delta, wait=6, backtrack=False)
+    return librosa.frames_to_time(frames, sr=CREPE_SR, hop_length=hop)
+
+
 def voiced_midi(freq: np.ndarray, periodicity: np.ndarray, rms_db: np.ndarray, min_periodicity: float = 0.35, min_db: float = -40.0) -> np.ndarray:
     """Convierte a MIDI flotante; NaN donde no hay voz confiable."""
     from scipy.ndimage import median_filter

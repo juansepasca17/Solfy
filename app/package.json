@@ -1,7 +1,7 @@
 {
   "name": "solfy",
   "productName": "Solfy",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Karaoke y solfeo con piano guía, 100 % local.",
   "main": "main.js",
   "private": true,

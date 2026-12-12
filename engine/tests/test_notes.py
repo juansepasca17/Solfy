@@ -113,6 +113,22 @@ def test_json_drops_negative_times():
     assert data == [{"note": "C4", "freq": 261.63, "start": 0.0, "end": 0.5}]
 
 
+def test_split_at_onsets_separates_repeated_syllables():
+    from solfy_engine.notes import split_at_onsets
+
+    notes = [Note(60, 0.0, 1.5), Note(62, 1.6, 1.9)]
+    out = split_at_onsets(notes, [0.5, 1.0, 1.55, 1.65])
+    # la primera se parte en 3 (0.5 y 1.0); 1.55 cae fuera; 1.65 dejaría una parte < 0.08 s
+    assert [(n.pitch, n.start, n.end) for n in out] == [(60, 0.0, 0.5), (60, 0.5, 1.0), (60, 1.0, 1.5), (62, 1.6, 1.9)]
+
+
+def test_split_at_onsets_ignores_cuts_too_close_to_edges():
+    from solfy_engine.notes import split_at_onsets
+
+    out = split_at_onsets([Note(64, 0.0, 0.3)], [0.05, 0.27])
+    assert len(out) == 1
+
+
 def test_json_schema():
     data = notes_to_json([Note(60, 1.2, 1.85), Note(64, 1.85, 2.4)])
     assert data == [

@@ -66,6 +66,19 @@ export class Player extends EventTarget {
     this.hasVoice = !!(url && voiceUrl);
     this.audio.removeAttribute('src');
     this.voice.removeAttribute('src');
+    for (const u of this._blobs || []) URL.revokeObjectURL(u);
+    this._blobs = [];
+    // El WebView de Android no reproduce audio servido por su interceptor de peticiones (se queda cargando):
+    // ahí se descarga entero a memoria (~6 MB comprimido) y se reproduce desde un blob.
+    const platform = window.solfy && window.solfy.platform;
+    if (platform && platform.mediaAsBlob) {
+      const aBlob = async (u) => {
+        const b = URL.createObjectURL(await (await fetch(u)).blob());
+        this._blobs.push(b);
+        return b;
+      };
+      [url, voiceUrl] = await Promise.all([url ? aBlob(url) : null, this.hasVoice ? aBlob(voiceUrl) : null]);
+    }
     if (url) {
       this.audio.src = url;
       this.audio.load();

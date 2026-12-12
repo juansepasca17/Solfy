@@ -183,6 +183,16 @@ export function buildMusicXML(opts) {
     return opts.notation === 'english' ? `${step}${acc}` : `${SOLFEGE[step]}${acc}`;
   };
 
+  // sílabas: "Gi-" "ta-" "na" -> begin / middle / end (OSMD dibuja el guion entre ellas)
+  let prevHyphen = false;
+  const lyricXml = (raw) => {
+    const hyphen = raw.endsWith('-');
+    const text = hyphen ? raw.slice(0, -1) : raw;
+    const syllabic = prevHyphen ? (hyphen ? 'middle' : 'end') : hyphen ? 'begin' : 'single';
+    prevHyphen = hyphen;
+    return `<lyric number="1"><syllabic>${syllabic}</syllabic><text>${esc(text)}</text></lyric>`;
+  };
+
   let qi = 0;
   const parts = [];
   for (let m = 0; m < measures; m++) {
@@ -219,7 +229,7 @@ export function buildMusicXML(opts) {
         let lyr = '';
         if (first) {
           const word = opts.lyrics && opts.lyrics[n.idx];
-          if (word) lyr += `<lyric number="1"><syllabic>single</syllabic><text>${esc(word)}</text></lyric>`;
+          if (word) lyr += lyricXml(word);
           if (opts.solfege) lyr += `<lyric number="2"><syllabic>single</syllabic><text>${esc(noteName(n.pitch))}</text></lyric>`;
         }
         body +=

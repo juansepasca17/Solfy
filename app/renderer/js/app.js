@@ -296,7 +296,9 @@ async function renderHistory() {
     .map((r) => {
       const d = new Date(r.date);
       const date = `${d.toLocaleDateString('es')} ${d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`;
-      const mode = `${r.mode === 'learning' ? 'Aprendizaje' : 'Normal'}${r.octaveFree ? ' · oct. libre' : ''}${r.partial ? ' · parcial' : ''}`;
+      // los intentos anteriores a la v0.3.1 se calificaron con el criterio estricto
+      const nivel = { relaxed: ' · relajada', normal: '', strict: ' · estricta' }[r.level || 'strict'];
+      const mode = `${r.mode === 'learning' ? 'Aprendizaje' : 'Normal'}${nivel}${r.octaveFree ? ' · oct. libre' : ''}${r.partial ? ' · parcial' : ''}`;
       const tr = r.transpose ? (r.transpose > 0 ? `+${r.transpose}` : r.transpose) : '0';
       return `<tr><td>${esc(date)}</td><td>${esc(r.title)}</td><td>${esc(mode)}</td><td class="num">${Math.round(r.speed * 100)}%</td><td class="num">${esc(tr)}</td><td class="num">${r.hitPct.toFixed(0)}%</td><td class="num"><strong>${r.score.toFixed(1)}</strong><span class="grade">${esc(r.grade)}</span></td></tr>`;
     })
@@ -332,6 +334,7 @@ async function openSettings() {
   $('#set-vol-piano').value = settings.volPiano;
   $('#set-vol-inst').value = settings.volInst;
   $('#set-vol-voice').value = settings.volVoice;
+  $('#set-level').value = settings.scoreLevel;
   const mics = await listMics();
   $('#set-mic').innerHTML = '<option value="">Predeterminado</option>' + mics.filter((m) => m.deviceId && m.deviceId !== 'default').map((m, i) => `<option value="${esc(m.deviceId)}">${esc(m.label || `Micrófono ${i + 1}`)}</option>`).join('');
   $('#set-mic').value = settings.micId;
@@ -392,6 +395,10 @@ $('#set-vol-inst').addEventListener('input', (e) => {
   settings.volInst = Number(e.target.value);
   practice.applySettings();
 });
+$('#set-level').addEventListener('change', (e) => {
+  settings.scoreLevel = e.target.value;
+  toast('Exigencia cambiada: se aplica desde el próximo intento.');
+});
 $('#set-vol-voice').addEventListener('input', (e) => {
   settings.volVoice = Number(e.target.value);
   practice.applySettings();
@@ -416,6 +423,31 @@ $('#btn-calibrate').addEventListener('click', async () => {
     btn.disabled = false;
   }
 });
+
+// ---------- ganchos para la plataforma (Android: "Abrir con Solfy", salir de la app, botón atrás) ----------
+window.__solfyImported = (results) => {
+  for (const r of results || []) {
+    if (r.kind === 'error') toast(r.error);
+    else importedToast(r);
+  }
+  showView('library');
+};
+window.__solfyPause = () => {
+  practice.player.pause();
+  if (practice.mode === 'sing') practice._setMode('listen'); // suelta el micrófono y deja la vista coherente
+};
+window.__solfyBack = () => {
+  const open = document.querySelector('dialog[open]');
+  if (open) {
+    open.close();
+    return true;
+  }
+  if (current !== 'library') {
+    showView('library');
+    return true;
+  }
+  return false;
+};
 
 // ---------- arranque ----------
 window.solfy.engine.setDevice(settings.device).catch(() => {});

@@ -13,6 +13,7 @@ const DEFAULTS = {
   showCurve: false,
   showLyrics: true,
   octaveFree: false,
+  scoreLevel: 'normal', // exigencia del puntaje: 'relaxed' | 'normal' | 'strict'
   shiftTrack: true, // al transponer, cambiar también el tono real del instrumental
   scoreView: 'roll', // 'roll' | 'score' | 'both'
   scoreSolfege: true, // nombres Do-Re-Mi bajo las notas de la partitura

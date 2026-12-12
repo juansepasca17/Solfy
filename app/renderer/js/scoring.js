@@ -1,7 +1,15 @@
 // Puntaje: por cada lectura del micrófono dentro de una nota objetivo
-//   ±50 cents = 1, ±100 cents = 0.5, fuera o en silencio = 0.
-// Nota acertada = más del 60 % de sus lecturas dentro de ±50 cents.
+//   dentro de `full` cents = 1, dentro de `half` cents = 0.5, fuera o en silencio = 0.
+// Nota acertada = al menos `hit` de sus lecturas dentro de `full` cents.
+// Los primeros `graceS` segundos de cada nota no cuentan (el "ataque": nadie entra clavado al instante).
 // Puntaje final = promedio de las notas ponderado por duración (0–100).
+
+/** Niveles de exigencia (Ajustes → Exigencia del puntaje). "strict" es el criterio de Solfy ≤ 0.3. */
+export const LEVELS = {
+  relaxed: { full: 100, half: 150, hit: 0.5, graceS: 0.15 },
+  normal: { full: 75, half: 125, hit: 0.55, graceS: 0.08 },
+  strict: { full: 50, half: 100, hit: 0.6, graceS: 0 },
+};
 
 export function centsDiff(user, target, octaveFree) {
   let d = (user - target) * 100;
@@ -18,11 +26,13 @@ export function gradeFor(score) {
 }
 
 export class ScoreSession {
-  constructor(notes, { transpose = 0, octaveFree = false, tuningCents = 0 } = {}) {
+  constructor(notes, { transpose = 0, octaveFree = false, tuningCents = 0, level = 'normal' } = {}) {
     this.notes = notes;
     this.transpose = transpose;
     this.octaveFree = octaveFree;
     this.tuning = tuningCents / 100;
+    this.level = LEVELS[level] ? level : 'normal';
+    this.rule = LEVELS[this.level];
     this.stats = new Map(); // idx -> {frames, sum, good}
   }
 
@@ -42,24 +52,38 @@ export class ScoreSession {
   frame(songTime, userMidi) {
     const idx = this._noteAt(songTime);
     if (idx < 0) return null;
+    const n = this.notes[idx];
+    let cents = null;
+    if (userMidi != null) cents = centsDiff(userMidi - this.tuning, n.pitch + this.transpose, this.octaveFree);
+    // el ataque de la nota no cuenta (salvo en notas tan cortas que se quedarían sin lecturas)
+    const grace = Math.min(this.rule.graceS, (n.end - n.start) * 0.3);
+    if (songTime - n.start < grace) return { idx, cents };
     const st = this.stats.get(idx) || { frames: 0, sum: 0, good: 0 };
     st.frames++;
-    let cents = null;
-    if (userMidi != null) {
-      cents = centsDiff(userMidi - this.tuning, this.notes[idx].pitch + this.transpose, this.octaveFree);
+    if (cents != null) {
       const a = Math.abs(cents);
-      if (a <= 50) {
+      if (a <= this.rule.full) {
         st.sum += 1;
         st.good++;
-      } else if (a <= 100) st.sum += 0.5;
+      } else if (a <= this.rule.half) st.sum += 0.5;
     }
     this.stats.set(idx, st);
     return { idx, cents };
   }
 
+  /** ¿La lectura está afinada según el nivel? (la bolita verde brilla) */
+  inTune(cents) {
+    return cents != null && Math.abs(cents) <= this.rule.full;
+  }
+
   noteRatio(idx) {
     const st = this.stats.get(idx);
     return st && st.frames >= 3 ? st.good / st.frames : null;
+  }
+
+  isHit(idx) {
+    const r = this.noteRatio(idx);
+    return r != null && r >= this.rule.hit;
   }
 
   result() {
@@ -74,7 +98,7 @@ export class ScoreSession {
       const n = this.notes[i];
       const dur = n.end - n.start;
       const s = st.sum / st.frames;
-      const hit = st.good / st.frames > 0.6;
+      const hit = st.good / st.frames >= this.rule.hit;
       wsum += s * dur;
       wtot += dur;
       if (hit) hits++;
@@ -82,6 +106,6 @@ export class ScoreSession {
     }
     const count = map.length;
     const score = wtot > 0 ? (wsum / wtot) * 100 : 0;
-    return { score, hitPct: count ? (hits / count) * 100 : 0, hits, count, grade: gradeFor(score), map, coverage: this.notes.length ? count / this.notes.length : 0 };
+    return { score, hitPct: count ? (hits / count) * 100 : 0, hits, count, grade: gradeFor(score), map, coverage: this.notes.length ? count / this.notes.length : 0, level: this.level };
   }
 }

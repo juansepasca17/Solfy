@@ -85,8 +85,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" app/dist/Solfy-Setup-*.exe app/dist/SHA256SUMS.txt \
-            --title "Solfy ${GITHUB_REF_NAME}" --notes-file RELEASE_NOTES.md
+          # la release puede existir ya (por ejemplo, con el APK de Android subido antes): se agregan los archivos
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" app/dist/Solfy-Setup-*.exe app/dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" app/dist/Solfy-Setup-*.exe app/dist/SHA256SUMS.txt \
+              --title "Solfy ${GITHUB_REF_NAME}" --notes-file RELEASE_NOTES.md
+          fi
 
       - name: Artefacto (ejecución manual)
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

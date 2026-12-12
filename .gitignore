@@ -13,6 +13,20 @@ models/
 app/node_modules/
 app/dist/
 
+# Evaluación (Fase D): datasets y caché locales; solo se sube eval/RESULTADOS.md
+eval/data/
+eval/cache/
+
+# Android (compilación local)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore
+*.apk
+
 # Tu música y lo que se genera a partir de ella nunca va al repo
 *.mp3
 *.wav

@@ -80,6 +80,12 @@ test('letra y nombres Do-Re-Mi bajo las notas', () => {
   assert.deepStrictEqual(g[1].lyrics, ['ta', 'Re']);
 });
 
+test('sílabas con guion: begin / middle / end', () => {
+  const { xml } = buildMusicXML({ notes: [n(60, 0, 0.5), n(62, 0.5, 1), n(64, 1, 1.5), n(65, 1.5, 2)], beats, tempo: 120, duration: 3, lyrics: ['Gi-', 'ta-', 'na', 'sol'] });
+  const syl = [...xml.matchAll(/<syllabic>(\w+)<\/syllabic><text>([^<]*)<\/text>/g)].map((m) => `${m[1]}:${m[2]}`);
+  assert.deepStrictEqual(syl, ['begin:Gi', 'middle:ta', 'end:na', 'single:sol']);
+});
+
 test('caracteres especiales de la letra se escapan', () => {
   const { xml } = buildMusicXML({ notes: [n(60, 0, 1)], beats, tempo: 120, duration: 2, lyrics: ['<a&b>'], title: 'Tú & yo' });
   assert.ok(xml.includes('&lt;a&amp;b&gt;'));

@@ -11,9 +11,11 @@ export class NoteEditor {
     this.dirty = false;
     this._drag = null;
     const cv = host.roll.canvas;
-    cv.addEventListener('mousedown', (e) => this._down(e));
-    window.addEventListener('mousemove', (e) => this._move(e));
-    window.addEventListener('mouseup', () => (this._drag = null));
+    // pointer events: sirven igual para mouse y para el dedo (celular)
+    cv.addEventListener('pointerdown', (e) => this._down(e));
+    window.addEventListener('pointermove', (e) => this._move(e));
+    window.addEventListener('pointerup', () => (this._drag = null));
+    window.addEventListener('pointercancel', () => (this._drag = null));
     cv.addEventListener('wheel', (e) => this._wheel(e), { passive: false });
     cv.addEventListener('dblclick', (e) => this._dbl(e));
     host.lyricInput.addEventListener('keydown', (e) => {

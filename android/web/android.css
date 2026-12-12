@@ -1,0 +1,33 @@
+/* Solfy Android: ajustes de la interfaz del PC para pantalla de celular (se carga después de styles.css). */
+body { font-size: 15px; }
+.topbar { height: 50px; padding: 0 8px; gap: 6px; }
+.brand span { display: none; }
+.tabs button { padding: 8px 10px; }
+.icon-btn { width: 38px; height: 38px; }
+.view { padding: 12px; }
+
+/* biblioteca */
+.import-card { grid-template-columns: 1fr; padding: 16px; }
+.import-actions { justify-content: flex-start; }
+.import-actions .btn { flex: 1; padding: 12px; }
+.song { grid-template-columns: 1fr; }
+.song-actions { grid-row: auto; flex-wrap: wrap; }
+.song-actions .btn { flex: 1 1 auto; padding: 10px 12px; }
+
+/* práctica: el escenario arriba, los controles abajo con scroll si no caben */
+.controls { max-height: 46vh; overflow-y: auto; padding: 8px 10px; }
+.controls .row.wrap { gap: 8px 10px; }
+.controls .btn, .seg button { padding: 9px 12px; }
+.btn.mini { padding: 6px 12px; }
+.btn.round { width: 46px; height: 46px; }
+.hud-note { font-size: 44px; }
+.hud-label { font-size: 17px; }
+.hud-live { font-size: 22px; }
+.editor-bar { flex-wrap: wrap; bottom: 6px; left: 6px; right: 6px; }
+.editor-bar .muted { display: none; }
+input[type="range"] { min-height: 28px; }
+
+/* historial y diálogos */
+.stats { grid-template-columns: repeat(2, 1fr); }
+.dialog { width: calc(100vw - 16px); max-height: 92vh; overflow-y: auto; padding: 16px; }
+.dialog-actions .btn { flex: 1; padding: 12px; }

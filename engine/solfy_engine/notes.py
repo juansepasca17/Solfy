@@ -162,6 +162,26 @@ def segment(midi: np.ndarray, hop: float, p: NormalParams = NormalParams()) -> l
     return notes
 
 
+def split_at_onsets(notes: list[Note], onsets, min_dur: float = 0.08) -> list[Note]:
+    """Parte una nota en los ataques (sílabas nuevas) que caen dentro de ella.
+
+    Sin esto, "la-la-la" en la misma altura sale como una sola nota larga: la curva de tono
+    no cambia entre sílabas, pero la energía de la voz sí marca un ataque.
+    Solo corta si las dos partes duran al menos `min_dur`.
+    """
+    on = np.sort(np.asarray(list(onsets), dtype=float))
+    out: list[Note] = []
+    for n in notes:
+        start = n.start
+        inside = on[(on > n.start + min_dur) & (on < n.end - min_dur)]
+        for c in inside:
+            if c - start >= min_dur and n.end - c >= min_dur:
+                out.append(Note(n.pitch, start, float(c)))
+                start = float(c)
+        out.append(Note(n.pitch, start, n.end))
+    return out
+
+
 def _grid(beats: np.ndarray, subdivision: int, duration: float) -> np.ndarray:
     beats = np.asarray(sorted(beats), dtype=float)
     if len(beats) < 2:
