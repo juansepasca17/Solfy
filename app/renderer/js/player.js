@@ -37,6 +37,14 @@ export class Player extends EventTarget {
     this.voice = mediaElement(ctx, this.voiceGain);
     this.piano = new Piano(ctx, this.pianoGain);
 
+    this.metroGain = ctx.createGain();
+    this.metroGain.gain.value = 0.5;
+    this.metroGain.connect(this.master);
+    this.beats = []; // segundos de cada beat (meta.beats del motor)
+    this.metronome = false;
+    this.countIn = 0; // beats de cuenta regresiva antes de empezar (0 = sin cuenta)
+    this._bIdx = 0;
+
     this.notes = [];
     this.transpose = 0;
     this.detuneCents = 0;
@@ -175,10 +183,44 @@ export class Player extends EventTarget {
     this.voiceGain.gain.setTargetAtTime(this.hasVoice ? voiceVol : 0, now, 0.02);
   }
 
+  /** Clic de metrónomo en el instante `when` del AudioContext (fuerte = primer tiempo). */
+  click(when, fuerte = false) {
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.frequency.value = fuerte ? 1500 : 1000;
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(fuerte ? 0.9 : 0.6, when + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.001, when + 0.06);
+    osc.connect(g).connect(this.metroGain);
+    osc.start(when);
+    osc.stop(when + 0.08);
+  }
+
+  /** Segundos por beat cerca de `t` (según los beats detectados; si no hay, 100 bpm). */
+  beatSeconds(t) {
+    const b = this.beats;
+    if (b.length < 2) return 0.6;
+    let i = b.findIndex((x) => x > t);
+    if (i <= 0) i = 1;
+    return Math.max(0.25, Math.min(1.5, b[Math.min(i, b.length - 1)] - b[Math.min(i, b.length - 1) - 1]));
+  }
+
   async play() {
     if (this.ctx.state !== 'running') await this.ctx.resume();
     if (this.loop && (this.time < this.loop.a || this.time >= this.loop.b)) this._setTime(this.loop.a);
     if (this.duration && this.time >= this.duration - 0.05) this._setTime(0);
+    if (this.countIn > 0 && !this._counting) {
+      // cuenta regresiva: N clics al tempo de la canción (y a la velocidad elegida) y luego arranca
+      this._counting = true;
+      const paso = this.beatSeconds(this.time) / (this._rate || 1);
+      const t0 = this.ctx.currentTime + 0.08;
+      for (let k = 0; k < this.countIn; k++) this.click(t0 + k * paso, k === 0);
+      this.dispatchEvent(new CustomEvent('countin', { detail: { beats: this.countIn, seconds: paso } }));
+      await new Promise((r) => (this._countTimer = setTimeout(r, (t0 - this.ctx.currentTime + this.countIn * paso) * 1000)));
+      const cancelada = !this._counting;
+      this._counting = false;
+      if (cancelada) return;
+    }
     if (this.hasAudio) {
       await this.audio.play();
       if (this.hasVoice) {
@@ -195,6 +237,11 @@ export class Player extends EventTarget {
   }
 
   pause() {
+    if (this._counting) {
+      // pausar durante la cuenta regresiva la cancela
+      this._counting = false;
+      clearTimeout(this._countTimer);
+    }
     if (this.hasAudio) {
       this.audio.pause();
       this.voice.pause();
@@ -247,6 +294,9 @@ export class Player extends EventTarget {
       else hi = mid;
     }
     this._idx = lo;
+    let b = 0;
+    while (b < this.beats.length && this.beats[b] < t - 0.001) b++;
+    this._bIdx = b;
   }
 
   _startScheduler() {
@@ -281,6 +331,12 @@ export class Player extends EventTarget {
     }
     const horizon = now + LOOKAHEAD * rate;
     const limit = this.loop ? this.loop.b : Infinity;
+    // metrónomo: clic en cada beat detectado
+    while (this._bIdx < this.beats.length && this.beats[this._bIdx] < horizon) {
+      const bt = this.beats[this._bIdx++];
+      if (!this.metronome || bt < now - 0.03 || bt >= limit) continue;
+      this.click(this.ctx.currentTime + (bt - now) / rate, false);
+    }
     while (this._idx < this.notes.length && this.notes[this._idx].start < horizon) {
       const n = this.notes[this._idx++];
       if (n.start < now - 0.03 || n.start >= limit) continue;

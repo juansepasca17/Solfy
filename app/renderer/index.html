@@ -110,6 +110,12 @@
         </span>
         <label class="check" title="Al cambiar el tono, la pista (y el cantante) también cambian de tono sin cambiar la velocidad"><input type="checkbox" id="shift-track" checked> Mover la pista</label>
         <label class="check" title="Cantar una octava arriba o abajo cuenta como correcto"><input type="checkbox" id="octave-free"> Octava libre</label>
+        <span class="field" title="Practica frase por frase">Frase
+          <button class="btn mini" id="phrase-prev" title="Frase anterior">◀</button>
+          <button class="btn mini" id="phrase-loop" title="Repetir esta frase; en Tu turno avanza sola al lograr 80">🔁</button>
+          <button class="btn mini" id="phrase-next" title="Frase siguiente">▶</button>
+        </span>
+        <label class="check" title="Clic en cada tiempo de la canción"><input type="checkbox" id="metronome"> Metrónomo</label>
         <span class="field">Bucle
           <button class="btn mini" id="loop-a" title="Marcar inicio del bucle">A</button>
           <button class="btn mini" id="loop-b" title="Marcar fin del bucle">B</button>
@@ -191,6 +197,13 @@
         <option value="relaxed">Relajada: medio tono de margen, para aprender</option>
         <option value="normal">Normal (recomendada)</option>
         <option value="strict">Estricta: casi perfecto</option>
+      </select>
+    </label>
+    <label class="field block">Cuenta regresiva antes de empezar
+      <select id="set-countin">
+        <option value="0">Sin cuenta</option>
+        <option value="2">2 tiempos</option>
+        <option value="4">4 tiempos</option>
       </select>
     </label>
     <label class="field block">Procesamiento de canciones

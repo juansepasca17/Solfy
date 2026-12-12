@@ -335,6 +335,7 @@ async function openSettings() {
   $('#set-vol-inst').value = settings.volInst;
   $('#set-vol-voice').value = settings.volVoice;
   $('#set-level').value = settings.scoreLevel;
+  $('#set-countin').value = String(settings.countIn);
   const mics = await listMics();
   $('#set-mic').innerHTML = '<option value="">Predeterminado</option>' + mics.filter((m) => m.deviceId && m.deviceId !== 'default').map((m, i) => `<option value="${esc(m.deviceId)}">${esc(m.label || `Micrófono ${i + 1}`)}</option>`).join('');
   $('#set-mic').value = settings.micId;
@@ -393,6 +394,10 @@ $('#set-vol-piano').addEventListener('input', (e) => {
 });
 $('#set-vol-inst').addEventListener('input', (e) => {
   settings.volInst = Number(e.target.value);
+  practice.applySettings();
+});
+$('#set-countin').addEventListener('change', (e) => {
+  settings.countIn = Number(e.target.value);
   practice.applySettings();
 });
 $('#set-level').addEventListener('change', (e) => {

@@ -88,6 +88,27 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await sleep(1500);
     await shot('05-aprendizaje-oscuro.png');
 
+    // frases: siguiente / repetir; cuenta regresiva y metrónomo
+    step = 'frases';
+    const fr = await js(`(async () => {
+      document.querySelector('#btn-play').click(); await new Promise(r => setTimeout(r, 300)); // pausa
+      document.querySelector('#phrase-next').click(); await new Promise(r => setTimeout(r, 300));
+      const t1 = window.__solfyStatus().time;
+      document.querySelector('#phrase-loop').click(); await new Promise(r => setTimeout(r, 300));
+      const enBucle = document.querySelector('#phrase-loop').classList.contains('on');
+      document.querySelector('#metronome').click();
+      document.querySelector('#btn-play').click();
+      await new Promise(r => setTimeout(r, 600));
+      const duranteCuenta = window.__solfyStatus().playing;
+      const etiqueta = document.querySelector('#hud-label').textContent;
+      await new Promise(r => setTimeout(r, 3500));
+      const despues = window.__solfyStatus();
+      document.querySelector('#phrase-loop').click(); document.querySelector('#metronome').click();
+      return { t1, enBucle, duranteCuenta, etiqueta, despues: despues.playing, tiempo: despues.time };
+    })()`);
+    log('frases y cuenta regresiva:', JSON.stringify(fr));
+    if (!(fr.t1 > 1 && fr.enBucle && fr.duranteCuenta === false && /Entra en/.test(fr.etiqueta) && fr.despues)) throw new Error('frases o cuenta regresiva no funcionan');
+
     // medición real: 440 Hz por el procesador de tono con +12 semitonos debe salir ~880 Hz
     const peak = await js(`(async () => {
       const ctx = new AudioContext();

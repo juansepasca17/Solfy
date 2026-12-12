@@ -11,6 +11,7 @@ import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
 import { letraPorNota } from './silabas.js';
 import { alinearLetra, letraSobreNotas, coincidencias } from './letra.js';
+import { detectarFrases, fraseEn } from './frases.js';
 
 const $ = (s) => document.querySelector(s);
 const TRAIL_SECONDS = 10;
@@ -65,7 +66,16 @@ export class Practice {
     this.player.addEventListener('play', () => this._syncPlayBtn());
     this.player.addEventListener('pause', () => this._syncPlayBtn());
     this.player.addEventListener('seek', () => (this.trail = []));
-    this.player.addEventListener('loop', () => (this.trail = []));
+    this.player.addEventListener('loop', () => {
+      this.trail = [];
+      this._phrasePass();
+    });
+    this.player.addEventListener('countin', (e) => {
+      // "4, 3, 2, 1" en el HUD durante la cuenta regresiva
+      const { beats, seconds } = e.detail;
+      for (let k = 0; k < beats; k++) setTimeout(() => (this._countLabel = String(beats - k)), k * seconds * 1000);
+      setTimeout(() => (this._countLabel = null), beats * seconds * 1000);
+    });
     this._bindUi();
   }
 
@@ -94,6 +104,10 @@ export class Practice {
     this.loopA = null;
     this.player.loop = null;
     this.roll.loop = null;
+    this.phraseLoop = false;
+    this.phraseIdx = 0;
+    $('#phrase-loop').classList.remove('on');
+    this.player.beats = (data.meta.beats || []).map(Number).filter(Number.isFinite);
     this.transpose = 0;
     this.editor.reset();
     $('#tr-out').value = '0';
@@ -117,8 +131,55 @@ export class Practice {
     this.roll.setNotes(this.notes, this.transpose);
     this.player.setNotes(this.notes);
     this.player.setTranspose(this.transpose);
+    this.phrases = detectarFrases(this.notes);
     this._notesVersion++;
     this._scheduleScore();
+  }
+
+  // ---------- frases ----------
+  /** Va a la frase `i`; si el modo frase está activo, la deja en bucle. */
+  _goPhrase(i) {
+    const f = this.phrases && this.phrases[Math.max(0, Math.min(this.phrases.length - 1, i))];
+    if (!f) return;
+    this.phraseIdx = this.phrases.indexOf(f);
+    const a = Math.max(0, f.start - 0.6); // un respiro antes de la frase
+    if (this.phraseLoop) {
+      this.player.loop = { a, b: f.end + 0.4 };
+      this.roll.loop = this.player.loop;
+      this._resetSession();
+    }
+    this.player.seek(a);
+  }
+
+  _setPhraseLoop(on) {
+    this.phraseLoop = on;
+    $('#phrase-loop').classList.toggle('on', on);
+    if (on) {
+      this._goPhrase(fraseEn(this.phrases, this.player.time));
+      this.toast(this.mode === 'sing' ? '🔁 Repite la frase: al lograr 80 o más pasa sola a la siguiente.' : '🔁 Frase en bucle. Activa "Tu turno" para practicarla con puntaje.');
+    } else {
+      this.player.loop = null;
+      this.roll.loop = null;
+    }
+  }
+
+  /** Al terminar cada vuelta de la frase en "Tu turno": si salió bien, a la siguiente. */
+  _phrasePass() {
+    if (!this.phraseLoop || this.mode !== 'sing' || !this.session) return;
+    const r = this.session.result();
+    if (r.count < 2) return;
+    const score = Math.round(r.score);
+    if (score >= 80 && this.phraseIdx < this.phrases.length - 1) {
+      this.toast(`¡Frase lograda (${score})! Vamos con la siguiente.`);
+      this._goPhrase(this.phraseIdx + 1);
+    } else if (score >= 80) {
+      this.toast(`¡Frase lograda (${score})! Era la última: canción completa.`);
+      this._setPhraseLoop(false);
+    } else {
+      this.toast(`${score}/100 en esta frase: otra vez.`);
+    }
+    this.session = null;
+    this._startSession();
   }
 
   _setNotes(notes, lyrics) {
@@ -127,6 +188,7 @@ export class Practice {
     this.roll.noteLyrics = lyrics;
     this.roll.setNotes(notes, this.transpose);
     this.player.setNotes(notes);
+    this.phrases = detectarFrases(notes);
     this._resetSession();
     this._notesVersion++;
     this._scheduleScore();
@@ -218,7 +280,7 @@ export class Practice {
     const n = notes[lo];
     const target = n && n.start - now < 2.5 ? n.pitch + this.transpose : null;
     $('#hud-note').textContent = target == null ? '–' : midiName(target);
-    $('#hud-label').textContent = this.mode === 'sing' ? 'Tu turno' : 'Escucha';
+    $('#hud-label').textContent = this._countLabel ? `Entra en ${this._countLabel}…` : this.mode === 'sing' ? 'Tu turno' : 'Escucha';
 
     const dur = this.player.duration || 0;
     $('#time').textContent = `${fmtTime(now)} / ${fmtTime(dur)}`;
@@ -363,6 +425,8 @@ export class Practice {
 
   applySettings() {
     this._applyMix();
+    this.player.countIn = Number(settings.countIn) || 0;
+    this.player.metronome = !!settings.metronome;
     this.roll.showCurve = settings.showCurve;
     this.roll.showLyrics = settings.showLyrics;
   }
@@ -539,7 +603,24 @@ export class Practice {
       this.player.seek(this.loopA);
       this._resetSession();
     });
+    $('#phrase-prev').addEventListener('click', () => {
+      // como "anterior" en un reproductor: al inicio de la frase va a la anterior; si no, a su inicio
+      const t = this.player.time;
+      const i = fraseEn(this.phrases, t);
+      const f = this.phrases[i];
+      this._goPhrase(f && t - f.start < 1.2 ? i - 1 : i);
+    });
+    $('#phrase-next').addEventListener('click', () => this._goPhrase(fraseEn(this.phrases, this.player.time + 0.7) + 1));
+    $('#phrase-loop').addEventListener('click', () => this._setPhraseLoop(!this.phraseLoop));
+    const metro = $('#metronome');
+    metro.checked = settings.metronome;
+    metro.addEventListener('change', () => {
+      settings.metronome = metro.checked;
+      this.applySettings();
+    });
+
     $('#loop-clear').addEventListener('click', () => {
+      if (this.phraseLoop) this._setPhraseLoop(false);
       this.loopA = null;
       this.player.loop = null;
       this.roll.loop = null;
