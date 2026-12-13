@@ -41,3 +41,6 @@ android/local.properties
 .DS_Store
 Thumbs.db
 *.log
+
+# Fase D0: el audio y las salidas del banco de evaluación no van al repo
+eval/casos/

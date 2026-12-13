@@ -135,3 +135,27 @@ def test_json_schema():
         {"note": "C4", "freq": 261.63, "start": 1.2, "end": 1.85},
         {"note": "E4", "freq": 329.63, "start": 1.85, "end": 2.4},
     ]
+
+
+def test_vocal_onsets_detects_syllable_attacks():
+    from solfy_engine.notes import split_at_onsets, vocal_onsets
+
+    hop = 0.01
+    # tres sílabas "la-la-la": voz fuerte, valle breve, voz fuerte...
+    e = np.full(150, -20.0)
+    e[0:5] = -80
+    e[48:52] = -32
+    e[98:102] = -32
+    on = vocal_onsets(e, hop)
+    assert len(on) == 3
+    assert abs(on[0] - 0.05) < 0.02 and abs(on[1] - 0.52) < 0.03 and abs(on[2] - 1.02) < 0.03
+    notes = split_at_onsets([Note(60, 0.05, 1.5)], on)
+    assert len(notes) == 3 and all(n.pitch == 60 for n in notes)
+
+
+def test_vocal_onsets_ignores_silence_and_steady_voice():
+    from solfy_engine.notes import vocal_onsets
+
+    assert len(vocal_onsets(np.full(200, -20.0), 0.01)) == 0
+    assert len(vocal_onsets(np.full(200, -90.0), 0.01)) == 0
+    assert len(vocal_onsets(np.array([]), 0.01)) == 0

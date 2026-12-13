@@ -182,6 +182,30 @@ def split_at_onsets(notes: list[Note], onsets, min_dur: float = 0.08) -> list[No
     return out
 
 
+def vocal_onsets(rms_db: np.ndarray, hop: float, rise_db: float = 6.0, win_s: float = 0.05,
+                 min_gap_s: float = 0.12, floor_db: float = -45.0) -> np.ndarray:
+    """Ataques de la voz (sílabas nuevas) a partir de la energía por frame, en segundos.
+
+    Un ataque es una subida de al menos `rise_db` respecto al mínimo de los `win_s` previos,
+    con la voz por encima de `floor_db`. Dos ataques quedan separados al menos `min_gap_s`.
+    """
+    e = np.asarray(rms_db, dtype=float)
+    if e.size == 0:
+        return np.zeros(0)
+    e = np.where(np.isfinite(e), e, floor_db - 30)
+    w = max(1, int(round(win_s / hop)))
+    gap = max(1, int(round(min_gap_s / hop)))
+    out: list[float] = []
+    last = -gap
+    for i in range(w, len(e)):
+        if e[i] < floor_db or i - last < gap:
+            continue
+        if e[i] - e[i - w:i].min() >= rise_db and e[i] >= e[i - 1]:
+            out.append(i * hop)
+            last = i
+    return np.asarray(out)
+
+
 def _grid(beats: np.ndarray, subdivision: int, duration: float) -> np.ndarray:
     beats = np.asarray(sorted(beats), dtype=float)
     if len(beats) < 2:

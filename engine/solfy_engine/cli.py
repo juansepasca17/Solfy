@@ -162,7 +162,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
     from .audio_io import load_mp3, write_ogg
     from .beats import track_beats
     from .export import notes_to_json, write_json
-    from .notes import segment, simplify
+    from .notes import segment, simplify, split_at_onsets, vocal_onsets
     from .pitch import HOP_SECONDS, frame_rms_db, to_mono_16k, track, voiced_midi
     from .separate import separate
     from .tuning import estimate_offset_cents
@@ -245,6 +245,12 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
 
     rep = prog.reporter("notes")
     normal = segment(midi_c, HOP_SECONDS)
+    if getattr(args, "split_syllables", False):
+        # Fase D2 (experimental hasta que gane en eval/RESULTADOS.md): corta notas repetidas de distinta sílaba
+        onsets = vocal_onsets(rms_db, HOP_SECONDS)
+        before = len(normal)
+        normal = split_at_onsets(normal, onsets)
+        log.write(f"cortes por sílaba: {len(normal) - before} notas nuevas")
     learning = simplify(normal, beats=beats, duration=duration)
     write_json(out / "notes.json", notes_to_json(normal))
     write_json(out / "notes_learning.json", notes_to_json(learning))
@@ -368,6 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pitch-model", choices=["full", "tiny"], default="full")
     p.add_argument("--threads", type=int, default=0, help="hilos de CPU (0 = todos menos 2)")
     p.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto", help="auto = GPU DirectML si hay, si no CPU")
+    p.add_argument("--split-syllables", action="store_true", help="experimental: corta notas repetidas en cada sílaba nueva (Fase D2)")
     sub.add_parser("version")
     d = sub.add_parser("devices", help="¿Hay GPU DirectML y modelos ONNX?")
     d.add_argument("--models")

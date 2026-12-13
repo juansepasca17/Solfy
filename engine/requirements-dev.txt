@@ -2,3 +2,4 @@
 pytest==8.3.4
 pyinstaller==6.11.1
 onnx==1.23.0  # solo para exportar los modelos del modo GPU (scripts/export_onnx.py)
+mir_eval==0.8.2  # banco de evaluación (scripts/eval.py)
