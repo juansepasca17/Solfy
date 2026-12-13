@@ -28,6 +28,7 @@ export class PianoRoll {
     this.loop = null;
     this.selected = -1;
     this.noteStatus = null; // (idx) => ratio|null
+    this.heat = null; // (idx) => 0..1 (cuánto se falla) | null: mapa de calor de notas falladas
     this.pattern = null;
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -223,6 +224,14 @@ export class PianoRoll {
       ctx.globalAlpha = ratio != null && ratio > 0.6 ? 0.6 : 1;
       ctx.fillRect(x0, top + bh * 0.74, w, bh * 0.26);
       ctx.globalAlpha = 1;
+      const f = this.heat ? this.heat(i) : null;
+      if (f != null && f > 0.15) {
+        // mapa de calor: rojo más intenso cuanto más se falla esta nota
+        ctx.fillStyle = '#e5484d';
+        ctx.globalAlpha = 0.25 + 0.6 * f;
+        ctx.fillRect(x0, top, w, bh);
+        ctx.globalAlpha = 1;
+      }
       ctx.fillStyle = T.noteEdge;
       ctx.fillRect(x0, top, w, 2);
       ctx.fillRect(x0, top + bh - 1, w, 1);

@@ -12,6 +12,18 @@ import { ScoreView } from './score-view.js';
 import { letraPorNota } from './silabas.js';
 import { alinearLetra, letraSobreNotas, coincidencias } from './letra.js';
 import { detectarFrases, fraseEn } from './frases.js';
+import { rangoDe, sumarLectura, tonoSugerido } from './rango.js';
+import { sumarIntento, fallo, peores } from './calor.js';
+
+const RANGO_KEY = 'solfy.rangoVocal';
+const CALOR_KEY = (id) => 'solfy.calor.' + id;
+function leer(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
 
 const $ = (s) => document.querySelector(s);
 const TRAIL_SECONDS = 10;
@@ -37,6 +49,8 @@ export class Practice {
     this.voice = null;
     this.trail = [];
     this.loopA = null;
+    this.rangoHist = leer(RANGO_KEY); // histograma de tu voz (para el tono sugerido)
+    this.calor = {}; // mapa de notas falladas de la canción abierta
     this._raf = null;
     this._lastLive = 0;
 
@@ -99,6 +113,7 @@ export class Practice {
     this.notesNormal = parseNotes(data.notes);
     this.notesLearning = parseNotes(data.notesLearning);
     this.words = data.lyrics;
+    this.calor = leer(CALOR_KEY(this.id));
     this.player.detuneCents = data.meta.tuning_offset_cents || 0;
     this.roll.curve = data.pitchCurve;
     this.loopA = null;
@@ -316,6 +331,7 @@ export class Practice {
       shown += 12 * Math.round((target - shown) / 12);
     }
     if (this.player.playing) this.trail.push({ t: songT, midi: shown });
+    if (midi != null && this.mode === 'sing' && this.player.playing) sumarLectura(this.rangoHist, midi);
     // afinador libre (canción en pausa): nota más cercana y desvío en cents, sin la desafinación de la grabación
     if (midi != null) this._tuner = { midi, at: performance.now() };
     if (shown != null) this.voice = { midi: shown, at: performance.now(), inTune: !!(res && this.session && this.session.inTune(res.cents)) };
@@ -414,7 +430,18 @@ export class Practice {
     if (!s) return;
     await this._stopTake();
     const r = s.result();
+    try {
+      localStorage.setItem(RANGO_KEY, JSON.stringify(this.rangoHist));
+    } catch {}
     if (silent || r.count < 3) return;
+    if (this.id) {
+      sumarIntento(this.calor, this.notes, r.detalle);
+      try {
+        localStorage.setItem(CALOR_KEY(this.id), JSON.stringify(this.calor));
+      } catch {}
+      const p = peores(this.calor, this.notes, 3);
+      if (p.length) r.peores = p.map((x) => midiName(this.notes[x.idx].pitch + this.transpose, settings.notation) + ' (' + fmtTime(this.notes[x.idx].start) + ')');
+    }
     const entry = {
       songId: this.id,
       mode: this.diff,
@@ -472,6 +499,7 @@ export class Practice {
     this.player.countIn = Number(settings.countIn) || 0;
     this.player.metronome = !!settings.metronome;
     this.roll.showCurve = settings.showCurve;
+    this.roll.heat = settings.showHeat ? (i) => fallo(this.calor, this.notes[i]) : null;
     this.roll.showLyrics = settings.showLyrics;
   }
 
@@ -492,6 +520,21 @@ export class Practice {
 
   _syncPlayBtn() {
     $('#btn-play').textContent = this.player.playing ? '❚❚' : '▶';
+  }
+
+  /** 🎯 Mi tono: la transposición que deja la melodía dentro de tu rango vocal medido. */
+  _tonoSugerido() {
+    const rango = rangoDe(this.rangoHist);
+    if (!rango) {
+      this.toast('Todavía no conozco tu voz: canta unos segundos en "Tu turno" con la canción sonando y vuelve a tocar 🎯.');
+      return;
+    }
+    const s = tonoSugerido(this.notes, rango);
+    if (!s) return;
+    const n = (m) => midiName(m, settings.notation);
+    this._setTranspose(s.tono);
+    const tono = s.tono === 0 ? 'el tono original' : (s.tono > 0 ? '+' : '') + s.tono + ' semitonos';
+    this.toast(`Tu rango: ${n(rango.bajo)}–${n(rango.alto)}. Te sugiero ${tono}: ${s.dentro} % de la melodía te queda cómoda.`);
   }
 
   _setTranspose(t) {
@@ -669,6 +712,14 @@ export class Practice {
       this.player.loop = null;
       this.roll.loop = null;
     });
+
+    const heat = $('#show-heat');
+    heat.checked = settings.showHeat;
+    heat.addEventListener('change', () => {
+      settings.showHeat = heat.checked;
+      this.applySettings();
+    });
+    $('#tr-auto').addEventListener('click', () => this._tonoSugerido());
 
     const curve = $('#show-curve');
     curve.checked = settings.showCurve;

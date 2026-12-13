@@ -91,6 +91,7 @@ export class ScoreSession {
     let wtot = 0;
     let hits = 0;
     const map = [];
+    const detalle = [];
     const idxs = [...this.stats.keys()].sort((a, b) => a - b);
     for (const i of idxs) {
       const st = this.stats.get(i);
@@ -102,10 +103,12 @@ export class ScoreSession {
       wsum += s * dur;
       wtot += dur;
       if (hit) hits++;
-      map.push(hit ? 'hit' : s >= 0.3 ? 'half' : 'miss');
+      const estado = hit ? 'hit' : s >= 0.3 ? 'half' : 'miss';
+      map.push(estado);
+      detalle.push({ idx: i, estado });
     }
     const count = map.length;
     const score = wtot > 0 ? (wsum / wtot) * 100 : 0;
-    return { score, hitPct: count ? (hits / count) * 100 : 0, hits, count, grade: gradeFor(score), map, coverage: this.notes.length ? count / this.notes.length : 0, level: this.level };
+    return { score, hitPct: count ? (hits / count) * 100 : 0, hits, count, grade: gradeFor(score), map, detalle, coverage: this.notes.length ? count / this.notes.length : 0, level: this.level };
   }
 }

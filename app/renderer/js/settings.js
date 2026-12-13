@@ -11,6 +11,7 @@ const DEFAULTS = {
   volVoice: 90,
   mix: 'both',
   showCurve: false,
+  showHeat: false,
   showLyrics: true,
   octaveFree: false,
   dailyGoal: 3, // intentos por día para la meta diaria del historial

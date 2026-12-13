@@ -338,7 +338,7 @@ $('#history-filter').addEventListener('change', renderHistory);
 async function showResult(r, entry) {
   $('#res-grade').textContent = r.grade;
   $('#res-score').textContent = r.score.toFixed(1);
-  $('#res-detail').textContent = `${r.hits} de ${r.count} notas acertadas (${r.hitPct.toFixed(0)} %)${entry.partial ? ' · intento parcial' : ''}`;
+  $('#res-detail').textContent = `${r.hits} de ${r.count} notas acertadas (${r.hitPct.toFixed(0)} %)${entry.partial ? ' · intento parcial' : ''}${r.peores && r.peores.length ? ' · Más falladas: ' + r.peores.join(', ') : ''}`;
   $('#res-map').innerHTML = r.map.map((m) => `<span class="${m}"></span>`).join('');
   const all = (await window.solfy.scores.list()).filter((s) => s.songId === entry.songId);
   const prevScores = all.slice(0, -1).map((s) => s.score);
