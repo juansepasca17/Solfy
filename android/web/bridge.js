@@ -85,6 +85,28 @@
     info: function () { return sync('info'); },
   };
 
+  // práctica limpia en el celular: solo las notas, con 🎚 y ▶ flotando abajo a la derecha.
+  // 🎚 abre el resto de los controles en un panel desde abajo. Solo cambia la vista: la lógica es la del PC.
+  function practicaLimpia() {
+    var controles = document.querySelector('#view-practice .controls');
+    var barra = controles && controles.querySelector('.row');
+    if (!barra || document.getElementById('btn-opciones')) return;
+    var seek = document.getElementById('seek');
+    if (seek) controles.insertBefore(Object.assign(document.createElement('div'), { className: 'row barra-seek' }), barra).appendChild(seek);
+    var b = document.createElement('button');
+    b.id = 'btn-opciones';
+    b.className = 'btn round';
+    b.title = 'Más controles';
+    b.textContent = '🎚';
+    barra.appendChild(b);
+    var raiz = document.documentElement;
+    b.addEventListener('click', function () { raiz.classList.toggle('opciones-abiertas'); });
+    // tocar las notas cierra el panel
+    document.getElementById('stage').addEventListener('pointerdown', function () { raiz.classList.remove('opciones-abiertas'); }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', practicaLimpia);
+  else practicaLimpia();
+
   // pantalla encendida mientras suena la canción; barras del sistema con el color del tema
   var encendida = false;
   var temaOscuro = null;

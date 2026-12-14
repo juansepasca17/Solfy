@@ -14,12 +14,35 @@ body { font-size: 15px; }
 .song-actions { grid-row: auto; flex-wrap: wrap; }
 .song-actions .btn { flex: 1 1 auto; padding: 10px 12px; }
 
-/* práctica: el escenario arriba, los controles abajo con scroll si no caben */
-.controls { max-height: 46vh; overflow-y: auto; padding: 8px 10px; }
-.controls .row.wrap { gap: 8px 10px; }
+/* práctica limpia: las notas ocupan toda la pantalla; abajo a la derecha solo 🎚 y ▶/❚❚ flotando.
+   🎚 abre un panel desde abajo con todo lo demás (posición, modo, tono, zoom, mezcla…). */
+.view.practice.active { position: relative; }
+.controls {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+  background: transparent; border: 0; padding: 0 14px 14px; pointer-events: none;
+}
+.controls > .row:not(.wrap) { justify-content: flex-end; gap: 12px; flex-wrap: nowrap; align-items: center; }
+.controls #btn-play, .controls #btn-opciones { pointer-events: auto; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+.controls #btn-play { width: 64px; height: 64px; font-size: 24px; order: 9; }
+#btn-opciones { flex: none; width: 52px; height: 52px; font-size: 22px; order: 8; }
+.controls .barra-seek, .controls > .row.wrap, .controls #btn-stop, .controls .time { display: none; }
+
+.opciones-abiertas .controls {
+  background: var(--surface); pointer-events: auto; padding: 12px 14px 14px;
+  max-height: 75vh; overflow-y: auto; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
+}
+.opciones-abiertas .controls .barra-seek, .opciones-abiertas .controls > .row.wrap { display: flex; }
+.opciones-abiertas .controls #btn-stop, .opciones-abiertas .controls .time { display: inline-flex; }
+.opciones-abiertas .controls .time { margin-right: auto; }
+.opciones-abiertas .controls > .row:not(.wrap) { justify-content: flex-start; margin-bottom: 8px; }
+.opciones-abiertas .controls #btn-play, .opciones-abiertas .controls #btn-opciones { box-shadow: none; width: 48px; height: 48px; font-size: 20px; }
+.opciones-abiertas #btn-opciones { background: var(--accent); color: #fff; border-color: var(--accent); }
+.controls .barra-seek { margin-bottom: 8px; }
+.controls .barra-seek #seek { width: 100%; }
+.controls .time { font-size: 13px; white-space: nowrap; align-items: center; }
+.controls > .row.wrap { gap: 8px 10px; }
 .controls .btn, .seg button { padding: 9px 12px; }
 .btn.mini { padding: 6px 12px; }
-.btn.round { width: 46px; height: 46px; }
 .hud-note { font-size: 44px; }
 .hud-label { font-size: 17px; }
 .hud-live { font-size: 22px; }
