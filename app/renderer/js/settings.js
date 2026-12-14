@@ -15,6 +15,7 @@ const DEFAULTS = {
   zoomFollowVoice: false, // con zoom: la vista va a donde cantas en vez de seguir la melodía
   rollZoom: 0, // 0 = toda la canción; 100 = una octava que sigue la melodía
   showLyrics: true,
+  lyricsBy: 'word', // 'syllable' (una sílaba por nota) | 'word' (palabra entera, como antes)
   octaveFree: false,
   librarySort: 'recent',
   countIn: 'slow', // cuenta antes de empezar: 'slow' (3, 2, 1 de un segundo), 2 o 4 tiempos al pulso, o 0

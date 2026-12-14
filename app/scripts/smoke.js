@@ -99,6 +99,12 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       return { conZoom: a, despues: b };
     })()`);
     await shot('05z-zoom.png');
+    // letra por palabras (como antes) y de vuelta a sílabas
+    await js(`(() => { const s = document.querySelector('#lyrics-by'); s.value = 'word'; s.dispatchEvent(new Event('change')); })()`);
+    await sleep(400);
+    await shot('05w-letra-palabras.png');
+    await js(`(() => { const s = document.querySelector('#lyrics-by'); s.value = 'syllable'; s.dispatchEvent(new Event('change')); })()`);
+    log('letra por palabras/sílabas: ok');
     const zm0 = await js(`(async () => {
       const z = document.querySelector('#roll-zoom'), w = (ms) => new Promise(r => setTimeout(r, ms));
       const v = () => window.__solfyStatus().view;

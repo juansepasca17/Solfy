@@ -134,7 +134,7 @@
         <label class="field" title="Acerca las notas: la vista sube y baja siguiendo la melodía. Al mínimo ves toda la canción. También con Ctrl + rueda o pellizcando."><span>🔍 Zoom</span> <input type="range" id="roll-zoom" min="0" max="100" step="5" value="0"></label>
         <label class="check"><input type="checkbox" id="show-curve"> Voz original</label>
         <label class="check" title="Pinta de rojo las notas que más fallas en esta canción, sumando todos tus intentos"><input type="checkbox" id="show-heat"> Mapa de fallos</label>
-        <label class="check" id="lyrics-toggle-wrap"><input type="checkbox" id="show-lyrics" checked> Letra</label>
+        <span class="lyrics-wrap" id="lyrics-toggle-wrap"><label class="check"><input type="checkbox" id="show-lyrics" checked> Letra</label> <select id="lyrics-by" aria-label="Cómo se muestra la letra" title="Cómo se reparte la letra en las notas"><option value="word">por palabras</option><option value="syllable">por sílabas</option></select></span>
         <button class="btn" id="btn-edit">Editar notas</button>
         <button class="btn" id="btn-paste-lyrics" title="Pega la letra real y Solfy la acomoda en las notas">📝 Pegar letra</button>
         <button class="btn" id="btn-midi">Exportar MIDI</button>

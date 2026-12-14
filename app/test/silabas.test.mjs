@@ -47,3 +47,16 @@ test('sin letra o sin notas no falla', () => {
   assert.deepStrictEqual(letraPorNota([{ start: 0, end: 1 }], null), ['']);
   assert.deepStrictEqual(letraPorNota([], [{ word: 'x', start: 0, end: 1 }]), []);
 });
+
+test('por palabras: cada palabra entera en su primera nota, como antes', () => {
+  const notes = [0, 0.3, 0.6, 0.9].map((s) => ({ start: s, end: s + 0.3 }));
+  const words = [{ word: 'Gitana', start: 0, end: 0.9 }, { word: 'mía', start: 0.9, end: 1.2 }];
+  assert.deepStrictEqual(letraPorNota(notes, words, true), ['Gitana', '', '', 'mía']);
+});
+
+test('por palabras junta la letra que ya venía en sílabas ("ca-" "ra,")', () => {
+  const notes = [0, 0.3, 0.6].map((s) => ({ start: s, end: s + 0.3 }));
+  const words = [{ word: 'tu', start: 0, end: 0.3 }, { word: 'ca-', start: 0.3, end: 0.6 }, { word: 'ra,', start: 0.6, end: 0.9 }];
+  assert.deepStrictEqual(letraPorNota(notes, words, true), ['tu', 'cara,', '']);
+  assert.deepStrictEqual(letraPorNota(notes, words), ['tu', 'ca-', 'ra,']);
+});

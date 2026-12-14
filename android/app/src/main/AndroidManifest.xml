@@ -4,6 +4,8 @@
     <!-- Privacidad: SIN permiso INTERNET. La app no puede conectarse a nada.
          Solo el micrófono, que se pide al usar "Tu turno". -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- sin este permiso (normal, no pregunta nada) el WebView no logra abrir el micrófono: "Could not start audio source" -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application

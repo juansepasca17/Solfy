@@ -22,15 +22,21 @@ export class Mic {
     if (this.stream) return;
     if (!workletLoaded) workletLoaded = this.ctx.audioWorklet.addModule('js/pitch-worklet.js');
     await workletLoaded;
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        deviceId: deviceId ? { exact: deviceId } : undefined,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-        channelCount: 1,
-      },
-    });
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: 1,
+        },
+      });
+    } catch (e) {
+      // algunos celulares no abren el micrófono con estos ajustes (o el elegido ya no existe): se reintenta simple
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
     this.src = this.ctx.createMediaStreamSource(this.stream);
     this.node = new AudioWorkletNode(this.ctx, 'pitch-detector', { numberOfOutputs: 1 });
     const sink = this.ctx.createGain();

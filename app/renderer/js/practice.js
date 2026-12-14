@@ -141,7 +141,7 @@ export class Practice {
   }
 
   _applyNotes() {
-    this.noteLyrics = letraPorNota(this.notes, this.words); // una sílaba por nota
+    this.noteLyrics = letraPorNota(this.notes, this.words, settings.lyricsBy !== 'syllable'); // por palabra (predeterminado) o por sílaba
     this.roll.noteLyrics = this.noteLyrics;
     this.roll.setNotes(this.notes, this.transpose);
     this.player.setNotes(this.notes);
@@ -782,6 +782,16 @@ export class Practice {
     lyr.addEventListener('change', () => {
       settings.showLyrics = lyr.checked;
       this.applySettings();
+      this.refreshScore();
+    });
+    const porPal = $('#lyrics-by');
+    porPal.value = settings.lyricsBy === 'syllable' ? 'syllable' : 'word';
+    porPal.addEventListener('change', () => {
+      settings.lyricsBy = porPal.value;
+      if (!this.notes) return;
+      this.noteLyrics = letraPorNota(this.notes, this.words, settings.lyricsBy !== 'syllable');
+      this.roll.noteLyrics = this.noteLyrics;
+      this._notesVersion++;
       this.refreshScore();
     });
 

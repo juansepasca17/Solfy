@@ -62,15 +62,28 @@ export function silabas(palabra) {
   return partes.filter(Boolean);
 }
 
+/** Junta los pedazos ya silabeados ("ca-" + "ra,") en la palabra entera ("cara,") con sus tiempos. */
+function unirSilabas(ws) {
+  const out = [];
+  for (const w of ws) {
+    const prev = out[out.length - 1];
+    if (prev && /-$/.test(prev.word)) out[out.length - 1] = { ...prev, word: prev.word.slice(0, -1) + w.word, end: Math.max(prev.end, w.end) };
+    else out.push({ ...w });
+  }
+  return out;
+}
+
 /**
  * Reparte la letra en las notas. Cada palabra ocupa las notas que se solapan con ella (hasta la siguiente
  * palabra); si cubre varias, se divide en sílabas: "Gi-" "ta-" "na". Devuelve un texto por nota
  * ('' si la nota no lleva sílaba, por ejemplo una nota sostenida de un melisma).
+ * Con porPalabra = true no se divide: cada palabra entera va en su primera nota.
  */
-export function letraPorNota(notes, words) {
+export function letraPorNota(notes, words, porPalabra = false) {
   const out = new Array(notes.length).fill('');
   if (!words || !words.length || !notes.length) return out;
-  const ws = [...words].sort((a, b) => a.start - b.start);
+  let ws = [...words].sort((a, b) => a.start - b.start);
+  if (porPalabra) ws = unirSilabas(ws);
   let ni = 0;
   for (let k = 0; k < ws.length; k++) {
     const w = ws[k];
@@ -96,7 +109,8 @@ export function letraPorNota(notes, words) {
       continue;
     }
     const libres = idx.filter((j) => !out[j]);
-    const destino = libres.length ? libres : [idx[0]];
+    // por palabra (como antes): la palabra entera en su primera nota
+    const destino = porPalabra ? [libres.length ? libres[0] : idx[0]] : libres.length ? libres : [idx[0]];
     const sil = destino.length > 1 ? silabas(w.word) : [w.word];
     if (sil.length <= destino.length) {
       sil.forEach((s, q) => {
