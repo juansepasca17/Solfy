@@ -17,7 +17,7 @@ const DEFAULTS = {
   showLyrics: true,
   octaveFree: false,
   librarySort: 'recent',
-  countIn: 4, // tiempos de cuenta regresiva antes de empezar (0, 2 o 4)
+  countIn: 'slow', // cuenta antes de empezar: 'slow' (3, 2, 1 de un segundo), 2 o 4 tiempos al pulso, o 0
   metronome: false,
   scoreLevel: 'normal', // exigencia del puntaje: 'relaxed' | 'normal' | 'strict'
   shiftTrack: true, // al transponer, cambiar también el tono real del instrumental

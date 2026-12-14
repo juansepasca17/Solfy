@@ -443,7 +443,7 @@ $('#set-vol-inst').addEventListener('input', (e) => {
   practice.applySettings();
 });
 $('#set-countin').addEventListener('change', (e) => {
-  settings.countIn = Number(e.target.value);
+  settings.countIn = e.target.value === 'slow' ? 'slow' : Number(e.target.value);
   practice.applySettings();
 });
 $('#set-follow-voice').addEventListener('change', (e) => {

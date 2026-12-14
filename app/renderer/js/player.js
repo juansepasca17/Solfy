@@ -43,6 +43,7 @@ export class Player extends EventTarget {
     this.beats = []; // segundos de cada beat (meta.beats del motor)
     this.metronome = false;
     this.countIn = 0; // beats de cuenta regresiva antes de empezar (0 = sin cuenta)
+    this.countInStep = 0; // segundos entre clics de la cuenta (0 = al tempo de la canción)
     this._bIdx = 0;
 
     this.notes = [];
@@ -212,7 +213,7 @@ export class Player extends EventTarget {
     if (this.countIn > 0 && !this._counting) {
       // cuenta regresiva: N clics al tempo de la canción (y a la velocidad elegida) y luego arranca
       this._counting = true;
-      const paso = this.beatSeconds(this.time) / (this._rate || 1);
+      const paso = this.countInStep > 0 ? this.countInStep : this.beatSeconds(this.time) / (this._rate || 1);
       const t0 = this.ctx.currentTime + 0.08;
       for (let k = 0; k < this.countIn; k++) this.click(t0 + k * paso, k === 0);
       this.dispatchEvent(new CustomEvent('countin', { detail: { beats: this.countIn, seconds: paso } }));

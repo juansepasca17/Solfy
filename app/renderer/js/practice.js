@@ -496,7 +496,10 @@ export class Practice {
 
   applySettings() {
     this._applyMix();
-    this.player.countIn = Number(settings.countIn) || 0;
+    // 'lenta' = "3, 2, 1" con un segundo por número; si no, N tiempos al pulso de la canción
+    const lenta = settings.countIn === 'slow';
+    this.player.countIn = lenta ? 3 : Number(settings.countIn) || 0;
+    this.player.countInStep = lenta ? 1 : 0;
     this.player.metronome = !!settings.metronome;
     this.roll.showCurve = settings.showCurve;
     this.roll.followVoice = !!settings.zoomFollowVoice;
