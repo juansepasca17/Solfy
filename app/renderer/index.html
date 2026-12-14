@@ -161,6 +161,15 @@
       </table>
     </div>
     <p id="empty-history" class="muted empty">Aún no hay puntajes. Ve a Práctica → "Tu turno".</p>
+
+    <h2 class="section-title">🎙 Mis tomas</h2>
+    <div class="table-wrap" id="takes-wrap" hidden>
+      <table class="table">
+        <thead><tr><th>Fecha</th><th>Canción</th><th>Tamaño</th><th></th></tr></thead>
+        <tbody id="takes-body"></tbody>
+      </table>
+    </div>
+    <p id="empty-takes" class="muted empty">Todavía no guardaste tomas. Al terminar de cantar en "Tu turno", toca 💾 Guardar toma.</p>
   </main>
 
   <!-- ============ Resultado ============ -->
@@ -171,7 +180,7 @@
     <p id="res-detail" class="muted"></p>
     <div id="res-map" class="res-map" aria-label="Mapa de notas"></div>
     <p id="res-compare" class="muted"></p>
-    <p id="res-take-row" hidden><button class="btn" id="res-take">▶ Escuchar tu toma</button> <span class="muted small">Se guarda solo en memoria, hasta el próximo intento.</span></p>
+    <p id="res-take-row" hidden><button class="btn" id="res-take">▶ Escuchar tu toma</button> <button class="btn" id="res-take-save">💾 Guardar toma</button><br><span class="muted small">Si la guardas, queda en Historial → Mis tomas.</span></p>
     <div class="dialog-actions">
       <button class="btn" id="res-history">Ver historial</button>
       <button class="btn primary" id="res-close">Seguir practicando</button>

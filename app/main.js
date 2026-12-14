@@ -8,6 +8,7 @@ const appProtocol = require('./lib/protocol');
 const { Library } = require('./lib/library');
 const { EngineRunner } = require('./lib/engine-runner');
 const { Packager } = require('./lib/package');
+const { Takes } = require('./lib/takes');
 
 // Sin reporte de fallos ni servicios en segundo plano de Chromium.
 app.commandLine.appendSwitch('disable-background-networking');
@@ -28,6 +29,7 @@ let win = null;
 let library = null;
 let runner = null;
 let packager = null;
+let takes = null;
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -78,6 +80,28 @@ function registerIpc() {
     });
     if (r.canceled || !r.filePath) return false;
     await fs.promises.writeFile(r.filePath, xml, 'utf8');
+    return true;
+  });
+
+  // ---- mis tomas: se guardan solo a pedido, dentro de la carpeta de la canción ----
+  handle('takes:save', (id, mime, b64) => {
+    if (typeof b64 !== 'string' || b64.length > 80 * 2 ** 20) throw new Error('Toma inválida');
+    return takes.save(id, mime, Buffer.from(b64, 'base64'));
+  });
+  handle('takes:list', () => takes.list());
+  handle('takes:read', (id, file) => takes.read(id, file));
+  handle('takes:delete', (id, file) => takes.remove(id, file));
+  handle('takes:export', async (id, file) => {
+    const src = takes.path(id, file);
+    const song = library.song(id) || {};
+    const ext = path.extname(file);
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Guardar tu toma como archivo',
+      defaultPath: `${safeName(song.title || 'toma')} - mi toma${ext}`,
+      filters: [{ name: 'Audio', extensions: [ext.slice(1)] }],
+    });
+    if (r.canceled || !r.filePath) return false;
+    await fs.promises.copyFile(src, r.filePath);
     return true;
   });
 
@@ -273,6 +297,7 @@ app.whenReady().then(() => {
   security.hardenSession();
   library = new Library(app.getPath('userData'));
   packager = new Packager(library, app.getVersion());
+  takes = new Takes(library);
   library.markInterrupted();
   runner = new EngineRunner(library, (ev) => send('engine:event', ev));
   gpuNames().then((names) => (runner.hardwareGpu = names.length > 0));

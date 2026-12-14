@@ -407,6 +407,7 @@ export class Practice {
         if (this.lastTake) URL.revokeObjectURL(this.lastTake);
         const blob = new Blob(this._takeChunks, { type: rec.mimeType || 'audio/webm' });
         this.lastTake = blob.size > 2000 ? URL.createObjectURL(blob) : null;
+        this.lastTakeBlob = this.lastTake ? blob : null;
         resolve(this.lastTake);
       };
       try {

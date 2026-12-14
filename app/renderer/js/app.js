@@ -54,6 +54,7 @@ function showView(name) {
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   practice.show(name === 'practice');
   if (name === 'history') renderHistory();
+  else stopTakePlayer();
   if (name === 'library') renderLibrary();
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => !b.disabled && showView(b.dataset.view)));
@@ -330,8 +331,68 @@ async function renderHistory() {
       return `<tr><td>${esc(date)}</td><td>${esc(r.title)}</td><td>${esc(mode)}</td><td class="num">${Math.round(r.speed * 100)}%</td><td class="num">${esc(tr)}</td><td class="num">${r.hitPct.toFixed(0)}%</td><td class="num"><strong>${r.score.toFixed(1)}</strong><span class="grade">${esc(r.grade)}</span></td></tr>`;
     })
     .join('');
+  renderTakes(filter.value);
 }
 $('#history-filter').addEventListener('change', renderHistory);
+
+// ---------- mis tomas ----------
+let takePlayer = null; // { audio, url, key }
+function stopTakePlayer() {
+  if (!takePlayer) return;
+  takePlayer.audio.pause();
+  URL.revokeObjectURL(takePlayer.url);
+  takePlayer = null;
+  document.querySelectorAll('#takes-body [data-take-play]').forEach((b) => (b.textContent = '▶'));
+}
+async function renderTakes(songId) {
+  const all = await window.solfy.takes.list().catch(() => []);
+  const rows = all.filter((t) => !songId || t.songId === songId);
+  $('#takes-wrap').hidden = rows.length === 0;
+  $('#empty-takes').hidden = rows.length > 0;
+  $('#takes-body').innerHTML = rows
+    .map((t) => {
+      const d = new Date(t.date);
+      const date = `${d.toLocaleDateString('es')} ${d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`;
+      const key = `${esc(t.songId)}|${esc(t.file)}`;
+      return `<tr><td>${esc(date)}</td><td>${esc(t.title)}</td><td class="num">${(t.bytes / 1048576).toFixed(1)} MB</td>` +
+        `<td class="take-actions"><button class="btn mini" data-take-play="${key}" title="Escuchar">▶</button>` +
+        `<button class="btn mini" data-take-export="${key}" title="Guardar como archivo de audio">⬇</button>` +
+        `<button class="btn mini danger" data-take-delete="${key}" title="Borrar esta toma">✕</button></td></tr>`;
+    })
+    .join('');
+}
+$('#takes-body').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const key = b.dataset.takePlay || b.dataset.takeExport || b.dataset.takeDelete;
+  const [id, file] = key.split('|');
+  try {
+    if (b.dataset.takePlay) {
+      const same = takePlayer && takePlayer.key === key;
+      stopTakePlayer();
+      if (same) return;
+      const { mime, b64 } = await window.solfy.takes.read(id, file);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      const audio = new Audio(url);
+      takePlayer = { audio, url, key };
+      audio.onended = stopTakePlayer;
+      await audio.play();
+      b.textContent = '❚❚';
+    } else if (b.dataset.takeExport) {
+      if (await window.solfy.takes.export(id, file)) toast('Toma guardada como archivo.');
+    } else if (b.dataset.takeDelete) {
+      if (!confirm('¿Borrar esta toma? No se puede deshacer.')) return;
+      if (takePlayer && takePlayer.key === key) stopTakePlayer();
+      await window.solfy.takes.remove(id, file);
+      renderTakes($('#history-filter').value);
+    }
+  } catch (err) {
+    toast('No se pudo: ' + err.message);
+  }
+});
 
 // ---------- resultado ----------
 async function showResult(r, entry) {
@@ -346,6 +407,7 @@ async function showResult(r, entry) {
     : 'Primer intento en esta canción.';
   $('#res-take-row').hidden = !practice.lastTake;
   $('#res-take').textContent = '▶ Escuchar tu toma';
+  $('#res-take-save').disabled = false;
   $('#result-dialog').showModal();
 }
 
@@ -364,6 +426,20 @@ $('#res-take').addEventListener('click', () => {
   $('#res-take').textContent = '❚❚ Pausar';
 });
 $('#result-dialog').addEventListener('close', () => takeAudio && takeAudio.pause());
+$('#res-take-save').addEventListener('click', async () => {
+  const blob = practice.lastTakeBlob;
+  if (!blob || !practice.id) return;
+  try {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    await window.solfy.takes.save(practice.id, blob.type || 'audio/webm', btoa(bin));
+    $('#res-take-save').disabled = true;
+    toast('Toma guardada en Historial → Mis tomas.');
+  } catch (e) {
+    toast('No se pudo guardar la toma: ' + e.message);
+  }
+});
 $('#res-close').addEventListener('click', () => $('#result-dialog').close());
 $('#res-history').addEventListener('click', () => {
   $('#result-dialog').close();

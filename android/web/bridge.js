@@ -56,6 +56,13 @@
       exportAllPackages: function () { return window.solfy.backup.export().then(function (r) { return r && { count: r.songs, dir: 'el respaldo' }; }); },
       exportMusicXml: function (id, mode, xml) { return async('exportarMusicXml', id, mode, xml); },
     },
+    takes: {
+      save: function (id, mime, b64) { return async('guardarToma', id, String(mime), String(b64)); },
+      list: function () { return sync('listaTomas'); },
+      read: function (id, file) { return async('leerToma', id, String(file)); },
+      remove: function (id, file) { return sync('borrarToma', id, String(file)); },
+      export: function (id, file) { return async('exportarToma', id, String(file)); },
+    },
     backup: {
       export: function () { return async('exportarRespaldo'); },
       import: function () { return async('importarRespaldo'); },

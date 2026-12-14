@@ -115,6 +115,8 @@ button, input, select { font: inherit; color: inherit; }
 .btn:hover { filter: brightness(0.97); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .btn.danger { color: var(--accent); }
+.take-actions { white-space: nowrap; text-align: right; }
+.take-actions .btn + .btn { margin-left: 6px; }
 .btn.round { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 15px; }
 .btn.mini { padding: 2px 9px; border-radius: 6px; }
 .btn.on { outline: 2px solid var(--accent); }

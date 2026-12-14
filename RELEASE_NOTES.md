@@ -8,8 +8,9 @@
 
 **Todo lo que trae Solfy 1.0**
 - Separa la voz de cualquier MP3 y saca la melodía en notas (barras o **partitura**), con piano guía, mezclas (con o sin cantante) y cambio de tono real de la pista.
-- **Tu turno**: puntaje con tres niveles de exigencia, práctica por frases, cuenta regresiva tranquila ("3, 2, 1", ajustable en *Ajustes*), metrónomo, afinador, 🎯 Mi tono, 🔍 zoom que sigue la melodía, **escuchar tu toma** y mapa de fallos.
+- **Tu turno**: puntaje con tres niveles de exigencia, práctica por frases, cuenta regresiva tranquila ("3, 2, 1", ajustable en *Ajustes*), metrónomo, afinador, 🎯 Mi tono, 🔍 zoom que sigue la melodía, **escucha tu toma** al terminar y mapa de fallos.
 - Letra sílaba por nota, **📝 Pegar letra**, editor de notas y exportar MIDI.
+- **🎙 Mis tomas** (nuevo en la 1.0): toca 💾 Guardar toma al terminar de cantar y la toma queda en *Historial → Mis tomas*, donde puedes escucharla ▶, sacarla como archivo de audio ⬇ o borrarla ✕. Solo se guardan las que tú eliges y nunca salen en los paquetes ni en los respaldos.
 - Historial con racha, biblioteca con búsqueda y respaldo completo.
 - **Solfy para Android**: exporta con 📱 desde el PC y practica en el celular.
 - **Privacidad**: todo se queda en tu equipo. La app de PC bloquea la red y la de Android no tiene permiso de internet.

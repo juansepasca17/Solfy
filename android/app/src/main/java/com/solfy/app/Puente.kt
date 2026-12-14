@@ -2,6 +2,7 @@ package com.solfy.app
 
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -98,6 +99,69 @@ class Puente(private val actividad: MainActivity, private val web: WebView, priv
             diferido(id) {
                 if (uri == null) return@diferido false
                 actividad.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(xml.toByteArray(Charsets.UTF_8)) }
+                true
+            }
+        }
+    }
+
+    // ---------- mis tomas: guardadas a pedido en <canción>/tomas/; nunca van en paquetes ni respaldos ----------
+    private val tomaRe = Regex("""^toma-(\d{13})\.(webm|ogg|m4a)$""")
+    private val tomaTipos = mapOf("audio/webm" to "webm", "audio/ogg" to "ogg", "audio/mp4" to "m4a")
+    private fun archivoToma(songId: String, archivo: String): File {
+        require(tomaRe.matches(archivo)) { "Toma inválida" }
+        return File(File(bib.dir(songId), "tomas"), archivo)
+    }
+
+    @JavascriptInterface
+    fun guardarToma(id: Int, songId: String, mime: String, b64: String) = diferido(id) {
+        val ext = tomaTipos[mime.substringBefore(';')]
+        require(ext != null && b64.length <= 80 * 1024 * 1024) { "Toma inválida" }
+        require(bib.cancion(songId) != null) { "Canción no encontrada" }
+        val datos = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+        require(datos.size in 100..(60 * 1024 * 1024)) { "Toma inválida" }
+        val dir = File(bib.dir(songId), "tomas").apply { mkdirs() }
+        var ms = System.currentTimeMillis()
+        while (File(dir, "toma-$ms.$ext").exists()) ms++
+        File(dir, "toma-$ms.$ext").writeBytes(datos)
+        "toma-$ms.$ext"
+    }
+
+    @JavascriptInterface
+    fun listaTomas(): String = responder {
+        val out = mutableListOf<JSONObject>()
+        val canciones = bib.lista()
+        for (i in 0 until canciones.length()) {
+            val s = canciones.getJSONObject(i)
+            val dir = File(bib.dir(s.getString("id")), "tomas")
+            for (f in dir.listFiles() ?: emptyArray()) {
+                val m = tomaRe.matchEntire(f.name) ?: continue
+                out.add(JSONObject().put("songId", s.getString("id")).put("title", s.optString("title")).put("file", f.name)
+                    .put("date", java.time.Instant.ofEpochMilli(m.groupValues[1].toLong()).toString()).put("bytes", f.length()))
+            }
+        }
+        JSONArray(out.sortedByDescending { it.getString("date") })
+    }
+
+    @JavascriptInterface
+    fun leerToma(id: Int, songId: String, archivo: String) = diferido(id) {
+        val f = archivoToma(songId, archivo)
+        val ext = tomaRe.matchEntire(archivo)!!.groupValues[2]
+        JSONObject().put("mime", tomaTipos.entries.first { it.value == ext }.key)
+            .put("b64", android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP))
+    }
+
+    @JavascriptInterface
+    fun borrarToma(songId: String, archivo: String): String = responder { archivoToma(songId, archivo).delete(); true }
+
+    @JavascriptInterface
+    fun exportarToma(id: Int, songId: String, archivo: String) {
+        val f = runCatching { archivoToma(songId, archivo) }.getOrElse { entregar(id, error(it)); return }
+        val ext = f.extension
+        val tipo = tomaTipos.entries.first { it.value == ext }.key
+        actividad.crearDocumento("${nombreSeguro(songId)} - mi toma.$ext", tipo) { uri ->
+            diferido(id) {
+                if (uri == null) return@diferido false
+                actividad.contentResolver.openOutputStream(uri, "wt")!!.use { out -> f.inputStream().use { it.copyTo(out) } }
                 true
             }
         }

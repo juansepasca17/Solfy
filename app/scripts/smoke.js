@@ -4,6 +4,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { app } = require('electron');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -207,6 +208,22 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await sleep(800);
     await shot('07-resultado.png');
     log('toma grabada disponible:', await js(`!document.querySelector('#res-take-row').hidden`));
+    {
+      // 💾 Guardar toma -> Historial → Mis tomas (escuchar, exportar con diálogo simulado y borrar)
+      await js(`document.querySelector('#res-take-save').click()`);
+      await sleep(1200);
+      const lista = await js(`window.solfy.takes.list()`);
+      log('mis tomas:', lista.length, lista[0] && lista[0].bytes + ' bytes');
+      if (!lista.length) throw new Error('la toma no se guardó');
+      const { dialog } = require('electron');
+      const orig = dialog.showSaveDialog;
+      const dest = path.join(process.env.SOLFY_SMOKE_OUT || os.tmpdir(), 'mi-toma' + path.extname(lista[0].file));
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: dest });
+      const exportada = await js(`window.solfy.takes.export(${JSON.stringify(lista[0].songId)}, ${JSON.stringify(lista[0].file)})`);
+      dialog.showSaveDialog = orig;
+      log('toma exportada:', exportada, fs.existsSync(dest) ? fs.statSync(dest).size + ' bytes' : 'NO');
+      globalThis.__smokeTake = lista[0];
+    }
     await js(`document.querySelector('#result-dialog').open && document.querySelector('#res-close').click()`);
 
     // Editor: modo Normal, pausa en t=1.2 s, buscar la nota bajo la línea central y subirla un semitono
@@ -247,7 +264,17 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await js(`document.querySelector('#btn-edit').click()`);
     await js(`document.querySelector('#result-dialog').open && document.querySelector('#res-history').click(); document.querySelector('[data-view=history]').click()`);
     await sleep(800);
+    await js(`document.querySelector('[data-take-play]') && document.querySelector('[data-take-play]').click()`);
+    await sleep(1200);
+    log('toma sonando en Mis tomas:', await js(`document.querySelector('[data-take-play]') && document.querySelector('[data-take-play]').textContent`));
     await shot('08-historial.png');
+    {
+      const t = globalThis.__smokeTake;
+      if (t) {
+        await js(`window.solfy.takes.remove(${JSON.stringify(t.songId)}, ${JSON.stringify(t.file)})`);
+        log('tomas después de borrar:', (await js(`window.solfy.takes.list()`)).length);
+      }
+    }
     await js(`document.querySelector('#btn-theme').click()`);
     await js(`document.querySelector('#btn-settings').click()`);
     await sleep(600);

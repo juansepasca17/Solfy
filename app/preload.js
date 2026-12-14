@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('solfy', {
     exportAllPackages: invoke('library:exportAllPackages'),
   },
   backup: { export: invoke('backup:export'), import: invoke('backup:import') },
+  takes: { save: invoke('takes:save'), list: invoke('takes:list'), read: invoke('takes:read'), remove: invoke('takes:delete'), export: invoke('takes:export') },
   engine: {
     cancel: invoke('engine:cancel'),
     setDevice: invoke('engine:setDevice'),
