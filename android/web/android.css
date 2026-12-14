@@ -14,8 +14,8 @@ body { font-size: 15px; }
 .song-actions { grid-row: auto; flex-wrap: wrap; }
 .song-actions .btn { flex: 1 1 auto; padding: 10px 12px; }
 
-/* práctica limpia: las notas ocupan toda la pantalla; abajo a la derecha solo 🎚 y ▶/❚❚ flotando.
-   🎚 abre un panel desde abajo con todo lo demás (posición, modo, tono, zoom, mezcla…). */
+/* práctica limpia: las notas ocupan toda la pantalla; abajo a la derecha solo ajustes y ▶/❚❚ flotando.
+   ajustes abre un panel desde abajo con todo lo demás (posición, modo, tono, zoom, mezcla…). */
 .view.practice.active { position: relative; }
 .controls {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -24,7 +24,7 @@ body { font-size: 15px; }
 .controls > .row:not(.wrap) { justify-content: flex-end; gap: 12px; flex-wrap: nowrap; align-items: center; }
 .controls #btn-play, .controls #btn-opciones { pointer-events: auto; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
 .controls #btn-play { width: 64px; height: 64px; font-size: 24px; order: 9; }
-#btn-opciones { flex: none; width: 52px; height: 52px; font-size: 22px; order: 8; }
+#btn-opciones { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; font-size: 22px; order: 8; }
 .controls .barra-seek, .controls > .row.wrap, .controls #btn-stop, .controls .time { display: none; }
 
 .opciones-abiertas .controls {

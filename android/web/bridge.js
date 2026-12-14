@@ -85,8 +85,8 @@
     info: function () { return sync('info'); },
   };
 
-  // práctica limpia en el celular: solo las notas, con 🎚 y ▶ flotando abajo a la derecha.
-  // 🎚 abre el resto de los controles en un panel desde abajo. Solo cambia la vista: la lógica es la del PC.
+  // práctica limpia en el celular: solo las notas, con el botón de ajustes y ▶ flotando abajo a la derecha.
+  // ese botón abre el resto de los controles en un panel desde abajo. Solo cambia la vista: la lógica es la del PC.
   function practicaLimpia() {
     var controles = document.querySelector('#view-practice .controls');
     var barra = controles && controles.querySelector('.row');
@@ -97,7 +97,10 @@
     b.id = 'btn-opciones';
     b.className = 'btn round';
     b.title = 'Más controles';
-    b.textContent = '🎚';
+    // ícono "ajustes" dibujado (tres líneas con perillas): se ve igual en todos los celulares
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' +
+      '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/>' +
+      '<circle cx="16" cy="6" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/></svg>';
     barra.appendChild(b);
     var raiz = document.documentElement;
     b.addEventListener('click', function () { raiz.classList.toggle('opciones-abiertas'); });
