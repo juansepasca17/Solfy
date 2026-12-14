@@ -88,6 +88,28 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await sleep(1500);
     await shot('05-aprendizaje-oscuro.png');
 
+    // zoom: con zoom la vista se achica y sigue la melodía; en 0 vuelve a toda la canción
+    step = 'zoom';
+    const zm = await js(`(async () => {
+      const z = document.querySelector('#roll-zoom'), w = (ms) => new Promise(r => setTimeout(r, ms));
+      const v = () => window.__solfyStatus().view;
+      z.value = 100; z.dispatchEvent(new Event('input')); await w(1200);
+      const a = v(); await w(2500); const b = v();
+      return { conZoom: a, despues: b };
+    })()`);
+    await shot('05z-zoom.png');
+    const zm0 = await js(`(async () => {
+      const z = document.querySelector('#roll-zoom'), w = (ms) => new Promise(r => setTimeout(r, ms));
+      const v = () => window.__solfyStatus().view;
+      z.value = 0; z.dispatchEvent(new Event('input')); await w(300);
+      return { sinZoom: v() };
+    })()`);
+    Object.assign(zm, zm0);
+    log('zoom:', JSON.stringify(zm));
+    const spanZ = zm.conZoom.hi - zm.conZoom.lo;
+    if (!(spanZ < zm.conZoom.fullHi - zm.conZoom.fullLo && spanZ >= 13.9)) throw new Error('el zoom no achicó la vista');
+    if (zm.sinZoom.lo !== zm.sinZoom.fullLo || zm.sinZoom.hi !== zm.sinZoom.fullHi) throw new Error('zoom 0 no muestra toda la canción');
+
     // frases: siguiente / repetir; cuenta regresiva y metrónomo
     step = 'frases';
     const fr = await js(`(async () => {
@@ -173,6 +195,8 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     }
 
     // Tu turno (si hay micrófono)
+    await js(`(() => { const s = document.querySelector('#seek'); s.value = String(Math.round(30 / ${library.song(song.id).duration} * 1000)); s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); })()`);
+    await sleep(300);
     await js(`document.querySelector('[data-play=sing]').click()`);
     await sleep(4000);
     await shot('06-tu-turno.png');

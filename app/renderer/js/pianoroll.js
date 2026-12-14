@@ -19,6 +19,12 @@ export class PianoRoll {
     this.transpose = 0;
     this.lo = 55;
     this.hi = 72;
+    this.fullLo = 55; // rango completo de la canción
+    this.fullHi = 72;
+    this.followVoice = false; // con zoom: la cámara va a tu voz en vez de a la melodía
+    this.zoom = 0; // 0 = toda la canción fija; 1 = una octava que sigue la melodía
+    this._camC = null; // centro actual de la cámara (MIDI)
+    this._camAt = 0;
     this.curve = null;
     this.showCurve = false;
     this.noteLyrics = null;
@@ -69,8 +75,67 @@ export class PianoRoll {
       lo = Math.floor(c - 7);
       hi = Math.ceil(c + 7);
     }
+    this.fullLo = lo;
+    this.fullHi = hi;
     this.lo = lo;
     this.hi = hi;
+    this._camC = this._goal = null;
+  }
+
+  /** Alto visible en semitonos según el zoom (con el zoom al máximo, poco más de una octava). */
+  _span() {
+    const full = this.fullHi - this.fullLo;
+    const min = Math.min(full, 14);
+    return full - this.zoom * (full - min);
+  }
+
+  /**
+   * Cámara vertical con zoom, tranquila: no se mueve mientras las notas de los próximos segundos quepan
+   * en pantalla; cuando alguna se va a salir, se desliza lo justo y despacio. Con "sigue tu voz", tu voz
+   * (promediada) también cuenta para lo que debe caber. Sin zoom, la vista es fija como siempre.
+   */
+  _camera(now) {
+    const span = this._span();
+    const half = span / 2;
+    if (span >= this.fullHi - this.fullLo - 0.01) {
+      this.lo = this.fullLo;
+      this.hi = this.fullHi;
+      this._camC = this._goal = this._vs = null;
+      return;
+    }
+    const t = performance.now();
+    const dt = this._camAt ? t - this._camAt : 0;
+    const jumped = this._camNow == null || Math.abs(now - this._camNow) > 1.5 || dt > 1000; // salto o pausa larga
+    this._camAt = t;
+    this._camNow = now;
+
+    const tr = this.transpose;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = this._firstVisible(now - 0.3); i < this.notes.length && this.notes[i].start < now + 4; i++) {
+      lo = Math.min(lo, this.notes[i].pitch + tr);
+      hi = Math.max(hi, this.notes[i].pitch + tr);
+    }
+    const v = this.voice && this.voice.midi;
+    if (this.followVoice && v != null) {
+      this._vs = this._vs == null || jumped ? v : this._vs + (v - this._vs) * (1 - Math.exp(-dt / 400));
+      lo = Math.min(lo, this._vs);
+      hi = Math.max(hi, this._vs);
+    } else if (v == null) this._vs = null;
+
+    const margin = Math.max(2.5, span * 0.22); // aire arriba y abajo: las notas nunca quedan en el borde
+    if (Number.isFinite(lo)) {
+      if (this._goal == null || jumped || hi - lo > span - 2 * margin) {
+        if (this._goal == null || jumped || Math.abs((lo + hi) / 2 - this._goal) > 0.5) this._goal = (lo + hi) / 2;
+      } else if (hi > this._goal + half - margin) this._goal = hi - half + margin;
+      else if (lo < this._goal - half + margin) this._goal = lo + half - margin;
+    } else if (this._goal == null) this._goal = (this.fullLo + this.fullHi) / 2;
+    this._goal = Math.max(this.fullLo + half, Math.min(this.fullHi - half, this._goal));
+
+    if (this._camC == null || jumped) this._camC = this._goal;
+    else this._camC += (this._goal - this._camC) * (1 - Math.exp(-dt / 700));
+    this.lo = this._camC - half;
+    this.hi = this._camC + half;
   }
 
   get rowH() {
@@ -151,6 +216,7 @@ export class PianoRoll {
   }
 
   draw(now) {
+    this._camera(now);
     const { ctx, W, H, tokens: T } = this;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.fillStyle = T.stageBg;

@@ -63,7 +63,7 @@ const practice = new Practice({ toast, onResult: showResult });
 // estado de solo lectura del reproductor (pruebas automáticas y diagnóstico)
 window.__solfyStatus = () => {
   const p = practice.player;
-  return { time: p.time, playing: p.playing, hasAudio: p.hasAudio, hasVoice: p.hasVoice, voiceTime: p.hasVoice ? p.voice.currentTime : null, rate: p.rate, shift: p.shiftSemitones, shiftActive: !!p.shiftActive, shiftLatency: p.shiftLatency };
+  return { time: p.time, playing: p.playing, hasAudio: p.hasAudio, hasVoice: p.hasVoice, voiceTime: p.hasVoice ? p.voice.currentTime : null, rate: p.rate, shift: p.shiftSemitones, shiftActive: !!p.shiftActive, shiftLatency: p.shiftLatency, view: { lo: practice.roll.lo, hi: practice.roll.hi, fullLo: practice.roll.fullLo, fullHi: practice.roll.fullHi } };
 };
 
 async function openSong(id) {
@@ -308,9 +308,8 @@ async function renderHistory() {
   const scores = rows.map((r) => r.score);
   const full = rows.filter((r) => !r.partial).map((r) => r.score);
   const r = racha(all);
-  const meta = Number(settings.dailyGoal) || 3;
   $('#stats').innerHTML = `<div class="stat racha"><div class="v">🔥 ${r.dias} ${r.dias === 1 ? 'día' : 'días'}</div><div class="k">Racha${r.practicoHoy ? '' : ' (practica hoy para no perderla)'}</div></div>` +
-    `<div class="stat"><div class="v">${r.hoy}/${meta}${r.hoy >= meta ? ' ✓' : ''}</div><div class="k">Intentos hoy (meta diaria)</div></div>` + [
+    `<div class="stat"><div class="v">${r.hoy}</div><div class="k">Intentos hoy</div></div>` + [
     ['Intentos', rows.length],
     ['Promedio', scores.length ? avg(scores).toFixed(1) : '–'],
     ['Mejor', scores.length ? Math.max(...scores).toFixed(1) : '–'],
@@ -382,6 +381,7 @@ async function openSettings() {
   $('#set-vol-voice').value = settings.volVoice;
   $('#set-level').value = settings.scoreLevel;
   $('#set-countin').value = String(settings.countIn);
+  $('#set-follow-voice').checked = !!settings.zoomFollowVoice;
   const mics = await listMics();
   $('#set-mic').innerHTML = '<option value="">Predeterminado</option>' + mics.filter((m) => m.deviceId && m.deviceId !== 'default').map((m, i) => `<option value="${esc(m.deviceId)}">${esc(m.label || `Micrófono ${i + 1}`)}</option>`).join('');
   $('#set-mic').value = settings.micId;
@@ -444,6 +444,10 @@ $('#set-vol-inst').addEventListener('input', (e) => {
 });
 $('#set-countin').addEventListener('change', (e) => {
   settings.countIn = Number(e.target.value);
+  practice.applySettings();
+});
+$('#set-follow-voice').addEventListener('change', (e) => {
+  settings.zoomFollowVoice = e.target.checked;
   practice.applySettings();
 });
 $('#set-level').addEventListener('change', (e) => {

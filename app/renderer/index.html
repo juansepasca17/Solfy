@@ -131,6 +131,7 @@
           <button class="btn mini" id="loop-b" title="Marcar fin del bucle">B</button>
           <button class="btn mini" id="loop-clear" title="Quitar bucle">✕</button>
         </span>
+        <label class="field" title="Acerca las notas: la vista sube y baja siguiendo la melodía. Al mínimo ves toda la canción. También con Ctrl + rueda o pellizcando."><span>🔍 Zoom</span> <input type="range" id="roll-zoom" min="0" max="100" step="5" value="0"></label>
         <label class="check"><input type="checkbox" id="show-curve"> Voz original</label>
         <label class="check" title="Pinta de rojo las notas que más fallas en esta canción, sumando todos tus intentos"><input type="checkbox" id="show-heat"> Mapa de fallos</label>
         <label class="check" id="lyrics-toggle-wrap"><input type="checkbox" id="show-lyrics" checked> Letra</label>
@@ -218,6 +219,7 @@
         <option value="4">4 tiempos</option>
       </select>
     </label>
+    <label class="check block" title="Solo con zoom. Activado: la vista también se acomoda para que tu voz no se salga de la pantalla. Desactivado: solo sigue la melodía."><input type="checkbox" id="set-follow-voice"> Con zoom, la vista sigue tu voz</label>
     <label class="field block">Procesamiento de canciones
       <select id="set-device">
         <option value="auto">Automático (GPU si hay; si no, CPU)</option>

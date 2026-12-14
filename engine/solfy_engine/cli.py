@@ -156,6 +156,9 @@ def process(args: argparse.Namespace) -> None:
 
 
 def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog") -> None:
+    from . import lyrics as _lyrics
+
+    _lyrics.MODEL = getattr(args, "whisper_model", "small") or "small"
     import numpy as np
 
     from . import __version__
@@ -374,6 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pitch-model", choices=["full", "tiny"], default="full")
     p.add_argument("--threads", type=int, default=0, help="hilos de CPU (0 = todos menos 2)")
     p.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto", help="auto = GPU DirectML si hay, si no CPU")
+    p.add_argument("--whisper-model", choices=["small", "turbo"], default="small", help="modelo de letra (turbo: experimental, Fase D)")
     p.add_argument("--split-syllables", action="store_true", help="experimental: corta notas repetidas en cada sílaba nueva (Fase D2)")
     sub.add_parser("version")
     d = sub.add_parser("devices", help="¿Hay GPU DirectML y modelos ONNX?")

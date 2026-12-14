@@ -499,6 +499,8 @@ export class Practice {
     this.player.countIn = Number(settings.countIn) || 0;
     this.player.metronome = !!settings.metronome;
     this.roll.showCurve = settings.showCurve;
+    this.roll.followVoice = !!settings.zoomFollowVoice;
+    this.roll.zoom = Math.max(0, Math.min(1, (Number(settings.rollZoom) || 0) / 100));
     this.roll.heat = settings.showHeat ? (i) => fallo(this.calor, this.notes[i]) : null;
     this.roll.showLyrics = settings.showLyrics;
   }
@@ -720,6 +722,50 @@ export class Practice {
       this.applySettings();
     });
     $('#tr-auto').addEventListener('click', () => this._tonoSugerido());
+
+    // zoom vertical: control, Ctrl + rueda y pellizco con dos dedos
+    const zoom = $('#roll-zoom');
+    zoom.value = settings.rollZoom || 0;
+    const setZoom = (v) => {
+      v = Math.max(0, Math.min(100, Math.round(v)));
+      settings.rollZoom = v;
+      zoom.value = v;
+      this.applySettings();
+    };
+    zoom.addEventListener('input', () => setZoom(Number(zoom.value)));
+    const cv = $('#roll');
+    cv.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setZoom((Number(settings.rollZoom) || 0) - Math.sign(e.deltaY) * 10);
+      },
+      { passive: false, capture: true },
+    );
+    const touches = new Map();
+    let pinch = null;
+    const dist = () => {
+      const [a, b] = [...touches.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) pinch = { d: dist(), z: Number(settings.rollZoom) || 0 };
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size === 2) setZoom(pinch.z + (dist() / pinch.d - 1) * 150);
+    });
+    const up = (e) => {
+      touches.delete(e.pointerId);
+      if (touches.size < 2) pinch = null;
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
 
     const curve = $('#show-curve');
     curve.checked = settings.showCurve;

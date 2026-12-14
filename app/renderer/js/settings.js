@@ -12,9 +12,10 @@ const DEFAULTS = {
   mix: 'both',
   showCurve: false,
   showHeat: false,
+  zoomFollowVoice: false, // con zoom: la vista va a donde cantas en vez de seguir la melodía
+  rollZoom: 0, // 0 = toda la canción; 100 = una octava que sigue la melodía
   showLyrics: true,
   octaveFree: false,
-  dailyGoal: 3, // intentos por día para la meta diaria del historial
   librarySort: 'recent',
   countIn: 4, // tiempos de cuenta regresiva antes de empezar (0, 2 o 4)
   metronome: false,
