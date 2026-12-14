@@ -103,9 +103,33 @@
       '<circle cx="16" cy="6" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/></svg>';
     barra.appendChild(b);
     var raiz = document.documentElement;
-    b.addEventListener('click', function () { raiz.classList.toggle('opciones-abiertas'); });
-    // tocar las notas cierra el panel
-    document.getElementById('stage').addEventListener('pointerdown', function () { raiz.classList.remove('opciones-abiertas'); }, true);
+    var play = document.getElementById('btn-play');
+    var pausadoPorPanel = false;
+    function sonando() { try { return !!(window.__solfyStatus && window.__solfyStatus().playing); } catch (e) { return false; } }
+    // abrir el panel pausa la canción; cerrarlo (tocar las notas o deslizar hacia abajo) la retoma
+    function abrir() {
+      raiz.classList.add('opciones-abiertas');
+      controles.scrollTop = 0;
+      pausadoPorPanel = sonando();
+      if (pausadoPorPanel) play.click();
+    }
+    function cerrar() {
+      if (!raiz.classList.contains('opciones-abiertas')) return;
+      raiz.classList.remove('opciones-abiertas');
+      if (pausadoPorPanel && !sonando()) play.click();
+      pausadoPorPanel = false;
+    }
+    b.addEventListener('click', function () { if (raiz.classList.contains('opciones-abiertas')) cerrar(); else abrir(); });
+    // si tocas ▶/❚❚ con el panel abierto, decides tú: ya no se retoma sola al cerrar
+    play.addEventListener('click', function (e) { if (e.isTrusted) pausadoPorPanel = false; });
+    document.getElementById('stage').addEventListener('pointerdown', cerrar, true);
+    // deslizar el panel hacia abajo (estando arriba del todo) lo cierra
+    var y0 = null;
+    controles.addEventListener('touchstart', function (e) { y0 = controles.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    controles.addEventListener('touchend', function (e) {
+      if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) cerrar();
+      y0 = null;
+    }, { passive: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', practicaLimpia);
   else practicaLimpia();
