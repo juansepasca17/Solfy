@@ -1,20 +1,24 @@
 # Resultados de la Fase D
 
-Estado: **primera medición sin referencia** (2026-12-13). El banco (`scripts/eval.py`) está listo, pero para dar F1 y % de palabras hace falta la verdad de Gitana: las notas corregidas en el editor y la letra real pegada con "📝 Pegar letra" (ver `eval/README.md`). Hasta entonces nada se adopta.
+Estado: **Whisper large-v3-turbo adoptado en la 1.0** (2026-12-13). Referencia: la letra real de Gitana (551 palabras), dada por el usuario y guardada solo en `eval/casos/` (no se sube).
 
-### Gitana (6:54), GPU DirectML, laptop del usuario
-| Sistema | Tiempo total | Notas | Palabras | Observación |
+### Letra — Gitana (6:54), contra la letra real
+| Sistema | Palabras correctas | WER | Tiempo | Tamaño |
 |---|---|---|---|---|
-| base (motor actual, Whisper small) | 204 s | 856 | 519 | — |
-| `--split-syllables --whisper-model turbo` | 211 s | 960 (+12 %) | 507 | turbo corre en paralelo con CREPE: casi no suma tiempo en GPU |
+| Whisper small (motor 0.3, GPU, en paralelo con CREPE) | 84.0 % | 16.7 % | 204 s todo el motor | 464 MB |
+| Whisper turbo fp16 (GPU, en paralelo) | 88.4 % | 11.6 % | 211 s todo el motor | 1.6 GB |
+| Whisper small, solo letra, CPU | 63.0 % | 18.9 % | 34 s | 464 MB |
+| **Whisper turbo int8, solo letra, CPU** | **89.3 %** | **10.7 %** | 89 s | **814 MB** |
 
-- **Whisper turbo**: en una revisión a ojo de un tramo (0:30–1:15) entiende mejor algunas palabras que small. Pero pesa ~1.5 GB más en el instalador (que es 100 % offline) y en CPU es varias veces más lento. **Pendiente**: medir % de palabras con la letra real; si gana, ofrecerlo como opción ("letra de alta calidad") en vez de reemplazar a small.
-- **Corte por sílaba**: agrega 104 notas. Sin la referencia no se sabe si son sílabas reales o cortes de más. **Sigue apagado.**
+**Decisión:** turbo **int8** reemplaza a small. Comete ~35–45 % menos errores, tiene licencia MIT y cabe en el instalador (ganó la regla del plan). Cuesta ~1 minuto más sin GPU y nada con GPU. Se convierte en la build desde `openai/whisper-large-v3-turbo` con revisión fijada (`scripts/fetch_models.py --turbo`).
+
+### Corte de notas por sílaba (`--split-syllables`)
+Agrega 104 notas en Gitana (856 → 960). Sin notas de referencia corregidas no se puede saber si mejora: **sigue apagado**.
 
 | Candidato | Licencia | Estado | Decisión |
 |---|---|---|---|
 | Corte de notas por sílaba (`--split-syllables`, D2) | propio | implementado, apagado por defecto | pendiente de medir |
-| Whisper large-v3-turbo | MIT | descargado, no integrado | pendiente de medir (aprobado por el usuario si no empeora) |
+| Whisper large-v3-turbo (int8) | MIT | integrado | **adoptado en la 1.0** |
 | Mel-Band / BS-RoFormer, karaoke UVR | pesos sin licencia declarada | — | **descartado** (decisión 2 del usuario) |
 | RMVPE | sin licencia declarada | — | **descartado** mientras no declare licencia |
 | FCPE (tono) | por revisar | sin probar | pendiente |

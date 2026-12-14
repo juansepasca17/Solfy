@@ -26,7 +26,7 @@ Componentes de terceros incluidos en el instalador:
 - Salamander Grand Piano (muestras de piano) — Alexander Holm, CC-BY 3.0
 - Demucs (separación de fuentes) — Meta Platforms, MIT
 - torchcrepe / CREPE (detección de tono) — MIT
-- faster-whisper / modelo Whisper small (letra opcional) — MIT
+- faster-whisper — MIT; modelo Whisper large-v3-turbo de OpenAI (letra opcional, convertido a CTranslate2 int8) — MIT
 - PyTorch — BSD-3-Clause
 - librosa — ISC
 - Electron — MIT

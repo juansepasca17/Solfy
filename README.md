@@ -21,7 +21,7 @@ Subes un MP3 y Solfy separa la voz de la música, convierte la melodía del cant
 - **Llevar canciones a otro equipo:** *📱 Exportar* crea un paquete `.solfy` para el celular u otro PC ([formato](docs/FORMATO-SOLFY.md)). También abre **MIDI** (`.mid`, `.kar`) para practicar solo con piano. **Respaldo** completo de canciones e historial.
 - **Editor básico:** borrar notas, subirlas o bajarlas un semitono, unirlas y escribir la letra por nota. Los cambios se guardan también en el MIDI, y siempre puedes restaurar la versión original.
 - **MIDI** de cada canción (Normal y Aprendizaje), exportable con un clic.
-- **Letra opcional:** se activa con la casilla "Transcribir letra" al subir la canción (usa Whisper, local). Es aproximada: en canto, y más en salsa, se equivoca bastante. Por eso se puede corregir en el editor.
+- **Letra opcional:** se activa con la casilla "Transcribir letra" al subir la canción (usa Whisper large-v3-turbo, local). Es aproximada (en Gitana acierta ~89 % de las palabras), así que se puede corregir en el editor o con "📝 Pegar letra".
 - **Nombres de notas** en Do-Re-Mi o en C-D-E. **Tema claro y oscuro.**
 - **Historial:** todos tus intentos, promedio, mejor puntaje, promedio de los últimos 5 y promedio de las canciones completas.
 
@@ -138,4 +138,4 @@ Solfy es para uso personal y de estudio. Las canciones que subes y todo lo que s
 
 ## Créditos
 
-Partitura: [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3). Cambio de tono: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (MIT). Zip: [fflate](https://github.com/101arrowz/fflate) (MIT). Piano: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) de Alexander Holm (CC-BY 3.0). Separación: [Demucs](https://github.com/facebookresearch/demucs) (MIT). Tono: [torchcrepe](https://github.com/maxrmorrison/torchcrepe) (MIT). Letra: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT). Licencia del proyecto: [MIT](LICENSE).
+Partitura: [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3). Cambio de tono: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (MIT). Zip: [fflate](https://github.com/101arrowz/fflate) (MIT). Piano: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) de Alexander Holm (CC-BY 3.0). Separación: [Demucs](https://github.com/facebookresearch/demucs) (MIT). Tono: [torchcrepe](https://github.com/maxrmorrison/torchcrepe) (MIT). Letra: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) con el modelo [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) de OpenAI (MIT). Licencia del proyecto: [MIT](LICENSE).

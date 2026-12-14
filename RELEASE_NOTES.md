@@ -1,22 +1,17 @@
-**Solfy v0.3.2**: practicar por frases, afinador, escuchar tu toma, "Mi tono" y mapa de fallos. Para PC y Android.
+**Solfy 1.0** 🎉: la letra sale mucho mejor, y Solfy queda completo en PC y Android.
 
-**Practicar**
-- **Por frases**: ◀ ▶ salta de frase en frase y 🔁 repite la frase actual hasta que saques 80 o más, y luego pasa sola a la siguiente.
-- **Cuenta regresiva** antes de empezar ("Entra en 3…") y **metrónomo** opcional (*Ajustes*).
-- **🎯 Mi tono**: Solfy aprende tu rango mientras cantas en "Tu turno" y te sugiere el tono en que la canción te queda cómoda.
-- **🔍 Zoom**: acerca las notas y la vista sube y baja sola siguiendo la melodía, sin brusquedad y siempre con espacio arriba y abajo. Con el zoom al mínimo ves toda la canción, como antes. También con Ctrl + rueda o pellizcando en el celular. En *Ajustes* puedes hacer que también siga tu voz.
-- **Afinador**: en "Tu turno" con la canción en pausa, canta una nota y ves cuál es y cuántos cents te desvías.
+**Letra con Whisper large-v3-turbo**
+- El modelo de letra pasa de Whisper *small* a **large-v3-turbo** (OpenAI, licencia MIT), y sigue funcionando sin internet.
+- Medido en Gitana contra la letra real: **89 % de palabras correctas** (antes 84 %); los errores bajan más de un tercio.
+- Con GPU casi no tarda más, porque corre al mismo tiempo que la detección de notas. Sin GPU, la letra tarda alrededor de un minuto más en una canción de 7 minutos.
+- Las canciones que ya tienes no cambian. Para usar el modelo nuevo vuelve a subir la canción con "Transcribir letra".
 
-**Después de cantar**
-- **▶ Escuchar tu toma**: cada intento se graba solo en memoria (no se guarda en disco ni sale de la app) y lo puedes escuchar desde el resultado.
-- **Mapa de fallos**: marca en rojo las notas que más fallas en la canción, sumando todos tus intentos. El resultado también te dice cuáles fueron.
+**Todo lo que trae Solfy 1.0**
+- Separa la voz de cualquier MP3 y saca la melodía en notas (barras o **partitura**), con piano guía, mezclas (con o sin cantante) y cambio de tono real de la pista.
+- **Tu turno**: puntaje con tres niveles de exigencia, práctica por frases, cuenta regresiva, metrónomo, afinador, 🎯 Mi tono, 🔍 zoom que sigue la melodía, **escuchar tu toma** y mapa de fallos.
+- Letra sílaba por nota, **📝 Pegar letra**, editor de notas y exportar MIDI.
+- Historial con racha, biblioteca con búsqueda y respaldo completo.
+- **Solfy para Android**: exporta con 📱 desde el PC y practica en el celular.
+- **Privacidad**: todo se queda en tu equipo. La app de PC bloquea la red y la de Android no tiene permiso de internet.
 
-**Biblioteca e historial**
-- Buscar canciones y ordenarlas (recientes, A-Z, más practicadas, mejor puntaje).
-- **🔥 Racha**: días seguidos practicando, e intentos de hoy.
-
-**Por dentro**
-- Electron 45.6.2 (correcciones de seguridad).
-- El motor trae opciones experimentales para la Fase D (corte de notas por sílaba y Whisper large-v3-turbo), **apagadas** hasta que ganen en la evaluación (`eval/RESULTADOS.md`).
-
-**Instalación:** en el PC, `Solfy-Setup-0.3.2.exe`; en Android, `Solfy-0.3.2-android.apk`. Se instalan encima de la 0.3.1 sin perder tu biblioteca. Ninguno está firmado por una tienda, así que Windows y Android van a mostrar un aviso la primera vez.
+**Instalación:** en el PC, `Solfy-Setup-1.0.0.exe`; en Android, `Solfy-1.0.0-android.apk`. Se instalan encima de la versión anterior sin perder tu biblioteca. Ninguno está firmado por una tienda, así que Windows y Android van a mostrar un aviso la primera vez.

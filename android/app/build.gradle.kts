@@ -40,9 +40,9 @@ android {
         applicationId = "io.github.juansepasca17.solfy"
         minSdk = 26
         targetSdk = 35
-        // Mismo número que la versión de PC. versionCode: 0.3.2 -> 302
-        versionName = "0.3.2"
-        versionCode = 302
+        // Mismo número que la versión de PC. versionCode: X.Y.Z -> X*10000 + Y*100 + Z (1.0.0 -> 10000)
+        versionName = "1.0.0"
+        versionCode = 10000
     }
 
     signingConfigs {

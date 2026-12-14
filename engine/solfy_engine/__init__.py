@@ -1,3 +1,3 @@
 """Solfy engine: MP3 -> instrumental + melodía de la voz (notes.json)."""
 
-__version__ = "0.3.2"
+__version__ = "1.0.0"
