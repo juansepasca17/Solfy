@@ -189,6 +189,27 @@
   </dialog>
 
   <!-- ============ Pegar letra ============ -->
+  <dialog id="review-dialog" class="dialog" aria-labelledby="review-title">
+    <h2 id="review-title">Revisar entradas</h2>
+    <div class="row">
+      <button class="btn" id="review-prev" aria-label="Anterior">‹</button>
+      <span id="review-count" aria-live="polite"></span>
+      <button class="btn" id="review-next" aria-label="Siguiente">›</button>
+    </div>
+    <p id="review-context"></p>
+    <p class="muted small" id="review-hint"></p>
+    <div class="row">
+      <label>Inicio en segundos <input type="number" step="0.01" id="review-time"></label>
+      <button class="btn" id="review-suggest">Usar nota</button>
+    </div>
+    <p><button class="btn" id="review-play">▶ Escuchar voz</button></p>
+    <audio id="review-audio" preload="none"></audio>
+    <div role="status" id="review-status" class="small"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="review-close">Volver</button>
+      <button class="btn primary" id="review-save">Guardar inicio</button>
+    </div>
+  </dialog>
   <dialog id="lyrics-dialog" class="dialog">
     <h2>Letra de la canción</h2>
     <div id="lyrics-search" data-platform="process">
@@ -205,6 +226,7 @@
       <button class="btn" id="lyrics-paste">Pegar del portapapeles</button>
       <input id="lyrics-file" type="file" accept=".txt,.lrc" hidden>
       <button class="btn" id="lyrics-import">Abrir TXT o LRC</button>
+      <button class="btn" id="lyrics-review" hidden></button>
       <button class="btn" id="lyrics-undo" hidden>Deshacer último cambio</button>
     </div>
     <p id="lyrics-msg" role="status" class="muted small"></p>

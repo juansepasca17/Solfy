@@ -78,6 +78,44 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     step = 'abrir práctica';
     await js(`document.querySelector('.song[data-id="${song.id}"] [data-act=open]').click()`);
     await sleep(1500);
+    if (process.env.SOLFY_SMOKE_REVIEW && process.env.SOLFY_USERDATA) {
+      const assert = require('node:assert/strict');
+      const prior = library.load(song.id).lyrics;
+      const click = id => js(`document.getElementById('${id}').click(); true`);
+      await click('btn-paste-lyrics');
+      await click('lyrics-review');
+      assert.equal(await js("document.querySelector('#review-dialog').open"), true);
+      const count = await js("document.querySelector('#review-count').textContent");
+      assert.equal(count, '1 de ' + process.env.SOLFY_SMOKE_REVIEW);
+      await sleep(350);
+      await shot('02-revision.png');
+      await click('review-play');
+      await sleep(750);
+      assert.ok(await js("!document.querySelector('#review-audio').paused"));
+      const heard = await js("document.querySelector('#review-audio').currentTime");
+      const target = await js("Number(document.querySelector('#review-time').value)");
+      assert.ok(heard >= Math.max(0,target-0.65) && heard < target+2);
+      await click('review-play');
+      const start = await js("Number(document.querySelector('#review-time').value)");
+      if (await js("document.querySelector('#review-suggest').hidden")) {
+        await click('review-next');
+        await click('review-prev');
+        await js("document.querySelector('#review-time').stepUp()");
+      } else await click('review-suggest');
+      const adjusted = await js("Number(document.querySelector('#review-time').value)");
+      assert.notEqual(adjusted,start);
+      await click('review-save');
+      await sleep(500);
+      const expected = structuredClone(prior);
+      expected.find(w => w.start === start).start = adjusted;
+      assert.deepEqual(library.load(song.id).lyrics, expected);
+      await click('btn-paste-lyrics');
+      await click('lyrics-undo');
+      await sleep(500);
+      assert.deepEqual(library.load(song.id).lyrics, prior);
+      log('OK revisión, audio, guardar y deshacer', count, start, adjusted);
+      return;
+    }
     if (process.env.SOLFY_SMOKE_LYRIC_UI === '1') {
       const assert = require('node:assert/strict');
       const { shell } = require('electron');

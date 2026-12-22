@@ -171,3 +171,23 @@ export function coincidencias(texto, reconocidas) {
   const R = new Set(palabrasDe(texto).map(normalizar));
   return (reconocidas || []).filter((w) => R.has(normalizar(w.word))).length;
 }
+
+// Se revisan las notas originales, incluso cuando se practica la versión fácil.
+export function revisarEntradas(words, notes) {
+  const avisos = [];
+  const orden = words.map((w,i) => i).sort((a,b) => words[a].start - words[b].start);
+  const ns = [...notes].sort((a,b) => a.start-b.start);
+  let j = 0;
+  for (const i of orden) {
+    const w = words[i];
+    while (j < ns.length && ns[j].end < w.start - 0.15) j++;
+    const n = ns[j];
+    if (n && n.start <= Math.min(w.end + 0.15, w.start + 0.6)) continue;
+    const min = Math.max(0, words[i-1]?.end ?? 0);
+    const max = Math.min(w.end, words[i+1]?.start ?? Infinity) - 0.03;
+    // No proponer una nota de otra palabra ni modificar intervalos ya solapados.
+    const sugerencia = n && n.start >= min && n.start <= max ? n.start : null;
+    avisos.push({i, min, max, sugerencia});
+  }
+  return avisos;
+}

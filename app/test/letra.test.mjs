@@ -50,3 +50,14 @@ test('sin transcripción: una sílaba por nota, en orden', () => {
   // "mía" = mí-a (hiato): dos notas
   assert.deepStrictEqual(out, [w('Gitana', 0, 2.8), w('mía', 3, 4.8)]);
 });
+
+test('revisión de entradas sin cambiar la letra ni saltar a otra palabra', async () => {
+  const { revisarEntradas } = await import('../renderer/js/letra.js');
+  const words = [{start:0.08,end:1.86},{start:60.14,end:61.54},{start:61.54,end:61.9}];
+  const notes = [{start:61.35,end:61.49},{start:2.26,end:2.37}];
+  const r = revisarEntradas(words,notes);
+  assert.deepEqual(r.map(x=>x.sugerencia),[null,61.35]);
+  assert.equal(words[1].start,60.14);
+  assert.equal(revisarEntradas([],notes).length,0);
+  assert.equal(revisarEntradas(words,[]).length,3);
+});

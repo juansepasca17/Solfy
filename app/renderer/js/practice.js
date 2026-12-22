@@ -10,7 +10,7 @@ import { settings } from './settings.js';
 import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
 import { letraPorNota } from './silabas.js';
-import { alinearLetra, letraSobreNotas, coincidencias, leerLrc } from './letra.js';
+import { alinearLetra, letraSobreNotas, coincidencias, leerLrc, revisarEntradas } from './letra.js';
 import { detectarFrases, fraseEn } from './frases.js';
 import { rangoDe, sumarLectura, tonoSugerido } from './rango.js';
 import { sumarIntento, fallo, peores } from './calor.js';
@@ -812,6 +812,9 @@ export class Practice {
     const openLyrics = (search) => {
       if (!this.data) return;
       lyricsSong = this.id;
+      avisos = revisarEntradas(this.words || [], this.data.notes || []);
+      $('#lyrics-review').hidden = !avisos.length || search;
+      $('#lyrics-review').textContent = 'Revisar entradas (' + avisos.length + ')';
       msg.textContent = '';
       $('#lyrics-undo').hidden = !this.previousLyrics || this.previousLyrics.saved !== this.words;
       searching = false;
@@ -882,12 +885,13 @@ export class Practice {
     const saveLyrics = async (words, message, undo = false) => {
       const id = this.id;
       const old = this.words || [];
-      $('#lyrics-apply').disabled = $('#lyrics-undo').disabled = true;
+      $('#review-save').disabled = $('#lyrics-apply').disabled = $('#lyrics-undo').disabled = true;
       try {
         const saved = await window.solfy.lyrics.save(id, words);
         if (id !== this.id) return;
         this.words = saved;
         this.previousLyrics = undo ? null : { old, saved };
+        if (review.open) review.close();
         lyricsDialog.close();
         $('#lyrics-toggle-wrap').hidden = !saved.length;
         settings.showLyrics = true;
@@ -897,9 +901,88 @@ export class Practice {
         this.toast(message);
       } catch (e) {
         msg.textContent = 'No se pudo guardar la letra: ' + e.message;
+        if (review.open) $('#review-status').textContent = msg.textContent;
       } finally {
-        $('#lyrics-apply').disabled = $('#lyrics-undo').disabled = false;
+        $('#review-save').disabled = $('#lyrics-apply').disabled = $('#lyrics-undo').disabled = false;
       }
+    };
+    const review = $('#review-dialog');
+    const preview = $('#review-audio');
+    const inicio = $('#review-time');
+    const aviso = $('#review-status');
+    let avisos = [], pos = 0, hasta = 0;
+    const stop = () => {
+      preview.pause();
+      $('#review-play').textContent = '▶ Escuchar voz';
+    };
+    const mostrar = (idx) => {
+      stop();
+      pos = idx;
+      const {i,min,max,sugerencia} = avisos[pos];
+      const w = this.words[i];
+      const vecinos = this.words.slice(Math.max(0,i-2),i+3);
+      $('#review-context').replaceChildren(...vecinos.map(p => {
+        const el = document.createElement(p === w ? 'strong' : 'span');
+        el.textContent = p.word + ' ';
+        return el;
+      }));
+      $('#review-count').textContent = (pos+1) + ' de ' + avisos.length;
+      $('#review-prev').disabled = !pos;
+      $('#review-next').disabled = pos === avisos.length-1;
+      $('#review-hint').textContent = 'Inicio guardado a los ' + w.start.toFixed(2) + ' s. ' +
+        (sugerencia == null ? 'Sin nota cercana. Comprueba la entrada de oído.' :
+          'La siguiente nota empieza a los ' + sugerencia.toFixed(2) + ' s.');
+      inicio.min = Math.ceil(min*100-1e-7)/100;
+      inicio.max = Math.floor(max*100+1e-7)/100;
+      inicio.value = w.start.toFixed(2);
+      $('#review-suggest').hidden = sugerencia == null;
+      $('#review-play').disabled = !this.player.hasVoice;
+      inicio.disabled = $('#review-save').disabled = Number(inicio.min) > Number(inicio.max);
+      aviso.textContent = inicio.disabled ? 'Sin espacio entre palabras. Usa el editor.' :
+        this.player.hasVoice ? '' : 'Esta canción no incluye voz aislada.';
+    };
+    $('#lyrics-review').onclick = () => {
+      if (!avisos.length || lyricsSong !== this.id) return;
+      if (input.value !== this.words.map(w => w.word).join(' ')) {
+        msg.textContent = 'Acomoda primero el texto que acabas de modificar.';
+        return;
+      }
+      this.player.pause();
+      if (this.player.hasVoice) preview.src = this.player.voice.src;
+      mostrar(0);
+      review.showModal();
+    };
+    $('#review-prev').onclick = () => mostrar(pos-1);
+    $('#review-next').onclick = () => mostrar(pos+1);
+    $('#review-suggest').onclick = () => { inicio.value = avisos[pos].sugerencia.toFixed(2); };
+    $('#review-close').onclick = () => review.close();
+    review.onclose = () => { stop(); preview.removeAttribute('src'); preview.load(); };
+    preview.ontimeupdate = () => { if (preview.currentTime >= hasta) stop(); };
+    preview.onended = stop;
+    $('#review-play').onclick = async () => {
+      if (!preview.paused) return stop();
+      if (!inicio.value || !inicio.reportValidity()) return;
+      const t = Number(inicio.value);
+      hasta = t + 2;
+      preview.currentTime = Math.max(0,t-0.65);
+      try {
+        await preview.play();
+        $('#review-play').textContent = '■ Detener';
+      } catch (e) {
+        if (e.name !== 'AbortError') aviso.textContent = 'No se pudo reproducir la voz.';
+      }
+    };
+    $('#review-save').onclick = () => {
+      if (this.id !== lyricsSong || !inicio.value || !inicio.reportValidity()) return;
+      const {i} = avisos[pos];
+      const start = Number(inicio.value);
+      if (start === this.words[i].start) {
+        aviso.textContent = 'El inicio sigue igual. Ajusta el tiempo o vuelve sin guardar.';
+        return;
+      }
+      stop();
+      saveLyrics(this.words.map((w,k) => k === i ? {...w,start} : w),
+        'Inicio guardado. Puedes deshacerlo en Pegar letra.');
     };
     $('#lyrics-undo').addEventListener('click', () => {
       if (lyricsSong === this.id && this.previousLyrics && this.previousLyrics.saved === this.words)
