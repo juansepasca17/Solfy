@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
 import warnings
 from pathlib import Path
@@ -46,7 +47,7 @@ def emit(obj: dict) -> None:
     _EVENTS.flush()
 
 
-def _rss_mb() -> float | None:
+def _rss_mb(*, peak: bool = False) -> float | None:
     """Memoria del proceso (Windows), para el log."""
     if os.name != "nt":
         return None
@@ -69,7 +70,9 @@ def _rss_mb() -> float | None:
         info.argtypes = (wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD)
         info.restype = wintypes.BOOL
         ok = info(current(), ctypes.byref(pmc), pmc.cb)
-        return round(pmc.WorkingSetSize / 2**20) if ok else None
+        if not ok:
+            return None
+        return round((pmc.PeakWorkingSetSize if peak else pmc.WorkingSetSize) / 2**20)
     except Exception:
         return None
 
@@ -80,8 +83,10 @@ class EngineLog:
     def __init__(self, path: Path):
         self.f = path.open("a", encoding="utf-8", buffering=1)
         self.t0 = time.monotonic()
+        self.cpu0 = time.process_time()
         self.stage_t = self.t0
         self.stage = None
+        self._write_lock = threading.Lock()
         # Si algo se cuelga, cada 15 min queda un volcado de dónde está cada hilo
         # (en una canción larga procesada en CPU puede aparecer sin que haya un problema).
         import faulthandler
@@ -91,7 +96,8 @@ class EngineLog:
 
     def write(self, msg: str) -> None:
         mem = _rss_mb()
-        self.f.write(f"[{time.monotonic() - self.t0:8.1f}s] {msg}{f'  (mem {mem} MB)' if mem else ''}\n")
+        with self._write_lock:
+            self.f.write(f"[{time.monotonic() - self.t0:8.1f}s] {msg}{f'  (mem {mem} MB)' if mem else ''}\n")
 
     def start(self, stage: str) -> None:
         if self.stage:
@@ -105,7 +111,9 @@ class EngineLog:
         faulthandler.cancel_dump_traceback_later()
         if self.stage:
             self.write(f"fin {self.stage}: {time.monotonic() - self.stage_t:.1f}s")
-        self.write(f"total {time.monotonic() - self.t0:.1f}s")
+        peak = _rss_mb(peak=True)
+        self.write(f"total {time.monotonic() - self.t0:.1f}s · CPU {time.process_time() - self.cpu0:.1f}s"
+                   + (f" · pico residente {peak} MiB" if peak is not None else ""))
         self.f.close()
 
 
@@ -168,7 +176,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
     import numpy as np
 
     from . import __version__
-    from .audio_io import load_mp3, write_ogg
+    from .audio_io import load_audio, write_ogg
     from .beats import track_beats
     from .export import notes_to_json, write_json
     from .notes import segment, simplify, split_at_onsets, vocal_onsets
@@ -202,7 +210,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
 
     rep = prog.reporter("decoding")
     rep(0.0)
-    audio, sr = load_mp3(Path(args.input))
+    audio, sr = load_audio(Path(args.input))
     duration = audio.shape[1] / sr
     rep(1.0)
 
@@ -227,8 +235,13 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
     vocals16k = to_mono_16k(vocals, sr)
     del vocals  # la pista estéreo ya se guardó; CREPE y Whisper usan la copia mono
     words = None
+    pitch_batch = 256 if args.economy else 1024
+    lyrics_threads = 2 if args.economy else 0
     if parallel_lyrics and use_gpu:
-        freq, periodicity, words = _pitch_and_lyrics_parallel(vocals16k, models_dir, duration, prog.reporter("pitch_lyrics"), used, gpu_failed, log)
+        freq, periodicity, words = _pitch_and_lyrics_parallel(
+            vocals16k, models_dir, duration, prog.reporter("pitch_lyrics"), used, gpu_failed, log,
+            batch=pitch_batch, lyrics_threads=lyrics_threads,
+        )
     else:
         rep = prog.reporter("pitch_lyrics" if parallel_lyrics else "pitch")
         freq = None
@@ -236,7 +249,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
             try:
                 from .backends import onnx_dml
 
-                freq, periodicity = onnx_dml.track(vocals16k, rep, models_dir, log.write)
+                freq, periodicity = onnx_dml.track(vocals16k, rep, models_dir, log.write, batch=pitch_batch)
                 used["pitch"] = "gpu"
             except Exception as exc:
                 gpu_failed("la detección de tono", exc)
@@ -289,7 +302,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
             from .lyrics import transcribe
 
             rep = prog.reporter("lyrics") if not parallel_lyrics else (lambda _f: None)
-            words = transcribe(vocals16k, models_dir, duration, rep)
+            words = transcribe(vocals16k, models_dir, duration, rep, cpu_threads=lyrics_threads)
         write_json(out / "lyrics.json", words)
         meta["lyrics"] = True
 
@@ -329,10 +342,9 @@ def _want_gpu(device: str, models_dir: Path, log: "EngineLog") -> bool:
     return True
 
 
-def _pitch_and_lyrics_parallel(vocals16k, models_dir: Path, duration: float, report, used: dict, gpu_failed, log: "EngineLog"):
+def _pitch_and_lyrics_parallel(vocals16k, models_dir: Path, duration: float, report, used: dict, gpu_failed,
+                               log: "EngineLog", *, batch: int = 1024, lyrics_threads: int = 0):
     """CREPE en la GPU y Whisper en la CPU al mismo tiempo. El avance es el de la tarea más atrasada."""
-    import threading
-
     from .backends import onnx_dml
     from .lyrics import transcribe
     from .pitch import track
@@ -351,22 +363,29 @@ def _pitch_and_lyrics_parallel(vocals16k, models_dir: Path, duration: float, rep
     result: dict = {}
 
     def run_lyrics() -> None:
+        start = time.monotonic()
+        log.write("inicio letras (CPU, en paralelo)")
         try:
-            result["words"] = transcribe(vocals16k, models_dir, duration, part("lyrics"))
+            result["words"] = transcribe(vocals16k, models_dir, duration, part("lyrics"), cpu_threads=lyrics_threads)
         except BaseException as exc:  # se relanza en el hilo principal
             result["lyrics_error"] = exc
+        finally:
+            log.write(f"fin letras en paralelo: {time.monotonic() - start:.1f}s")
 
     th = threading.Thread(target=run_lyrics, name="whisper", daemon=True)
     th.start()
-    freq = None
+    start = time.monotonic()
+    log.write("inicio tono (en paralelo)")
     try:
-        freq, periodicity = onnx_dml.track(vocals16k, part("pitch"), models_dir, log.write)
-        used["pitch"] = "gpu"
-    except Exception as exc:
-        gpu_failed("la detección de tono", exc)
-    if freq is None:
-        freq, periodicity = track(vocals16k, part("pitch"))
-    th.join()
+        try:
+            freq, periodicity = onnx_dml.track(vocals16k, part("pitch"), models_dir, log.write, batch=batch)
+            used["pitch"] = "gpu"
+        except Exception as exc:
+            gpu_failed("la detección de tono", exc)
+            freq, periodicity = track(vocals16k, part("pitch"))
+    finally:
+        log.write(f"fin tono en paralelo ({used['pitch']}): {time.monotonic() - start:.1f}s")
+        th.join()
     if "lyrics_error" in result:
         raise result["lyrics_error"]
     return freq, periodicity, result["words"]
@@ -375,7 +394,7 @@ def _pitch_and_lyrics_parallel(vocals16k, models_dir: Path, duration: float, rep
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="solfy-engine")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("process", help="Procesa un MP3")
+    p = sub.add_parser("process", help="Procesa un archivo de audio")
     p.add_argument("--input", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--models")
@@ -383,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--lyrics", action="store_true")
     p.add_argument("--pitch-model", choices=["full", "tiny"], default="full")
     p.add_argument("--threads", type=int, default=0, help="hilos de CPU (0 = todos menos 2)")
+    p.add_argument("--economy", action="store_true", help="lotes DirectML pequeños y dos hilos para letra")
     p.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto", help="auto = GPU DirectML si hay, si no CPU")
     p.add_argument("--whisper-model", choices=["small", "turbo"], default="turbo", help="modelo de letra (turbo = large-v3-turbo; si falta, usa el otro)")
     p.add_argument("--split-syllables", action="store_true", help="experimental: corta notas repetidas en cada sílaba nueva (Fase D2)")

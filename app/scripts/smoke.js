@@ -76,6 +76,51 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       return;
     }
     if (process.env.SOLFY_SMOKE_DEVICE) runner.setDevice(process.env.SOLFY_SMOKE_DEVICE);
+    if (process.env.SOLFY_SMOKE_FORMATS === '1') {
+      const assert = require('node:assert/strict');
+      const { dialog } = require('electron');
+      const badAudio = path.join(out, 'dañado.m4a');
+      fs.writeFileSync(badAudio, Buffer.from('archivo sin audio'));
+      const pick = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [path.join(out, 'sin-importar.txt'), badAudio, path.join(mp3, 'clip-aac.m4a'), path.join(mp3, 'clip.opus')],
+      });
+      runner.setPaused(true);
+      try {
+        await js("document.querySelector('#btn-import').click(); true");
+        for (let i = 0; i < 30 && library.list().length !== 3; i++) await sleep(200);
+        assert.deepEqual(library.list().map(s => s.status), ['queued', 'queued', 'queued']);
+        const opus = library.list().find(s => s.sourceExt === 'opus');
+        assert.ok(opus);
+        runner.prioritize(opus.id);
+        runner.setProfile('economy');
+        const m4a = library.list().find(s => s.title === 'clip-aac');
+        await js(`var devicePicker = document.querySelector('.song[data-id="${m4a.id}"] select');
+          devicePicker.value = 'cpu'; devicePicker.dispatchEvent(new Event('change', { bubbles: true })); true`);
+        for (let i = 0; i < 10 && library.song(m4a.id).queuedDevice !== 'cpu'; i++) await sleep(100);
+        assert.equal(library.song(m4a.id).queuedDevice, 'cpu');
+        runner.setPaused(false);
+        assert.equal(runner.current.id, opus.id);
+        for (let i = 0; i < 600 && library.list().some(s => ['queued', 'processing'].includes(s.status)); i++) await sleep(500);
+        for (const song of library.list()) log(song.title, song.status, song.error || '');
+        const ready = library.list().filter(s => s.status === 'ready');
+        assert.equal(ready.length, 2);
+        assert.equal(library.song(m4a.id).device.pitch, 'cpu');
+        assert.equal(library.list().find(s => s.title === 'dañado').status, 'error');
+        for (const song of ready) {
+          await js(`document.querySelector('.song[data-id="${song.id}"] [data-act=open]').click(); true`);
+          for (let i = 0; i < 30 && !(await js("document.querySelector('#view-practice').classList.contains('active')")); i++) await sleep(200);
+          assert.ok(await js('window.__solfyStatus().hasVoice'));
+          assert.ok(packager.exportSong(song.id).length > 0);
+          await js("document.querySelector('[data-view=library]').click(); true");
+        }
+        log('OK formatos mixtos, pausa, prioridad, fallo y exportación');
+      } finally {
+        dialog.showOpenDialog = pick;
+      }
+      return;
+    }
     let song = library.list().find((s) => s.status === 'ready');
     const ext = path.extname(mp3 || '').toLowerCase();
     if (!song && (ext === '.solfy' || ext === '.mid')) {
@@ -85,7 +130,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       ({ song } = ext === '.solfy' ? await packager.importPackage(buf) : await packager.importMidi(buf, path.basename(mp3)));
       log(`importado ${ext} en ${Date.now() - t0} ms:`, song.title, song.status);
     } else if (!song) {
-      song = await library.importMp3(mp3, { lyrics: process.env.SOLFY_SMOKE_LYRICS === '1' });
+      song = await library.importAudio(mp3, { lyrics: process.env.SOLFY_SMOKE_LYRICS === '1' });
       runner.enqueue(song.id);
       await sleep(1500);
       await shot('01-procesando.png');

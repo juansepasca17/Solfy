@@ -10,7 +10,8 @@ const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOTE_RE = /^[A-G]#?-?\d$/;
 const MEDIA_FILES = new Set(['instrumental.ogg', 'vocals.ogg']);
 const MODES = { normal: 'notes.json', learning: 'notes_learning.json' };
-const MAX_MP3_BYTES = 60 * 1024 * 1024;
+const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'opus', 'ogg', 'wav', 'flac'];
+const LARGE_AUDIO = new Set(['wav', 'flac']);
 
 function readJson(file, fallback = null) {
   try {
@@ -105,25 +106,32 @@ class Library {
     return out.sort((a, b) => (b.created || '').localeCompare(a.created || ''));
   }
 
-  /** Canciones que quedaron "procesando" cuando se cerró la app. */
-  markInterrupted() {
-    for (const s of this.list()) {
-      if (s.status === 'processing' || s.status === 'queued') this.update(s.id, { status: 'error', error: 'Procesamiento interrumpido. Vuelve a intentarlo.' });
-    }
+  sourceFile(id) {
+    const extension = this.song(id)?.sourceExt;
+    return path.join(this.dir(id), 'source.' + (AUDIO_EXTENSIONS.includes(extension) ? extension : 'mp3'));
   }
 
-  async importMp3(src, { lyrics = false } = {}) {
-    if (typeof src !== 'string' || path.extname(src).toLowerCase() !== '.mp3') throw new Error('Solo se aceptan archivos .mp3');
-    const stat = fs.statSync(src);
-    if (!stat.isFile() || stat.size === 0 || stat.size > MAX_MP3_BYTES) throw new Error('El MP3 debe pesar como máximo 60 MB');
-    if (!looksLikeMp3(src)) throw new Error('El archivo no parece un MP3 válido');
+  async importAudio(src, { lyrics = false } = {}) {
+    const extension = typeof src === 'string' && path.extname(src).toLowerCase().slice(1);
+    if (!AUDIO_EXTENSIONS.includes(extension)) throw new Error('Usa MP3, M4A, Opus, Ogg, WAV o FLAC');
+    const stat = await fs.promises.stat(src);
+    const limit = LARGE_AUDIO.has(extension) ? 256 : 60;
+    if (!stat.isFile() || stat.size === 0 || stat.size > limit * 2 ** 20) {
+      throw new Error(`El archivo debe pesar entre 1 byte y ${limit} MB`);
+    }
+    if (extension === 'mp3' && !looksLikeMp3(src)) throw new Error('El archivo no parece un MP3 válido');
     const id = crypto.randomUUID();
     const dir = path.join(this.root, id);
     fs.mkdirSync(dir);
-    await fs.promises.copyFile(src, path.join(dir, 'source.mp3'));
     const title = path.basename(src, path.extname(src)).slice(0, 120);
-    const song = { id, title, status: 'queued', lyricsRequested: !!lyrics, created: new Date().toISOString() };
-    writeJson(path.join(dir, 'song.json'), song);
+    const song = { id, title, status: 'queued', sourceExt: extension, lyricsRequested: !!lyrics, created: new Date().toISOString() };
+    try {
+      await fs.promises.copyFile(src, path.join(dir, 'source.' + extension));
+      writeJson(path.join(dir, 'song.json'), song);
+    } catch (error) {
+      this.delete(id);
+      throw error;
+    }
     return song;
   }
 
@@ -285,4 +293,4 @@ class Library {
   }
 }
 
-module.exports = { Library, assertId, sanitizeNotes, sanitizeWords };
+module.exports = { Library, assertId, sanitizeNotes, sanitizeWords, AUDIO_EXTENSIONS };

@@ -6,7 +6,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, shell } = requir
 const { lyricsSearchUrl } = require('./lib/lyrics-search');
 const security = require('./lib/security');
 const appProtocol = require('./lib/protocol');
-const { Library } = require('./lib/library');
+const { Library, AUDIO_EXTENSIONS } = require('./lib/library');
 const { EngineRunner } = require('./lib/engine-runner');
 const { Packager } = require('./lib/package');
 const { Takes } = require('./lib/takes');
@@ -57,15 +57,21 @@ function registerIpc() {
       title: 'Elige canciones',
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: 'Canciones (MP3, paquete Solfy, MIDI)', extensions: ['mp3', 'solfy', 'mid', 'midi', 'kar'] },
-        { name: 'MP3', extensions: ['mp3'] },
+        { name: 'Canciones, paquetes Solfy y MIDI', extensions: [...AUDIO_EXTENSIONS, 'solfy', 'mid', 'midi', 'kar'] },
+        { name: 'Audio', extensions: AUDIO_EXTENSIONS },
         { name: 'Paquete Solfy', extensions: ['solfy'] },
         { name: 'MIDI', extensions: ['mid', 'midi', 'kar'] },
       ],
     });
     if (r.canceled) return [];
     const added = [];
-    for (const p of r.filePaths) added.push(await importOne(p, opts));
+    for (const p of r.filePaths) {
+      try {
+        added.push(await importOne(p, opts));
+      } catch (error) {
+        added.push({ kind: 'error', title: path.basename(p), error: error.message });
+      }
+    }
     return added;
   });
 
@@ -153,6 +159,9 @@ function registerIpc() {
 
   handle('library:retry', (id) => {
     library.dir(id);
+    if (library.song(id)?.status !== 'error' || !fs.existsSync(library.sourceFile(id))) {
+      throw new Error('No hay un archivo local pendiente de reintento');
+    }
     runner.enqueue(id);
     return true;
   });
@@ -187,6 +196,16 @@ function registerIpc() {
   handle('engine:setDevice', (device) => {
     runner.setDevice(device);
     return true;
+  });
+  handle('engine:setProfile', (profile) => runner.setProfile(profile));
+  handle('engine:setPaused', (paused) => runner.setPaused(paused));
+  handle('engine:prioritize', (id) => {
+    library.dir(id);
+    runner.prioritize(id);
+  });
+  handle('engine:setQueuedDevice', (id, device) => {
+    library.dir(id);
+    runner.setQueuedDevice(id, device);
   });
 
   // Nombres de las GPU (Electron) + si el motor puede usar DirectML y tiene los modelos ONNX.
@@ -266,9 +285,9 @@ async function importOne(p, opts) {
     const res = await packager.importBackup(await readLimited(p, 4 * 1024 ** 3));
     return { kind: 'backup', ...res };
   }
-  const song = await library.importMp3(p, { lyrics: !!(opts && opts.lyrics) });
+  const song = await library.importAudio(p, { lyrics: !!(opts && opts.lyrics) });
   runner.enqueue(song.id);
-  return { ...song, kind: 'mp3' };
+  return { ...song, kind: 'audio' };
 }
 
 function createWindow() {
@@ -317,8 +336,9 @@ app.whenReady().then(() => {
   library = new Library(app.getPath('userData'));
   packager = new Packager(library, app.getVersion());
   takes = new Takes(library);
-  library.markInterrupted();
   runner = new EngineRunner(library, (ev) => send('engine:event', ev));
+  runner.paused = true;
+  runner.restore();
   gpuNames().then((names) => (runner.hardwareGpu = names.length > 0));
   appProtocol.install(library);
   registerIpc();

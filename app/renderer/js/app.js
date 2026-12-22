@@ -12,7 +12,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 const STAGES = {
   starting: 'Iniciando motor…',
-  decoding: 'Leyendo MP3…',
+  decoding: 'Leyendo audio…',
   separating: 'Separando la voz…',
   saving: 'Guardando pistas…',
   pitch: 'Detectando la melodía…',
@@ -132,6 +132,12 @@ function progressLabel(p) {
 async function renderLibrary() {
   const all = await window.solfy.library.list();
   const list = $('#song-list');
+  const queued = all.filter(s => s.status === 'queued').sort((a, b) =>
+    String(a.queuedAt || a.created).localeCompare(String(b.queuedAt || b.created)));
+  const positions = new Map(queued.map((s, index) => [s.id, index + 1]));
+  const pause = $('#btn-queue-pause');
+  pause.hidden = !platform.canProcess || (!settings.processPaused && !all.some(s => s.status === 'queued' || s.status === 'processing'));
+  pause.textContent = settings.processPaused ? 'Reanudar cola' : 'Pausar cola';
   $('#empty-library').hidden = all.length > 0;
   // buscar y ordenar (por intentos o mejor puntaje: según el historial)
   const q = $('#lib-search').value.trim().toLowerCase();
@@ -160,8 +166,16 @@ async function renderLibrary() {
         actions = `<button class="btn primary" data-act="open">Practicar</button>${platform.canExportPackage ? `<button class="btn" data-act="export" title="Guardar un paquete .solfy para abrirlo en el celular u otro PC">📱 Exportar</button>` : ''}<button class="btn" data-act="rename">Renombrar</button><button class="btn danger" data-act="delete">Borrar</button>`;
       } else if (s.status === 'processing' || s.status === 'queued') {
         const pct = p ? Math.round(p.pct * 100) : 0;
-        sub = `${s.status === 'queued' ? 'En cola…' : esc(progressLabel(p))}<div class="progress"><div data-pct="${pct}"></div></div>`;
+        sub = `${s.status === 'queued' ? 'En cola · Puesto ' + positions.get(s.id) : esc(progressLabel(p))}<div class="progress"><div data-pct="${pct}"></div></div>`;
         actions = `<button class="btn" data-act="cancel">Cancelar</button>`;
+        if (platform.canProcess && positions.get(s.id) > 1) actions += '<button class="btn" data-act="prioritize">Poner primero</button>';
+        if (platform.canProcess && s.status === 'queued') {
+          actions += `<select data-queue-device aria-label="Dispositivo de procesamiento para ${esc(s.title)}">
+            <option value="default">Dispositivo habitual</option>
+            <option value="cpu"${s.queuedDevice === 'cpu' ? ' selected' : ''}>CPU</option>
+            <option value="gpu"${s.queuedDevice === 'gpu' ? ' selected' : ''}>GPU</option>
+          </select>`;
+        }
       } else {
         sub = `<span class="err">${esc(s.error || 'Error')}</span>`;
         actions = `<button class="btn" data-act="retry">Reintentar</button><button class="btn danger" data-act="delete">Borrar</button>`;
@@ -172,6 +186,16 @@ async function renderLibrary() {
   // CSP bloquea style="" en el HTML; el ancho se asigna por CSSOM
   list.querySelectorAll('[data-pct]').forEach((d) => (d.style.width = `${d.dataset.pct}%`));
 }
+
+$('#song-list').addEventListener('change', async ({ target }) => {
+  if (!target.matches('[data-queue-device]')) return;
+  try {
+    await window.solfy.engine.setQueuedDevice(target.closest('.song').dataset.id, target.value);
+  } catch (error) {
+    toast(error.message);
+    renderLibrary();
+  }
+});
 
 $('#song-list').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
@@ -187,6 +211,7 @@ $('#song-list').addEventListener('click', async (e) => {
       return;
     }
     if (act === 'cancel') await window.solfy.engine.cancel(id);
+    if (act === 'prioritize') await window.solfy.engine.prioritize(id);
     if (act === 'rename') {
       const title = btn.closest('.song').querySelector('.song-title');
       const input = document.createElement('input');
@@ -221,6 +246,7 @@ $('#song-list').addEventListener('click', async (e) => {
 /** Mensaje según lo que se importó (MP3 procesándose, paquete o MIDI listos, respaldo). */
 function importedToast(r) {
   if (!r) return;
+  if (r.kind === 'error') return toast(`"${r.title}": ${r.error}`);
   if (r.kind === 'package') toast(r.updated ? `"${r.title}" actualizada con las notas y la letra del paquete.` : `"${r.title}" lista para practicar.`);
   else if (r.kind === 'midi') toast(`"${r.title}" lista (MIDI: se practica solo con piano).`);
   else if (r.kind === 'backup') toast(`Respaldo restaurado: ${r.songs} canciones y ${r.scores} intentos nuevos en el historial.`);
@@ -236,6 +262,18 @@ $('#btn-import').addEventListener('click', async () => {
   }
   renderLibrary();
 });
+
+$('#btn-queue-pause').onclick = async () => {
+  const paused = !settings.processPaused;
+  try {
+    await window.solfy.engine.setPaused(paused);
+    settings.processPaused = paused;
+    if (paused) toast('La cola se detendrá al terminar la canción actual.');
+    renderLibrary();
+  } catch (error) {
+    toast(error.message);
+  }
+};
 
 $('#lib-search').addEventListener('input', () => renderLibrary());
 $('#lib-sort').value = settings.librarySort || 'recent';
@@ -281,10 +319,6 @@ const drop = $('#dropzone');
 drop.addEventListener('drop', async (e) => {
   e.preventDefault();
   for (const f of e.dataTransfer.files) {
-    if (!/\.(mp3|solfy|mid|midi|kar|solfybackup)$/i.test(f.name)) {
-      toast(`"${f.name}": Solfy abre MP3, paquetes .solfy, MIDI y respaldos.`);
-      continue;
-    }
     try {
       importedToast(await window.solfy.library.importFile(f, { lyrics: $('#opt-lyrics').checked }));
     } catch (err) {
@@ -514,6 +548,7 @@ async function openSettings() {
   $('#btn-note-check').disabled = $('#btn-calibrate').disabled = practice.mode === 'sing';
   $('#calib-status').textContent = practice.mode === 'sing' ? 'Cambia a Escuchar guía para probar el micrófono.' : '';
   $('#set-device').value = settings.device;
+  $('#set-process-profile').value = settings.processProfile;
   showGpuInfo();
   const info = await window.solfy.info();
   $('#about').textContent = `Solfy ${info.version} · Piano: Salamander Grand Piano (CC-BY 3.0, Alexander Holm) · Separación: Demucs · Tono: CREPE`;
@@ -545,6 +580,14 @@ $('#set-device').addEventListener('change', async (e) => {
   await window.solfy.engine.setDevice(settings.device);
   if (settings.device === 'gpu' && gpuInfo && !gpuInfo.available) toast('No hay GPU compatible: las canciones se procesarán en CPU.');
 });
+$('#set-process-profile').onchange = async ({ target }) => {
+  try {
+    await window.solfy.engine.setProfile(target.value);
+    settings.processProfile = target.value;
+  } catch (error) {
+    toast(error.message);
+  }
+};
 $('#set-close').addEventListener('click', () => $('#settings-dialog').close());
 $('#set-notation').addEventListener('change', (e) => {
   settings.notation = e.target.value;
@@ -654,5 +697,10 @@ window.__solfyBack = () => {
 };
 
 // ---------- arranque ----------
-window.solfy.engine.setDevice(settings.device).catch(() => {});
+if (platform.canProcess && window.solfy.engine.setProfile) {
+  Promise.all([
+    window.solfy.engine.setDevice(settings.device),
+    window.solfy.engine.setProfile(settings.processProfile),
+  ]).then(() => window.solfy.engine.setPaused(settings.processPaused)).catch(e => toast(e.message));
+}
 renderLibrary();

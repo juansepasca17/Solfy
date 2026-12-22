@@ -29,12 +29,13 @@
     <section class="import-card" id="dropzone">
       <div>
         <h2>Sube una canción</h2>
-        <p class="muted" data-platform="process">MP3 (hasta 60 MB / 15 min): se procesa en tu PC, se separa la voz y se convierte en notas de piano. Tarda unos minutos.<br>También puedes abrir un <b>paquete .solfy</b> o un <b>MIDI</b>: quedan listos al instante.</p>
+        <p class="muted" data-platform="process">Elige MP3, M4A, Opus, Ogg, WAV o FLAC de hasta 15 minutos. Solfy separa la voz y genera las notas en tu PC.<br>También puedes abrir paquetes <b>.solfy</b> y archivos <b>MIDI</b> para practicar directamente.</p>
         <p class="muted" data-platform="noprocess" hidden>Abre un <b>paquete .solfy</b> exportado desde Solfy en tu PC, o un archivo <b>MIDI</b> para practicar solo con piano.</p>
       </div>
       <div class="import-actions">
         <label class="check" data-platform="process"><input type="checkbox" id="opt-lyrics"> Transcribir letra (más lento)</label>
         <button class="btn primary" id="btn-import">Elegir archivo…</button>
+        <button class="btn" id="btn-queue-pause" data-platform="process" hidden>Pausar cola</button>
       </div>
       <div class="drop-hint" data-platform="process">o arrastra el archivo aquí · para llevar una canción al celular usa <b>📱 Exportar</b> en su tarjeta</div>
     </section>
@@ -323,6 +324,13 @@
       </select>
     </label>
     <p class="muted small" id="gpu-info">Buscando GPU…</p>
+    <label class="field block" data-platform="process">Recursos para la próxima canción
+      <select id="set-process-profile">
+        <option value="economy">Ahorro (CPU limitada y lotes de GPU pequeños)</option>
+        <option value="balanced">Equilibrado</option>
+        <option value="performance">Rendimiento (más hilos de CPU)</option>
+      </select>
+    </label>
     <label class="field block">Micrófono
       <select id="set-mic"><option value="">Predeterminado</option></select>
     </label>

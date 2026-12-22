@@ -11,7 +11,8 @@ MODEL = "turbo"
 MODEL_DIRS = {"small": "whisper-small", "turbo": "whisper-turbo"}
 
 
-def transcribe(vocals16k: np.ndarray, models_dir: Path, duration: float, report: Callable[[float], None]) -> list[dict]:
+def transcribe(vocals16k: np.ndarray, models_dir: Path, duration: float, report: Callable[[float], None],
+               *, cpu_threads: int = 0) -> list[dict]:
     from faster_whisper import WhisperModel
 
     model_dir = models_dir / MODEL_DIRS[MODEL]
@@ -20,7 +21,7 @@ def transcribe(vocals16k: np.ndarray, models_dir: Path, duration: float, report:
         if not (other / "model.bin").is_file():
             raise FileNotFoundError("El modelo de letra no está instalado")
         model_dir = other
-    model = WhisperModel(str(model_dir), device="cpu", compute_type="int8", local_files_only=True)
+    model = WhisperModel(str(model_dir), device="cpu", compute_type="int8", local_files_only=True, cpu_threads=cpu_threads)
     segments, _info = model.transcribe(
         vocals16k.astype(np.float32),
         word_timestamps=True,

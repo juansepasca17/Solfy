@@ -28,6 +28,8 @@ const DEFAULTS = {
   scoreView: 'roll', // 'roll' | 'score' | 'both'
   scoreSolfege: true, // nombres Do-Re-Mi bajo las notas de la partitura
   device: 'auto', // procesamiento de canciones: 'auto' | 'cpu' | 'gpu'
+  processProfile: 'balanced',
+  processPaused: false,
 };
 
 let data = { ...DEFAULTS };

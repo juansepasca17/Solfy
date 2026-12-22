@@ -143,3 +143,33 @@ El diálogo de primera apertura se probó con perfil vacío y SOLFY_SMOKE_CHORUS
 ### Motor · memoria temporal al guardar una pista
 
 Con 60 segundos de silencio estéreo float32 a 44,1 kHz, tracemalloc iniciado después de crear la entrada, el pico de asignaciones rastreadas al escribir OGG pasó de 40,375 MiB a 0,600 MiB. Se mantuvieron la codificación Vorbis y el tamaño de bloque de 32 768 muestras. Se recorta amplitud y se convierte a float32 por bloque. No se midió la memoria total del proceso, del codificador nativo ni de la GPU. En dos pruebas de regresión el audio decodificado coincidió muestra a muestra con el de la versión previa. El motor libera también la referencia a la voz estéreo tras generar la entrada mono. Falta medir el efecto durante una canción completa.
+
+### Motor · perfil por etapas y decisión sobre Viterbi
+
+Se volvió a escribir la pista de voz entera de Gitana, de 18 270 208 cuadros estéreo a 44,1 kHz. Pico temporal rastreado de 278,78 a 0,61 MiB. Las muestras decodificadas coincidieron en toda la pista. Los tiempos observados fueron 16,27 y 13,64 s, con otros procesos activos. La medición de memoria cubre las asignaciones temporales de Python y NumPy durante la escritura.
+
+Misma mezcla MP3 de 32 s, reconstruida localmente a partir de las pistas de A fuego lento. Una pasada por configuración. Consultar `eval/cache/fase1b/*/engine.log`. Las pruebas concurrentes y el calentamiento de cachés afectan la comparación. Los valores residentes se tomaron en eventos de registro.
+
+| Procesamiento observado | Separación | Escritura Ogg | Tono | Letra | Total |
+|---|---:|---:|---:|---:|---:|
+| DirectML | 13,9 s | 21,3 s | 13,6 s | — | 67,8 s |
+| DirectML con letra | 11,8 s | 6,6 s | 11,2 s | 42,4 s solapados | 66,3 s |
+| CPU | 22,9 s | 6,8 s | 98,2 s | — | 132,9 s |
+| CPU con letra | 28,3 s | 6,5 s | 100,2 s | 56,7 s | 198,1 s |
+
+El mayor valor residente anotado fue 1 400 MiB, con tono y letra en paralelo. Se añadió el pico residente del proceso y el tiempo de CPU al informe de nuevas pasadas. En la pasada GPU con letra, el conjunto de tono y letra tardó 42,5 s de pared. CREPE terminó antes de Whisper. El tiempo combinado se toma del reloj de pared.
+
+Evaluación reproducible en `scripts/bench_pitch_batches.py`. Se reutilizan las probabilidades de CREPE, con inferencia en lotes de 512 cuadros. Comparación con Viterbi por lote, Viterbi por bloque y refinamiento ponderado por bloque. Se fija el centro de cada celda para los dos primeros métodos. Ventanas de ±100 ms alrededor de los cortes. Criterio de adopción de [PLAN-EJECUCION](../docs/PLAN-EJECUCION.md), ganancia de al menos dos puntos porcentuales y pérdida máxima de dos puntos por grupo suficientemente representado.
+
+- Señal de 24 segundos con vibrato, saltos, portamento, pausas, ruido y fondo armónico débil. Precisión tonal a 50 cents de 99,72 % por lote y 99,54 % por bloque. Cerca de los cortes fue 95,0 % frente a 88,33 % con 60 cuadros. Con el umbral de confianza aislado del banco, el tono de fondo disparó cerca del 87 % de los cuadros sin voz en ambos métodos. La aplicación combina confianza, energía y segmentación.
+- Tres fragmentos vocales separados de 24 segundos desde 2:33. Entre 5 267 cuadros con tono en ambos métodos hubo cuatro cambios de celda, todos cerca del corte y ninguno mayor de 50 cents. Se conserva el decodificador actual. La prueba de canciones propias mide la diferencia, sin anotar la melodía verdadera.
+- CSD de Choi, Kim, Park, Yong y Nam, KAIST. Se recuperaron 24 miembros íntegros del ZIP local con CRC comprobado, correspondientes a ocho grabaciones con anotaciones. Son muestras de una sola cantante. La licencia CC BY-NC-SA 4.0 permite la evaluación local de investigación no comercial realizada aquí. Se excluyen los audios del producto y del repositorio. [Descripción y licencia del corpus](https://github.com/equal-singer/CSD#6-license).
+
+Repetición en los primeros 16 s de cada grabación, cuatro en inglés y cuatro en coreano. Las tres variantes reciben las mismas probabilidades de DirectML. Se promedia por grabación. La afinación compara con el centro de las notas anotadas, quitando hasta 50 ms en cada borde. El F1 considera inicio con tolerancia de 50 ms y altura con 50 cents, sin exigir coincidencia de final.
+
+| Idioma | Afinación por lote / por bloque / refinado | F1 por lote / por bloque / refinado |
+|---|---|---|
+| Inglés | 80,20 / 80,22 / 81,02 % | 50,25 / 50,25 / 50,36 % |
+| Coreano | 89,31 / 89,31 / 89,90 % | 55,87 / 55,87 / 55,87 % |
+
+El refinamiento no alcanzó la ganancia de dos puntos en afinación. El F1 individual de en040b bajó de 63,77 a 60,00 %. Se mantiene el método vigente. El corpus sirve para tono y notas de voz aislada. Quedan por validar referencias independientes en español, voz con acompañamiento y desfase de palabras. La primera ejecución CPU con grabaciones completas se detuvo para reducir el tiempo del banco. Resultados íntegros de la repetición en `eval/cache/fase1b/csd-16s-directml.json`.

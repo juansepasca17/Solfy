@@ -10,3 +10,4 @@ soxr==1.1.0  # 1.2.0 no carga su DLL dentro del exe de PyInstaller (falló la bu
 numpy==1.26.4
 scipy==1.13.1
 faster-whisper==1.1.1
+av==18.1.0  # decodificación local. La misma biblioteca se usa para Whisper.

@@ -12,7 +12,9 @@ Al terminar, **Practicar en Vocalia** propone una frase si hay suficientes lectu
 
 **Karaoke y solfeo con piano guía, 100 % en tu PC.**
 
-Subes un MP3 y Solfy separa la voz de la música, convierte la melodía del cantante en notas de piano y te deja cantar o solfear encima. Las notas que tienes que cantar aparecen como barras rojas que se acercan a una línea central. Tu voz se dibuja en verde encima de ellas. Al final de cada canción recibes un puntaje, y se guarda un historial con tus promedios.
+Subes un MP3, M4A, Opus, Ogg, WAV o FLAC y Solfy separa la voz de la música, convierte la melodía del cantante en notas de piano y te deja cantar o solfear encima. Las notas que tienes que cantar aparecen como barras rojas que se acercan a una línea central. Tu voz se dibuja en verde encima de ellas. Al final de cada canción recibes un puntaje, y se guarda un historial con tus promedios.
+
+Puedes seleccionar varios archivos. Solfy los procesa de uno en uno y conserva los trabajos pendientes al cerrar. En Biblioteca puedes pausar la cola o poner un archivo primero. En Ajustes puedes elegir el dispositivo y el perfil de recursos de la siguiente canción. M4A admite AAC y ALAC. El límite es de 15 minutos y 60 MiB por canción, o 256 MiB para WAV y FLAC.
 
 > Solfy procesa y reproduce las canciones sin conexión. La búsqueda opcional de letras en PC abre el navegador externo con la consulta que revises. Consulta [Privacidad](PRIVACY.md).
 
@@ -22,7 +24,7 @@ En Práctica elige **Buscar letra**, revisa el nombre de la canción y pulsa **B
 
 ## Qué hace
 
-- **Solo MP3** (hasta 60 MB / 15 min). El procesamiento es local y tarda unos minutos por canción en una CPU normal. Se hace una sola vez. (Es recomendado mp3 por debajo de las 5 mb para mejor estabilidad)
+- **Procesamiento local de audio.** La separación, el tono y la letra se calculan al importar. Al practicar se usan las pistas y notas ya guardadas.
 - **Separación de voz** con Demucs (`htdemucs`) y **melodía** con CREPE.
 - **Procesamiento con GPU (DirectML)** en cualquier GPU DirectX 12 de Windows (AMD, Intel o NVIDIA), unas 4 veces más rápido. Se elige en *Ajustes → Procesamiento de canciones* (ver [Rendimiento](#rendimiento)).
 - **Dos dificultades:**
@@ -72,7 +74,7 @@ Vulkan no sirve para esto: PyTorch solo lo soporta en celulares y los modelos no
 ## Cómo funciona
 
 ```
-MP3 ─► Demucs ─► voz ─► CREPE (tono cada 10 ms) ─► limpieza ─► notes.json / notes_learning.json
+Audio ─► Demucs ─► voz ─► CREPE (tono cada 10 ms) ─► limpieza ─► notes.json / notes_learning.json
             └──► instrumental.ogg                                            └─► melody.mid
 ```
 

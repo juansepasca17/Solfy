@@ -1,4 +1,4 @@
-"""Lectura/validación de MP3 y escritura de stems. Sin ffmpeg: libsndfile >= 1.1 decodifica MP3."""
+"""Decodificación local y escritura de las pistas separadas."""
 
 from pathlib import Path
 
@@ -6,11 +6,19 @@ import numpy as np
 import soundfile as sf
 
 MAX_BYTES = 60 * 1024 * 1024
+MAX_LOSSLESS_BYTES = 256 * 1024 * 1024
 MAX_SECONDS = 15 * 60
+CONTAINERS = {
+    ".opus": ("ogg", {"opus"}),
+    ".ogg": ("ogg", {"opus", "vorbis"}),
+    ".m4a": ("mov", {"aac", "alac"}),
+    ".flac": ("flac", {"flac"}),
+    ".wav": ("wav", {"pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_f64le"}),
+}
 
 
 class InputError(ValueError):
-    """El archivo de entrada no es un MP3 válido o excede los límites."""
+    """La entrada no se puede decodificar dentro de los límites."""
 
 
 def _looks_like_mp3(head: bytes) -> bool:
@@ -50,6 +58,82 @@ def load_mp3(path: Path) -> tuple[np.ndarray, int]:
     elif audio.shape[0] > 2:
         audio = audio[:2]
     return np.ascontiguousarray(audio), sr
+
+
+def _local_audio_only(*_args):
+    raise OSError("No se admiten referencias a otros archivos")
+
+
+def load_audio(path: Path) -> tuple[np.ndarray, int]:
+    """Acepta exclusivamente contenedores de audio y códecs conocidos."""
+    suffix = path.suffix.lower()
+    if suffix == ".mp3":
+        return load_mp3(path)
+    if suffix not in CONTAINERS:
+        raise InputError("Formato no compatible. Usa MP3, M4A, Opus, Ogg, WAV o FLAC.")
+    if not path.is_file():
+        raise InputError("El archivo no existe")
+    limit = MAX_LOSSLESS_BYTES if suffix in {".wav", ".flac"} else MAX_BYTES
+    if not 0 < path.stat().st_size <= limit:
+        raise InputError(f"El archivo debe pesar entre 1 byte y {limit // 2**20} MB")
+
+    import av
+
+    demuxer, codecs = CONTAINERS[suffix]
+    try:
+        with path.open("rb") as file, av.open(
+            file, format=demuxer, io_open=_local_audio_only,
+            options={"protocol_whitelist": "pipe", "enable_drefs": "0", "use_absolute_path": "0"},
+        ) as container:
+            if len(container.streams.audio) != 1:
+                raise InputError("Se requiere una sola pista de audio")
+            if any(not (stream.disposition & stream.disposition.attached_pic) for stream in container.streams.video):
+                raise InputError("Se requiere un archivo de audio sin video")
+            stream = container.streams.audio[0]
+            if stream.codec_context.name not in codecs:
+                raise InputError("La extensión y el códec de audio no coinciden")
+            if stream.codec_context.channels not in (1, 2):
+                raise InputError("Se admite audio mono o estéreo")
+            if not 8000 <= stream.rate <= 192000:
+                raise InputError("Frecuencia de muestreo fuera del intervalo de 8 a 192 kHz")
+            sample_rate = min(stream.rate, 48000)
+            duration = None if stream.duration is None else float(stream.duration * stream.time_base)
+            if duration is not None and duration > MAX_SECONDS:
+                raise InputError(f"La canción dura más de {MAX_SECONDS // 60} minutos")
+            return _decode_stereo(container, stream, sample_rate, duration, av), sample_rate
+    except (av.error.FFmpegError, OSError) as exc:
+        raise InputError("No se pudo decodificar el archivo. Puede estar dañado o protegido.") from exc
+
+
+def _decode_stereo(container, stream, sample_rate, duration, av) -> np.ndarray:
+    resampler = av.AudioResampler(format="fltp", layout=stream.layout, rate=sample_rate)
+    cap = MAX_SECONDS * sample_rate
+    audio = np.empty((2, min(cap, int(sample_rate * ((duration or 10) + 0.1)))), dtype=np.float32)
+    length = 0
+
+    def store(frame):
+        nonlocal audio, length
+        end = length + frame.samples
+        if end > cap:
+            raise InputError(f"La canción dura más de {MAX_SECONDS // 60} minutos")
+        if end > audio.shape[1]:
+            expanded = np.empty((2, min(cap, max(end, audio.shape[1] * 2))), dtype=np.float32)
+            expanded[:, :length] = audio[:, :length]
+            audio = expanded
+        data = frame.to_ndarray()
+        if not np.isfinite(data).all():
+            raise InputError("El archivo contiene muestras de audio no válidas")
+        audio[:, length:end] = data
+        length = end
+
+    for frame in container.decode(stream):
+        for converted in resampler.resample(frame):
+            store(converted)
+    for converted in resampler.resample(None):
+        store(converted)
+    if length == 0:
+        raise InputError("El archivo no contiene muestras de audio")
+    return audio[:, :length]
 
 
 def write_ogg(path: Path, audio: np.ndarray, sr: int, report=None) -> None:

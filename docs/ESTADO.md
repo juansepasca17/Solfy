@@ -85,3 +85,10 @@ Se recomienda esta vista previa frente a dev.2. El análisis de coros se basa en
 ## Reanudación · motor antes de los nuevos formatos
 
 Leer [CONTINUIDAD.md](CONTINUIDAD.md). En fuentes, después de 1.2.0-dev.3, se redujo la memoria temporal de escritura de pistas y pasaron 32 pruebas del motor. El instalador anterior no contiene esta última optimización. Se añadió la fase 1C en ambos planes. La fase 1B sigue en validación.
+
+### Motor y formatos en Windows
+
+- El motor registra los tiempos individuales de tono y letra cuando se solapan, el tiempo de CPU y el pico residente en Windows. Se comprobó el ahorro de memoria de escritura con la pista vocal completa de Gitana. La comparación de Viterbi por lote o por bloque conserva el método de producción. Los resultados y sus límites quedan en [RESULTADOS.md](../eval/RESULTADOS.md).
+- La importación local admite MP3, M4A con AAC o ALAC, Opus, Ogg Vorbis u Opus, WAV PCM y FLAC. Límite de 15 min, 60 MiB por archivo comprimido y 256 MiB para WAV y FLAC. El paquete .solfy mantiene la estructura vigente.
+- La cola se puede pausar después del trabajo activo, reanudar, priorizar y recuperar al arrancar. La recuperación vuelve a empezar el análisis de un archivo interrumpido. Se puede elegir CPU o GPU por archivo pendiente. El perfil Ahorro reduce hilos de CPU y el lote de tono en DirectML. Equilibrado conserva los valores previos. Rendimiento permite más hilos de CPU. Se conserva un trabajo a la vez mientras se mide el rendimiento y la memoria de la ejecución simultánea.
+- Prueba de Electron en un perfil nuevo. El lote contenía una ruta inválida, un M4A dañado, un AAC válido y un Opus válido. Se comprobó pausa, prioridad, fallo aislado, apertura y exportación de los dos archivos procesados. Gitana pasó la prueba de humo de letras, práctica, partitura y tomas. 89 pruebas de la app y 35 del motor. [Escuchas pendientes para Astra](REVISION-ASTRA.md).

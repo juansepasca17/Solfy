@@ -31,7 +31,7 @@ function engineEnv(models) {
 }
 
 function killTree(child) {
-  if (!child || child.exitCode !== null) return;
+  if (!child?.pid || child.exitCode !== null || child.signalCode) return;
   if (process.platform === 'win32') {
     spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
   } else {
@@ -46,12 +46,51 @@ class EngineRunner {
     this.queue = [];
     this.current = null;
     this.device = 'auto'; // 'auto' | 'cpu' | 'gpu' (Ajustes → Procesamiento de canciones)
+    this.profile = 'balanced';
+    this.paused = false;
+    this.stopping = false;
+    this.queueClock = 0;
     this.hardwareGpu = null; // true/false cuando main.js consulta a Electron
   }
 
   setDevice(device) {
     if (!['auto', 'cpu', 'gpu'].includes(device)) throw new Error('Dispositivo inválido');
     this.device = device;
+  }
+
+  setProfile(profile) {
+    if (!['economy', 'balanced', 'performance'].includes(profile)) throw new Error('Perfil inválido');
+    this.profile = profile;
+  }
+
+  setPaused(paused) {
+    this.paused = !!paused;
+    this._next();
+  }
+
+  restore() {
+    this.queue = this.library.list().filter(song => song.status === 'queued' || song.status === 'processing')
+      .sort((a, b) => String(a.queuedAt || a.created).localeCompare(String(b.queuedAt || b.created)))
+      .map(song => song.id);
+    for (const id of this.queue) this.library.update(id, { status: 'queued', progress: 0, error: null });
+    const last = this.queue.length ? this.library.song(this.queue.at(-1)) : null;
+    this.queueClock = Date.parse(last?.queuedAt || last?.created) || 0;
+  }
+
+  prioritize(id) {
+    const index = this.queue.indexOf(id);
+    if (index <= 0) return;
+    const first = this.library.song(this.queue[0]);
+    const timestamp = Date.parse(first?.queuedAt || first?.created) || Date.now();
+    this.library.update(id, { queuedAt: new Date(timestamp - 1).toISOString() });
+    this.queue.splice(index, 1);
+    this.queue.unshift(id);
+  }
+
+  setQueuedDevice(id, device) {
+    if (!['default', 'cpu', 'gpu'].includes(device)) throw new Error('Dispositivo inválido');
+    if (!this.queue.includes(id)) throw new Error('El trabajo ya salió de la cola');
+    this.library.update(id, { queuedDevice: device });
   }
 
   /** ¿Hay GPU DirectML y modelos ONNX? Pregunta al motor una sola vez. */
@@ -82,8 +121,10 @@ class EngineRunner {
   }
 
   enqueue(id) {
-    if (!this.queue.includes(id) && (!this.current || this.current.id !== id)) this.queue.push(id);
-    this.library.update(id, { status: 'queued', error: null });
+    if (this.queue.includes(id) || this.current?.id === id) return;
+    this.queueClock = Math.max(Date.now(), this.queueClock + 1);
+    this.queue.push(id);
+    this.library.update(id, { status: 'queued', error: null, queuedAt: new Date(this.queueClock).toISOString() });
     this.notify({ id, status: 'queued' });
     this._next();
   }
@@ -108,12 +149,14 @@ class EngineRunner {
   }
 
   shutdown() {
+    this.paused = true;
+    this.stopping = true;
     this.queue = [];
     if (this.current) killTree(this.current.child);
   }
 
   _next() {
-    if (this.current || !this.queue.length) return;
+    if (this.paused || this.current || !this.queue.length) return;
     const id = this.queue.shift();
     const song = this.library.song(id);
     if (!song) return this._next();
@@ -126,8 +169,11 @@ class EngineRunner {
       return this._next();
     }
     // Sin GPU física (solo el renderizador por software de Windows), "Automático" = CPU.
-    const device = this.device === 'auto' && this.hardwareGpu === false ? 'cpu' : this.device;
-    const args = [...pre, 'process', '--input', path.join(dir, 'source.mp3'), '--out', dir, '--title', song.title, '--device', device];
+    const requested = ['cpu', 'gpu'].includes(song.queuedDevice) ? song.queuedDevice : this.device;
+    const device = requested === 'auto' && this.hardwareGpu === false ? 'cpu' : requested;
+    const args = [...pre, 'process', '--input', this.library.sourceFile(id), '--out', dir, '--title', song.title, '--device', device];
+    if (this.profile === 'economy') args.push('--threads', '2', '--economy');
+    if (this.profile === 'performance') args.push('--threads', String(os.availableParallelism()));
     if (song.lyricsRequested) args.push('--lyrics');
 
     const child = spawn(cmd, args, { cwd, env: engineEnv(models), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -138,7 +184,8 @@ class EngineRunner {
       /* si no se puede, sigue con prioridad normal */
     }
     const job = { id, child, cancelled: false, error: null, done: false, finished: false, stderr: '', started: Date.now(), lastEvent: Date.now() };
-    job.closed = new Promise((resolve) => child.once('exit', resolve));
+    let settle;
+    job.closed = new Promise((resolve) => { settle = resolve; });
     this.current = job;
     this.library.update(id, { status: 'processing', error: null, progress: 0 });
     this.notify({ id, status: 'processing', stage: 'starting', pct: 0, elapsed: 0 });
@@ -173,10 +220,8 @@ class EngineRunner {
           this.notify({ id, status: 'processing', notice: String(ev.message || '') });
         } else if (ev.type === 'error') {
           job.error = String(ev.message || 'Error desconocido');
-        } else if (ev.type === 'done') {
-          // Los resultados ya están escritos: no hace falta esperar a que el proceso cierre.
+        } else if (ev.type === 'done' && !job.done) {
           job.done = true;
-          this._complete(job, dir);
           job.exitTimer = setTimeout(() => killTree(child), EXIT_GRACE_MS);
         }
       }
@@ -185,13 +230,18 @@ class EngineRunner {
     child.stderr.on('data', (d) => {
       job.stderr = (job.stderr + d).slice(-4000);
     });
-    child.on('close', (code) => {
-      clearTimeout(job.exitTimer);
-      if (!job.done) this._complete(job, dir, code);
-    });
     child.on('error', (e) => {
       job.error = `No se pudo iniciar el motor: ${e.message}`;
-      this._complete(job, dir, -1);
+    });
+    child.once('close', async (code) => {
+      clearTimeout(job.exitTimer);
+      try {
+        await this._complete(job, dir, code);
+      } finally {
+        if (this.current === job) this.current = null;
+        settle();
+        this._next();
+      }
     });
   }
 
@@ -200,7 +250,7 @@ class EngineRunner {
     job.finished = true;
     clearInterval(job.watchdog);
     const { id } = job;
-    if (this.current === job) this.current = null;
+    if (this.stopping) return; // Restore the queued/processing state at the next startup.
     try {
       if (job.cancelled) {
         this.library.update(id, { status: 'error', error: 'Cancelado' });
@@ -216,8 +266,13 @@ class EngineRunner {
         }
         const seconds = Math.round((Date.now() - job.started) / 1000);
         const device = meta.device || null; // {separation, pitch, gpu_error}
-        this.library.update(id, { status: 'ready', duration: meta.duration, hasLyrics: !!meta.lyrics, progress: 1, processSeconds: seconds, warning, device });
-        this.notify({ id, status: 'ready', warning });
+        if (job.cancelled) {
+          this.library.update(id, { status: 'error', error: 'Cancelado' });
+          this.notify({ id, status: 'error', error: 'Cancelado' });
+        } else {
+          this.library.update(id, { status: 'ready', duration: meta.duration, hasLyrics: !!meta.lyrics, progress: 1, processSeconds: seconds, warning, device });
+          this.notify({ id, status: 'ready', warning });
+        }
       } else {
         const error = job.error || `El motor terminó con código ${code}`;
         if (!job.error) console.error('[solfy] engine stderr:', job.stderr);
@@ -229,7 +284,6 @@ class EngineRunner {
       this.library.update(id, { status: 'error', error });
       this.notify({ id, status: 'error', error });
     }
-    this._next();
   }
 }
 

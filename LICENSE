@@ -27,6 +27,7 @@ Componentes de terceros incluidos en el instalador:
 - Demucs (separación de fuentes) — Meta Platforms, MIT
 - torchcrepe / CREPE (detección de tono) — MIT
 - faster-whisper — MIT; modelo Whisper large-v3-turbo de OpenAI (letra opcional, convertido a CTranslate2 int8) — MIT
+- PyAV — BSD-3-Clause; las bibliotecas libavcodec, libavformat y libavutil del binario de PyAV 18.1.0 probado en Windows identifican su licencia como LGPL-3.0-or-later.
 - PyTorch — BSD-3-Clause
 - librosa — ISC
 - Electron — MIT

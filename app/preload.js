@@ -42,6 +42,10 @@ contextBridge.exposeInMainWorld('solfy', {
   engine: {
     cancel: invoke('engine:cancel'),
     setDevice: invoke('engine:setDevice'),
+    setProfile: invoke('engine:setProfile'),
+    setPaused: invoke('engine:setPaused'),
+    prioritize: invoke('engine:prioritize'),
+    setQueuedDevice: invoke('engine:setQueuedDevice'),
     gpuInfo: invoke('engine:gpuInfo'),
     onEvent: (cb) => {
       const listener = (_e, ev) => cb(ev);
