@@ -33,3 +33,15 @@ test('la ruta distingue la práctica y la variante, respeta la exigencia y permi
   h[1].points=79;
   assert.equal(recommended(h,'normal'),1);
 });
+
+test('el perfil sugiere, conserva objetivos explícitos y las tres piezas son cantables sin importación', async()=>{
+  const {suggestBase,pieces}=await import('../renderer/js/lessons.js');
+  assert.equal(suggestBase(null,[0,2]),null);
+  assert.equal(suggestBase({low:55,high:58},[0,7]),null);
+  assert.equal(pieces.length,3);
+  for (const p of pieces) {
+    const seq=pattern(p.steps,suggestBase({low:52,high:72},p.steps));
+    assert.ok(seq.every(n=>n.pitch===null||n.pitch>=52&&n.pitch<=72));
+    assert.equal(scorePattern(seq,sing(seq),50).puntos,100);
+  }
+});

@@ -28,3 +28,9 @@ No debería aparecer ninguna conexión. También puedes desconectar el Wi-Fi: to
 La prueba de nota sostenida usa el micrófono elegido durante el intento. Procesa las lecturas en memoria sin crear grabaciones ni entradas del historial. El módulo de cálculo experimental se carga de los recursos locales de Solfy.
 
 Guardar sin sincronizar crea lyrics-draft.json dentro de la carpeta local de la canción en Windows. El borrador se conserva al editar la letra sincronizada. No se incluye en los paquetes .solfy ni en las copias .solfybackup. Se elimina al borrar la canción. La letra sincronizada sí forma parte del paquete que exportes.
+
+### Vocalia y comparación de tomas en Windows
+
+Vocalia conserva hasta 300 resultados de ejercicios en el almacenamiento local de la aplicación, sin audio. Puedes eliminarlos con «Borrar resultados de Vocalia». El CSV de Solfy se genera a petición e incluye títulos y mediciones de práctica. Si lo compartes, revisa antes su contenido.
+
+Al guardar una toma, Solfy puede guardar junto al audio un archivo JSON con el segundo inicial y la velocidad para facilitar la comparación. Se elimina junto con la toma. Ni las tomas ni esos datos se incluyen en los paquetes de canciones o copias de la biblioteca. La comparación procesa localmente el audio seleccionado.

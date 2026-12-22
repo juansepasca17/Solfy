@@ -387,6 +387,7 @@ async function renderTakes(songId) {
       const key = `${esc(t.songId)}|${esc(t.file)}`;
       return `<tr><td>${esc(date)}</td><td>${esc(t.title)}</td><td class="num">${(t.bytes / 1048576).toFixed(1)} MB</td>` +
         `<td class="take-actions"><button class="btn mini" data-take-play="${key}" title="Escuchar">▶</button>` +
+        (platform.canProcess ? `<button class="btn mini" data-take-compare="${key}">Comparar</button>` : '') +
         `<button class="btn mini" data-take-export="${key}" title="Guardar como archivo de audio">⬇</button>` +
         `<button class="btn mini danger" data-take-delete="${key}" title="Borrar esta toma">✕</button></td></tr>`;
     })
@@ -395,10 +396,14 @@ async function renderTakes(songId) {
 $('#takes-body').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  const key = b.dataset.takePlay || b.dataset.takeExport || b.dataset.takeDelete;
+  const key = b.dataset.takePlay || b.dataset.takeExport || b.dataset.takeDelete || b.dataset.takeCompare;
   const [id, file] = key.split('|');
   try {
-    if (b.dataset.takePlay) {
+    if (b.dataset.takeCompare) {
+      stopTakePlayer();
+      const {compareTake} = await import('./compare-take.js');
+      if (current === 'history') await compareTake(id,file);
+    } else if (b.dataset.takePlay) {
       const same = takePlayer && takePlayer.key === key;
       stopTakePlayer();
       if (same) return;
@@ -473,7 +478,7 @@ $('#res-take-save').addEventListener('click', async () => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let bin = '';
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    await window.solfy.takes.save(practice.id, blob.type || 'audio/webm', btoa(bin));
+    await window.solfy.takes.save(practice.id, blob.type || 'audio/webm', btoa(bin),practice.lastTakePosition);
     $('#res-take-save').disabled = true;
     toast('Toma guardada en Historial → Mis tomas.');
   } catch (e) {
@@ -620,6 +625,10 @@ window.__solfyImported = (results) => {
   showView('library');
 };
 window.__solfyPause = () => {
+  vocalia?.stop();
+  stopTakePlayer();
+  $('#compare-take')?.close();
+  $('#review-dialog')?.close();
   calibration?.abort();
   $('#note-check').close();
   practice.player.pause();

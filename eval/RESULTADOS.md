@@ -119,3 +119,9 @@ Se descartó una corrida mixta porque cambió el cálculo del pico tras el prime
 | Botas del charro | 48000 | 806 | 569 | 29,40 % |
 
 Los 80 838 cuadros siguieron siendo iguales en frecuencia, claridad, RMS y tiempo. Los datos finales corresponden al código de desarrollo posterior al instalador 1.1.0-dev.3. No extrapolar a CPU de la app completa, teléfono o latencia de hardware.
+
+### Vocalia en Windows 1.2.0-dev.1
+
+En Electron de desarrollo, perfil vacío y sin micrófono, SOLFY_SMOKE_IDLE=1 con SOLFY_SMOKE=idle. Diez muestras por vista, a un segundo de intervalo, tras 1,5 s de espera. Biblioteca inicial 0,13 % CPU y 593,05 MiB, Vocalia 0,17 % y 598,01 MiB, biblioteca tras diez viajes 0,20 % y 596,35 MiB. Se suman los conjuntos residentes de procesos Electron, que pueden contar páginas compartidas varias veces. No equivale a memoria privada ni descarta fugas durante sesiones largas. La primera comprobación de recursos no detectó el módulo en el protocolo local. Se verificó en su lugar que se crea la navegación de Vocalia al abrirla.
+
+Gitana y entrada simulada. Guardar, exportar, reproducir, comparar y borrar funcionaron. El máximo bloqueo observado fue de 15 ms. La comparación pasó de 414 cents a 17 al retirar la transposición y a 15 con alineación de contorno limitada a ±350 ms. Es un ejemplo de cómo la normalización puede ocultar errores, sin valor como medida de precisión del canto. Se mantiene el modo absoluto inicial. Probadas señales sintéticas con oscilación de 5,5 Hz y nivel relativo de 6,02 dB, además de nota plana y salto. Falta contrastar contra voces anotadas.

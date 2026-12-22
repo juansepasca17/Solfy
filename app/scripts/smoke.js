@@ -42,6 +42,39 @@ module.exports = async function smoke({ win, library, runner, packager }) {
   try {
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     await sleep(800);
+    if (process.env.SOLFY_SMOKE_IDLE === '1') {
+      const assert = require('node:assert/strict');
+      const active = () => js("document.querySelector('.view.active').id");
+      const loaded = () => js("!!document.querySelector('#view-vocalia .voc-nav')");
+      const sample = async view => {
+        await sleep(1500);
+        assert.equal(await active(), 'view-' + view);
+        app.getAppMetrics();
+        const cpu = [], memory = [];
+        for (let i=0;i<10;i++) {
+          await sleep(1000);
+          const metrics = app.getAppMetrics();
+          cpu.push(metrics.reduce((sum,m)=>sum+m.cpu.percentCPUUsage,0));
+          memory.push(metrics.reduce((sum,m)=>sum+m.memory.workingSetSize,0)/1024);
+        }
+        const mean = values => (values.reduce((a,b)=>a+b,0)/values.length).toFixed(2);
+        log(view, 'CPU %',mean(cpu),'suma memoria residente MiB',mean(memory));
+      };
+      assert.equal(await loaded(),false);
+      await sample('library');
+      for(let i=0;i<10;i++) {
+        await js("document.querySelector('#home-vocalia').click()");
+        await sleep(200);
+        assert.equal(await active(),'view-vocalia');
+        if(!i) await sample('vocalia');
+        assert.equal(await loaded(),true);
+        await js("document.querySelector('#home-solfy').click()");
+        assert.equal(await active(),'view-library');
+      }
+      await sample('library');
+      log('OK');
+      return;
+    }
     if (process.env.SOLFY_SMOKE_DEVICE) runner.setDevice(process.env.SOLFY_SMOKE_DEVICE);
     let song = library.list().find((s) => s.status === 'ready');
     const ext = path.extname(mp3 || '').toLowerCase();
@@ -86,7 +119,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await js("const select=document.querySelector('.voc-card select'); select.value='69';select.dispatchEvent(new Event('change'));true");
       await sleep(300);
       await shot('vocalia-explore.png');
-      await click('.voc-actions .primary');
+      await click('.voc-card > .voc-actions .primary');
       await click('#note-start');
       await sleep(5500);
       const seq = await js("document.querySelector('#note-state').textContent");
@@ -96,7 +129,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await sleep(250);
       await click('.voc-nav button:nth-child(3)');
       await js("const sel=document.querySelector('.voc-card select'); sel.value='69';sel.dispatchEvent(new Event('change'));true");
-      await click('.voc-actions .primary');
+      await click('.voc-card > .voc-actions .primary');
       await click('#note-start');
       await sleep(5300);
       await shot('vocalia-voz.png');
@@ -108,7 +141,6 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await click('#home-solfy');
       await click('.song [data-act=open]');
       await sleep(1300);
-;
       await js("const seek=document.querySelector('#seek');seek.value='326';seek.dispatchEvent(new Event('input'));seek.dispatchEvent(new Event('change'));true");
       await click('[data-play=sing]');
       await sleep(600);
@@ -481,6 +513,20 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await sleep(1200);
     log('toma sonando en Mis tomas:', await js(`document.querySelector('[data-take-play]') && document.querySelector('[data-take-play]').textContent`));
     await shot('08-historial.png');
+    if (process.env.SOLFY_SMOKE_COMPARE) {
+      await js("document.querySelector('[data-take-compare]').click()");
+      await sleep(1700);
+      const state = await js("document.querySelector('#ab-state').textContent");
+      log('comparación',state);
+      if (!/Diferencia mediana|Poco canto/.test(state)) throw Error(state);
+      await js("document.querySelector('#ab-relative').click();document.querySelector('#ab-dtw').click();document.querySelector('#ab-ref').click()");
+      await sleep(700);
+      if (!await js("document.querySelector('#ab-state').textContent.includes('350 ms')")) throw Error('DTW');
+      await shot('08-comparar.png');
+      await js("document.querySelector('#ab-voice').click()");
+      await sleep(600);
+      await js("document.querySelector('#ab-close').click()");
+    }
     {
       const t = globalThis.__smokeTake;
       if (t) {

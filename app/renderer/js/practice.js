@@ -391,9 +391,10 @@ export class Practice {
   _startTake() {
     if (this._rec || !this.mic.stream || typeof MediaRecorder === 'undefined') return;
     try {
-      this._takeChunks = [];
+      const chunks = this._takeChunks = [];
+      this.takePosition = {start:Math.max(0,this.player.time),rate:this.player.rate};
       this._rec = new MediaRecorder(this.mic.stream);
-      this._rec.ondataavailable = (e) => e.data.size && this._takeChunks.push(e.data);
+      this._rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       this._rec.start(1000);
     } catch {
       this._rec = null;
@@ -403,12 +404,15 @@ export class Practice {
   /** Detiene la grabación y deja la toma lista en this.lastTake (URL en memoria). */
   _stopTake() {
     const rec = this._rec;
+    const position = this.takePosition;
+    const chunks = this._takeChunks;
     this._rec = null;
     if (!rec) return Promise.resolve(null);
     return new Promise((resolve) => {
       rec.onstop = () => {
         if (this.lastTake) URL.revokeObjectURL(this.lastTake);
-        const blob = new Blob(this._takeChunks, { type: rec.mimeType || 'audio/webm' });
+        const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+        this.lastTakePosition = position;
         this.lastTake = blob.size > 2000 ? URL.createObjectURL(blob) : null;
         this.lastTakeBlob = this.lastTake ? blob : null;
         resolve(this.lastTake);

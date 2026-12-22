@@ -1,4 +1,5 @@
-import { lessons, pattern, recommended, scorePattern } from './lessons.js';
+import { lessons, pattern, recommended, scorePattern, pieces, suggestBase } from './lessons.js';
+import { rangoDe } from './rango.js';
 import { midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
 import { Piano } from './piano.js';
@@ -42,7 +43,7 @@ export function createVocalia(root, practice, checkNote, back) {
     const wrap = el('section',null,'voc-wrap');
     const nav = el('nav',null,'voc-nav');
     for (const [value,label] of [['route','Mi ruta'],['free','Explorar'],['lab','Laboratorio']]) {
-      const b = button(label,()=>{section=value;selected=null;render();});
+      const b = button(label,()=>{section=value;selected=null;if(value==='route')focus=null;render();});
       b.setAttribute('aria-pressed',String(value === section));
       nav.append(b);
     }
@@ -90,6 +91,28 @@ export function createVocalia(root, practice, checkNote, back) {
         el('label','Nota inicial '));
       card.lastChild.append(picker);
       actions.append(button('▶ Oír nota',()=>play([{pitch:base,start:0,end:0.8}],status)),exercise);
+      const profile=el('details');
+      profile.append(el('summary','Rango personal opcional'));
+      const observed=rangoDe(practice.rangoHist);
+      profile.append(el('p',observed?'En Solfy se observó '+midiName(observed.bajo)+' – '+midiName(observed.alto)+'. Esto no determina tu rango cómodo.':'Elige un tramo que ya te resulte cómodo. No hace falta buscar tus extremos.'));
+      const range=el('div',null,'voc-actions');
+      const fields=['low','high'].map((k,i)=>{
+        const field=el('select');
+        const label=el('label',i?'Aguda ':'Grave ');
+        for(let n=36;n<=84;n++) field.add(new Option(midiName(n),n));
+        field.value=settings.vocalRange?.[k]??(i?67:55);
+        label.append(field); range.append(label);
+        return field;
+      });
+      const note=el('p','', 'muted');
+      range.append(button('Guardar rango',()=>{
+        const [low,high]=fields.map(f=>Number(f.value));
+        if(low>=high) {note.textContent='La segunda nota debe ser más alta.';return;}
+        settings.vocalRange={low,high};
+        note.textContent='La ruta te sugerirá una nota inicial. Tú decides si usarla.';
+      }),button('Desactivar rango',()=>{settings.vocalRange=null;note.textContent='Sugerencias de rango desactivadas.';}));
+      profile.append(range,note);
+      card.append(profile);
       const prev=log.findLast(x=>!x.lesson && x.goal===base && !x.song && x.level===settings.scoreLevel);
       if (prev) status.textContent='Último intento · '+prev.points+'/100 · Centro '+prev.center+' cents · Dispersión '+prev.spread+' cents';
     } else {
@@ -109,6 +132,13 @@ export function createVocalia(root, practice, checkNote, back) {
         el('h2',lesson.title),el('p',lesson.action),el('p',lesson.theory,'muted'),el('label','Nota inicial '));
       card.lastChild.append(picker);
       const seq=pattern(lesson.demo,base);
+      if(settings.vocalRange){
+        const suggestion=suggestBase(settings.vocalRange,[...lesson.demo,...lesson.transfer]);
+        if(suggestion==null) card.append(el('p','Este ejercicio abarca más que el rango guardado. Puedes elegir otro o conservar el reto.','muted'));
+        else if(suggestion!==base) card.append(button('Usar '+midiName(suggestion)+' según mi rango',()=>{
+          settings.vocalBase=suggestion;render();
+        }));
+      }
       const sing=transfer=>{
         stop();
         const steps=transfer ? lesson.transfer : lesson.demo;
@@ -135,7 +165,27 @@ export function createVocalia(root, practice, checkNote, back) {
       el('p','Un semitono se divide en 100 cents. El centro es la mediana de las diferencias con el objetivo. La dispersión es la mediana de las distancias a ese centro. Una nota puede ser estable y quedar alta o baja.'),
       el('p','Canta una segunda vez con otra vocal. Si el centro cambia, escucha la referencia antes de corregir. El ejercicio descarta las capturas incompletas.'));
     card.append(actions,status,science);
-    wrap.append(card,el('p','Los últimos 300 resultados de esta práctica quedan en este dispositivo, sin audio.','muted small'));
+    wrap.append(card);
+    if(section==='free'){
+      const songs=el('section',null,'voc-card');
+      songs.append(el('small','MÚSICA ORIGINAL'),el('h2','Canta una miniatura'));
+      pieces.forEach((piece,i)=>{
+        const line=el('div',null,'voc-actions');
+        const notes=pattern(piece.steps,base,0.65);
+        const response=el('span');
+        line.append(button('▶ '+piece.title,()=>play(notes.filter(n=>n.pitch!=null),response)),
+          button('Cantar',()=>{
+            stop();
+            checkNote(base,(goal,r)=>{
+              msg(goal,r,101+i);
+              response.textContent=Math.round(r.puntos)+'/100';
+            },{title:piece.title,notes,score:scorePattern});
+          }),response);
+        songs.append(line);
+      });
+      wrap.append(songs);
+    }
+    wrap.append(el('p','Los últimos 300 resultados de esta práctica quedan en este dispositivo, sin audio.','muted small'));
     const clear = button('Borrar resultados de Vocalia',()=>{
       if(confirm('¿Borrar el historial de ejercicios de Vocalia de este dispositivo?')) {
         localStorage.removeItem(key);log=[];render();

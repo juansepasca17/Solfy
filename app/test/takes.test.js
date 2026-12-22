@@ -41,3 +41,13 @@ test('rechaza tipos, tamaños y nombres de archivo inválidos', async () => {
   await assert.rejects(t.remove(ID, '..\\..\\x.webm'));
   assert.throws(() => t.path(ID, 'toma-1.webm'));
 });
+
+test('el tiempo de la toma se guarda localmente y se borra junto a ella', async () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'solfy-timing-'));
+  const t=new Takes(fakeLibrary(root));
+  const file=await t.save(ID,'audio/webm',Buffer.alloc(300,1),{start:76.25,rate:0.7,other:'privado'});
+  assert.deepStrictEqual((await t.read(ID,file)).position,{start:76.25,rate:0.7});
+  const side=t.path(ID,file)+'.json';
+  await t.remove(ID,file);
+  assert.equal(fs.existsSync(side),false);
+});

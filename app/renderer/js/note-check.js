@@ -4,6 +4,7 @@ import { settings } from './settings.js';
 import { midiName } from './notation.js';
 import { evaluarNota } from './nota-sostenida.js';
 import { LEVELS } from './scoring.js';
+import { acousticReport } from './acoustics.js';
 
 // La captura se limita al ejercicio. Solo se conservan mediciones durante el intento.
 export function bindNoteCheck(practice) {
@@ -100,7 +101,8 @@ export function bindNoteCheck(practice) {
       let index=-1;
       const frames = [];
       let loud = 0;
-      mic.onReading = ({ctxTime:t,midi,peak}) => {
+      const automatic=mic.stream.getAudioTracks()[0]?.getSettings?.().autoGainControl;
+      mic.onReading = ({ctxTime:t,midi,peak,rms}) => {
         $('level').value = peak;
         const cue = t-start;
         const elapsed = cue-lag;
@@ -117,7 +119,7 @@ export function bindNoteCheck(practice) {
           }
         }
         if (elapsed < 0 || elapsed > duration) return;
-        frames.push({t:elapsed,midi});
+        frames.push({t:elapsed,midi,rms});
         if (peak >= 0.995) loud++;
         const expected=task ? task.notes.find(n=>elapsed<n.end)?.pitch : goal;
         pointer(task?.blind || midi == null || expected == null ? null : (midi-expected)*100);
@@ -155,6 +157,12 @@ export function bindNoteCheck(practice) {
           return;
         }
         const c = Math.round(result.centro);
+        const report=acousticReport(frames);
+        if(report?.rangeDb!=null && automatic===false)
+          $('detail').textContent+=' · Variación de nivel '+report.rangeDb.toFixed(1)+' dB';
+        if(report?.oscillation)
+          $('detail').textContent+=' · Oscilación estimada '+report.oscillation.hz.toFixed(1)+' Hz ('+
+            Math.round(report.oscillation.width)+' cents de recorrido)';
         pointer(c);
         $('state').textContent = Math.round(result.puntos) + '/100 · ' + midiName(goal);
         $('live').textContent = (c === 0 ? 'En el centro' : Math.abs(c) + ' cents por ' +

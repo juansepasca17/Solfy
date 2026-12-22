@@ -279,3 +279,11 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
 #note-pattern,.voc-motif { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0; }
 #note-pattern span,.voc-motif span { border-radius:8px; padding:7px 9px; background:var(--surface-2); border:1px solid var(--border); font-weight:600; }
 #note-pattern .current { background:var(--accent);color:var(--accent-text); }
+#compare-take { width:min(800px,95vw); }
+#compare-take fieldset { padding:0; border:none; min-width:0; }
+#compare-take canvas { width:100%; border-radius:10px; background:#14171f; }
+.ab-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:12px 0; }
+.ab-row input[type=number] { width:88px; padding:5px; border:1px solid var(--border); border-radius:6px; background:var(--surface-2); display:block; }
+.ab-red { color:var(--accent); }
+.ab-green { color:#087a60; }
+[data-theme=dark] .ab-green { color:#50e4be; }

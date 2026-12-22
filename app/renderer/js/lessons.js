@@ -57,3 +57,19 @@ export function scorePattern(seq, readings, tolerance) {
   return {estado:'medida', puntos:100*(hits+quiet)/(count+rests),hits,count,quiet,rests,errors,
     cobertura:valid.length/count};
 }
+
+// Tres miniaturas originales para la aplicación. No requieren importar canciones.
+export const pieces = [
+  {title:'Luz de patio',steps:[0,2,4,null,4,2,5,4,2,null,2,0]},
+  {title:'Brisa en la plaza',steps:[0,3,5,7,null,5,3,5,2,3,2,0]},
+  {title:'Ronda del río',steps:[4,2,0,2,null,4,7,5,4,2,null,0]},
+];
+
+// Orienta sin alterar el objetivo elegido. Considera también la variante.
+export function suggestBase(profile,steps) {
+  if (!profile || !Number.isInteger(profile.low) || !Number.isInteger(profile.high)) return null;
+  const deltas=steps.filter(Number.isFinite);
+  const low=Math.max(36,profile.low-Math.min(...deltas));
+  const high=Math.min(84,profile.high-Math.max(...deltas));
+  return high<low ? null : Math.round((low+high)/2);
+}

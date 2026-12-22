@@ -85,9 +85,9 @@ function registerIpc() {
   });
 
   // ---- mis tomas: se guardan solo a pedido, dentro de la carpeta de la canción ----
-  handle('takes:save', (id, mime, b64) => {
+  handle('takes:save', (id, mime, b64, position) => {
     if (typeof b64 !== 'string' || b64.length > 80 * 2 ** 20) throw new Error('Toma inválida');
-    return takes.save(id, mime, Buffer.from(b64, 'base64'));
+    return takes.save(id, mime, Buffer.from(b64, 'base64'),position);
   });
   handle('takes:list', () => takes.list());
   handle('takes:read', (id, file) => takes.read(id, file));

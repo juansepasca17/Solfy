@@ -32,4 +32,4 @@ Rustup 1.29.3 verificado con el catálogo de Windows. La herramienta y su destin
 
 La primera variante es la traducción secuencial. La segunda divide los 512 términos en cuatro acumuladores y luego suma pares. El control compara la segunda variante con una implementación de cuatro acumuladores en JS. El redondeo de punto flotante puede variar al cambiar el orden, de ahí la comprobación estricta de cada lectura. Los informes yin-, yin4- y yin4-js4- quedan en eval/cache. Se necesitan las pistas vocals.ogg locales de gitana-motor-02, A-fuego-lento y botas-del-charro. Ninguna se incluye en el repositorio.
 
-El prototipo solo se carga en el comparador de desarrollo. El instalador y la aplicación de uso diario conservan su motor actual.
+En Windows, Ajustes permite probar el detector Rust/WASM al iniciar el micrófono. JavaScript sigue siendo la opción predeterminada y se usa si el módulo local falla. El banco mide el cálculo de tono. La separación de instrumentos y la transcripción de letras siguen en el motor de Python.

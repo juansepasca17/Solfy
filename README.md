@@ -1,5 +1,11 @@
 # Solfy
 
+### Vista previa para Windows · Solfy y Vocalia
+
+Solfy sigue abriendo en la biblioteca. En **Vocalia** puedes elegir Mi ruta, Explorar o Laboratorio. Prueba una nota sostenida, escucha un patrón y cántalo. Si al terminar una canción aparece una frase recomendada, puedes ensayarla o saltarla.
+
+Para estudiar tu interpretación, guarda una toma y abre **Historial → Mis tomas → Comparar**. Necesitas una canción con voz separada y curva de tono. Alterna los audios y ajusta el inicio si hiciste pausas. La altura relativa permite estudiar la melodía en otra tonalidad. El ajuste temporal solo cambia el gráfico. Consulta el [estado de las pruebas](docs/ESTADO.md).
+
 **Karaoke y solfeo con piano guía, 100 % en tu PC.**
 
 Subes un MP3 y Solfy separa la voz de la música, convierte la melodía del cantante en notas de piano y te deja cantar o solfear encima. Las notas que tienes que cantar aparecen como barras rojas que se acercan a una línea central. Tu voz se dibuja en verde encima de ellas. Al final de cada canción recibes un puntaje, y se guarda un historial con tus promedios.

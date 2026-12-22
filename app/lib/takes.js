@@ -25,7 +25,7 @@ class Takes {
   }
 
   /** Guarda la toma y devuelve su nombre de archivo. */
-  async save(id, mime, buf) {
+  async save(id, mime, buf, position) {
     const ext = TYPES[String(mime).split(';')[0]];
     if (!ext || !Buffer.isBuffer(buf) || buf.length < 100 || buf.length > MAX_BYTES) throw new Error('Toma inválida');
     if (!this.library.song(id)) throw new Error('Canción no encontrada');
@@ -33,7 +33,13 @@ class Takes {
     let ms = Date.now();
     while (fs.existsSync(path.join(this._dir(id), `toma-${ms}.${ext}`))) ms++;
     const file = `toma-${ms}.${ext}`;
-    await fs.promises.writeFile(path.join(this._dir(id), file), buf);
+    const target = this._file(id,file);
+    await fs.promises.writeFile(target, buf);
+    if (position && Number.isFinite(position.start) && position.start >= 0 && position.start <= 86400 &&
+        Number.isFinite(position.rate) && position.rate >= 0.25 && position.rate <= 2) {
+      const meta = {start:position.start, rate:position.rate};
+      await fs.promises.writeFile(target+'.json',JSON.stringify(meta)).catch(()=>{});
+    }
     return file;
   }
 
@@ -59,11 +65,18 @@ class Takes {
 
   async read(id, file) {
     const buf = await fs.promises.readFile(this._file(id, file));
-    return { mime: MIME[FILE_RE.exec(file)[2]], b64: buf.toString('base64') };
+    let position = null;
+    try {
+      const m = JSON.parse(await fs.promises.readFile(this._file(id,file)+'.json','utf8'));
+      if (Number.isFinite(m.start) && Number.isFinite(m.rate) && m.rate>=0.25 && m.rate<=2)
+        position = {start:m.start,rate:m.rate};
+    } catch { /* las tomas antiguas se ajustan manualmente */ }
+    return { mime: MIME[FILE_RE.exec(file)[2]], b64: buf.toString('base64'), position };
   }
 
   async remove(id, file) {
     await fs.promises.rm(this._file(id, file), { force: true });
+    await fs.promises.rm(this._file(id, file)+'.json', { force: true });
     return true;
   }
 

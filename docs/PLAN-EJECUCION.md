@@ -4,7 +4,7 @@ Esta guía de ejecución acompaña al plan maestro local. [Estado técnico](ESTA
 
 ## Punto actual
 
-Fases 1 y 1B. El detector YIN en Rust/WASM de cuatro acumuladores superó el objetivo temporal en las seis comparaciones de banco. Siguiente prueba en Electron con carga local al activar el micrófono y alternativa JS. La aplicación de uso diario sigue sin cambios.
+Windows dispone de una compilación independiente de Solfy y una vista previa integrada con elementos de las fases 2 a 6. El detector opcional en Rust/WASM superó las seis comparaciones de banco y la prueba de recuperación a JS. Faltan la validación con voces anotadas y dispositivos físicos, ampliar el currículo y probar distribución y Android. La aplicación de uso diario sigue sin cambios.
 
 ## Qué verá quien canta
 
