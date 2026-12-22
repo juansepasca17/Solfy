@@ -38,6 +38,12 @@ Una canción con letra reconocida no constituye una partitura validada. Los frag
 9. **Fase 8. Windows.** Probar instalación limpia y actualización sobre copias, restauración de biblioteca, privacidad sin red, accesibilidad, rendimiento y sesiones largas. Entregar instalador local y notas de pruebas. Publicación únicamente autorizada.
 10. **Fase 9. Android.** Compartir ejercicios, juegos, archivos, perfil, métricas y laboratorio viable. Mantener la extracción pesada de MP3 en PC. Verificar APK, actualización y permisos en emulador. Validar voz, auriculares, interrupciones, temperatura y batería durante 30 minutos en móvil físico. Con misma señal, ajustes y calibración, exigir como máximo dos puntos de diferencia.
 
+11. **Fase 10. Rediseño general.** Hacerlo después de las pruebas de Android. Mantener Solfy como inicio y Vocalia como segunda pestaña. Probar con usuarios nuevos y habituales el recorrido de importar, cantar, cambiar de voz y volver de un repaso. Comparar el tiempo, los errores, el número de acciones y la accesibilidad con la versión previa. Rechazar cambios que oculten el acceso rápido a cantar.
+
+### Turnos del cantante y del coro
+
+En PC, detectar respuestas repetidas y ofrecerlas solo como sugerencia. Mantener ambas voces por defecto, con opción de cantar la principal, cantar el coro o corregir las marcas manualmente. Evitar puntuar los descansos. Distinguir una respuesta del coro de una segunda voz simultánea. La separación polifónica requiere otra evaluación. Para la siguiente validación, reservar grabaciones independientes con coros alternados, dúos, solistas, unísonos y metales. Anotar entradas y salidas a oído antes de mirar las predicciones. Contar falsos avisos por canción, respuestas omitidas, error temporal y segundos del solista silenciados por error. Mantener la confirmación manual.
+
 ## Currículo y juegos
 
 Unidades en orden sugerido. Escucha e imitación, centro y estabilidad, intervalos y memoria, pulso y síncopa, fraseo y dicción, registro y agudos, dinámica y color, adornos, armonía e improvisación. Especializaciones previstas en salsa, bolero, ranchera y pop.

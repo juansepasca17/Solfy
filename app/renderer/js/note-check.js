@@ -152,6 +152,16 @@ export function bindNoteCheck(practice) {
         notify?.(goal, result);
         if (task) {
           $('state').textContent = Math.round(result.puntos)+'/100 · '+result.hits+' de '+result.count+' notas';
+          if(task.coach){
+            const names=task.notes.map((n,i)=>{
+              const error=result.errors[i];
+              const hint=error==null?'sin tono claro':Math.abs(error)<=LEVELS[settings.scoreLevel].full?'bien':error>0?'baja un poco':'sube un poco';
+              return midiName(n.pitch)+' · '+hint;
+            });
+            if(result.puntos>=80) $('state').textContent='¡Muy bien! '+$('state').textContent;
+            $('live').textContent=names.join(' / ');
+            return;
+          }
           $('live').textContent = result.errors.map(x=>x==null?'Sin tono':Math.round(x)+' ¢').join(' · ') +
             (result.rests ? ' · Pausas '+result.quiet+'/'+result.rests : '');
           return;

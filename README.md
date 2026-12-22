@@ -6,6 +6,10 @@ Solfy sigue abriendo en la biblioteca. En **Vocalia** puedes elegir Mi ruta, Exp
 
 Para estudiar tu interpretación, guarda una toma y abre **Historial → Mis tomas → Comparar**. Necesitas una canción con voz separada y curva de tono. Alterna los audios y ajusta el inicio si hiciste pausas. La altura relativa permite estudiar la melodía en otra tonalidad. El ajuste temporal solo cambia el gráfico. Consulta el [estado de las pruebas](docs/ESTADO.md).
 
+En **Práctica → Voces** elige si cantas todo, la parte principal o el coro. Si se detectan respuestas repetidas al abrir la canción, puedes oírlas, ajustar los límites y elegir «Descansar en estos tramos». Se mantiene la música y puedes oír al cantante durante los descansos. Para un dúo elige «Ambas voces». Si no aparece la sugerencia, marca el intervalo con A y B y añádelo como coro. En Ajustes puedes desactivar la detección.
+
+Al terminar, **Practicar en Vocalia** propone una frase si hay suficientes lecturas fuera del margen. Escucha la voz original o el piano, repite las notas señaladas y vuelve al fragmento. El Laboratorio muestra los repasos recientes.
+
 **Karaoke y solfeo con piano guía, 100 % en tu PC.**
 
 Subes un MP3 y Solfy separa la voz de la música, convierte la melodía del cantante en notas de piano y te deja cantar o solfear encima. Las notas que tienes que cantar aparecen como barras rojas que se acercan a una línea central. Tu voz se dibuja en verde encima de ellas. Al final de cada canción recibes un puntaje, y se guarda un historial con tus promedios.

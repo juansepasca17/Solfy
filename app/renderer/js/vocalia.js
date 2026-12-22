@@ -15,7 +15,11 @@ export function createVocalia(root, practice, checkNote, back) {
     const old = JSON.parse(localStorage.getItem(key) || '[]');
     if (Array.isArray(old)) log = old.filter(x => Number.isFinite(x?.points) && Number.isInteger(x.goal));
   } catch {}
-  const stop = () => { turn++; piano.stopAll(); };
+  let preview, previewTimer;
+  const stop = () => {
+    turn++; piano.stopAll();clearTimeout(previewTimer);
+    if(preview){preview.pause();preview.removeAttribute('src');preview.load();preview=null;}
+  };
   function el(tag, text, cls) {
     const n = document.createElement(tag);
     if (text) n.textContent = text;
@@ -58,16 +62,16 @@ export function createVocalia(root, practice, checkNote, back) {
     for (let n=36;n<=84;n++) picker.add(new Option(midiName(n),n));
     picker.value=base;
     picker.onchange=()=>{settings.vocalBase=Number(picker.value);render();};
-    const msg = (goal,r,lesson=null,transfer=false) => {
+    const msg = (goal,r,lesson=null,transfer=false,drill='') => {
       const song = related ? focus.id : '';
       const start = related ? focus.start : null;
       const level = settings.scoreLevel;
-      const prev = log.findLast(x => x.goal===goal && x.song===song && x.start===start && x.level===level && (x.lesson??null)===lesson && !!x.transfer===transfer);
+      const prev = log.findLast(x => x.goal===goal && x.song===song && x.start===start && x.level===level && (x.drill||'')===drill && (x.lesson??null)===lesson && !!x.transfer===transfer);
       const points = Math.round(r.puntos);
-      log.push({goal,points,song,start,level,lesson,transfer,date:new Date().toISOString(),center:Math.round(r.centro),spread:Math.round(r.dispersion)});
+      log.push({goal,points,song,start,level,lesson,transfer,drill,date:new Date().toISOString(),center:Math.round(r.centro),spread:Math.round(r.dispersion)});
       log=log.slice(-300);
       try { localStorage.setItem(key,JSON.stringify(log)); } catch {}
-      status.textContent = midiName(goal)+' · '+points+'/100' + (prev ? ' · Cambio frente al intento anterior: '+(points-prev.points)+' puntos.' : ' · Primer intento con estos ajustes.');
+      status.textContent = (points>=80?'¡Muy bien! ':'')+midiName(goal)+' · '+points+'/100' + (prev ? ' · Cambio frente al intento anterior: '+(points-prev.points)+' puntos.' : ' · Primer intento con estos ajustes.');
     };
     const exercise = button('Cantar dos segundos',()=>{stop();checkNote(base,msg);},true);
     const actions = el('div',null,'voc-actions');
@@ -76,10 +80,51 @@ export function createVocalia(root, practice, checkNote, back) {
         el('h2','Vuelve a '+midiName(base)),
         el('p','En esta frase, el '+Math.round(100*focus.ratio)+' % de las lecturas con voz quedó fuera del margen. '+
           ({grave:'Predominaron las notas graves respecto a la guía.',agudo:'Predominaron las notas agudas respecto a la guía.',variable:'Hubo desvíos en ambas direcciones.'})[focus.direction]),
-        el('p','Escucha la frase, sostén la nota y vuelve a probar en la canción. Puedes regresar cuando quieras.'));
+        el('p','Escucha el original y practica hasta tres notas difíciles, a ritmo lento y en orden de aparición. Puedes volver a la canción en cualquier momento.'));
       const notes = practice.notes.filter(n=>n.start>=focus.start && n.start<focus.end)
         .map(n=>({pitch:n.pitch+focus.transpose,start:n.start-focus.start,end:n.end-focus.start}));
-      actions.append(button('▶ Oír frase',()=>play(notes,status)),exercise,button('Volver al fragmento',()=>{
+      const hard=focus.difficult.slice().sort((a,b)=>a.start-b.start);
+      const seq=pattern(hard.map(n=>n.pitch),0,1);
+      const line=el('div',null,'voc-motif');
+      const advice={agudo:'baja un poco',grave:'sube un poco',variable:'busca el centro'};
+      for(const n of hard) line.append(el('span',fmtTime(n.start)+' · '+midiName(n.pitch)+' · '+advice[n.direction]));
+      card.append(line);
+      const drill=hard.map(n=>n.pitch+'@'+n.start.toFixed(2)).join(',');
+      const history=el('div',null,'muted small');
+      function updateHistory(){
+        const prior=log.filter(x=>x.song===focus.id && x.drill===drill && x.level===settings.scoreLevel);
+        history.textContent=prior.length?'Repasos de '+hard.map(n=>midiName(n.pitch)).join(' → ')+' · '+prior.length+' intentos · Últimos puntos: '+prior.slice(-5).map(x=>x.points).join(' → '):'';
+      }
+      updateHistory();card.append(history);
+      const progress=el('progress'); progress.max=focus.end-focus.start;
+      progress.value=0; progress.setAttribute('aria-label','Tiempo de la frase');
+      if(practice.player.hasVoice){
+        card.append(progress);
+        actions.append(button('▶ Cantante original',async()=>{
+          stop();
+          const audio=preview=new Audio(window.solfy.mediaUrl(focus.id,'vocals.ogg'));
+          audio.currentTime=focus.start;
+          audio.volume=settings.volVoice/100;
+          audio.ontimeupdate=()=>{
+            if(audio!==preview) return;
+            progress.value=Math.max(0,audio.currentTime-focus.start);
+            if(audio.currentTime>=focus.end) stop();
+          };
+          try{
+            await audio.play();
+            if(audio===preview)previewTimer=setTimeout(stop,progress.max*1000);
+          }catch{if(audio===preview) status.textContent='No se pudo reproducir el original.';}
+        }));
+        if(focus.transpose) card.append(el('p','El cantante se oye en la tonalidad original. El piano sigue tu transposición.','muted small'));
+      }
+      actions.append(button('▶ Frase en piano',()=>play(notes,status)),button('Detener',stop),
+        button('Repetir notas',()=>{
+          stop();
+          checkNote(seq[0].pitch,(goal,r)=>{
+            msg(goal,r,null,false,drill);
+            updateHistory();
+          },{title:'Repasa las notas de la frase',notes:seq,score:scorePattern,coach:true});
+        },true),exercise,button('Volver al fragmento',()=>{
         stop();
         practice._setPhraseLoop(false);
         practice.player.seek(Math.max(0,focus.start-0.6));
@@ -184,6 +229,18 @@ export function createVocalia(root, practice, checkNote, back) {
         songs.append(line);
       });
       wrap.append(songs);
+    }
+    if(section==='lab'){
+      const attempts=log.filter(r=>r.drill && typeof r.drill==='string').slice(-10).reverse();
+      if(attempts.length){
+        const list=el('details');
+        list.append(el('summary','Últimos repasos de canciones'));
+        for(const a of attempts){
+          const pitches=a.drill.split(',').map(x=>Number(x.split('@')[0])).filter(Number.isFinite);
+          list.append(el('p',new Date(a.date).toLocaleDateString()+' · '+fmtTime(a.start)+' · '+pitches.map(p=>midiName(p)).join(' → ')+' · '+a.points+'/100'));
+        }
+        wrap.append(list);
+      }
     }
     wrap.append(el('p','Los últimos 300 resultados de esta práctica quedan en este dispositivo, sin audio.','muted small'));
     const clear = button('Borrar resultados de Vocalia',()=>{

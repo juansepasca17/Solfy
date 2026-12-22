@@ -34,3 +34,5 @@ Guardar sin sincronizar crea lyrics-draft.json dentro de la carpeta local de la 
 Vocalia conserva hasta 300 resultados de ejercicios en el almacenamiento local de la aplicación, sin audio. Puedes eliminarlos con «Borrar resultados de Vocalia». El CSV de Solfy se genera a petición e incluye títulos y mediciones de práctica. Si lo compartes, revisa antes su contenido.
 
 Al guardar una toma, Solfy puede guardar junto al audio un archivo JSON con el segundo inicial y la velocidad para facilitar la comparación. Se elimina junto con la toma. Ni las tomas ni esos datos se incluyen en los paquetes de canciones o copias de la biblioteca. La comparación procesa localmente el audio seleccionado.
+
+La búsqueda de respuestas del coro se ejecuta en el equipo. Se conserva por canción la lista local de intervalos en segundos, el modo elegido y la preferencia de escucha. La selección de voz acompaña al puntaje y al CSV. Los repasos de Vocalia pueden incluir el identificador local de la canción, el inicio del fragmento y las notas repetidas. No se envían a ningún servicio.

@@ -139,6 +139,7 @@
         <label class="check"><input type="checkbox" id="show-curve"> Voz original</label>
         <label class="check" title="Pinta de rojo las notas que más fallas en esta canción, sumando todos tus intentos"><input type="checkbox" id="show-heat"> Mapa de fallos</label>
         <span class="lyrics-wrap" id="lyrics-toggle-wrap"><label class="check"><input type="checkbox" id="show-lyrics" checked> Letra</label> <select id="lyrics-by" aria-label="Cómo se muestra la letra" title="Cómo se reparte la letra en las notas"><option value="word">por palabras</option><option value="syllable">por sílabas</option></select></span>
+        <button class="btn" id="role-open" data-platform="process">Voces</button>
         <button class="btn" id="btn-edit">Editar notas</button>
         <button class="btn" id="btn-paste-lyrics" title="Pega la letra real y Solfy la acomoda en las notas">📝 Pegar letra</button>
         <button class="btn" id="btn-find-lyrics" data-platform="process">Buscar letra ↗</button>
@@ -245,6 +246,28 @@
   </dialog>
 
   <!-- ============ Ajustes ============ -->
+  <dialog id="role-dialog" class="dialog" aria-label="Voces">
+    <h2>Voces de esta canción</h2>
+    <p id="role-hint" hidden></p>
+    <div class="voc-actions" id="role-choices" hidden>
+      <button class="btn" id="role-all">Cantar todo</button>
+      <button class="btn primary" id="role-lead">Descansar en estos tramos</button>
+    </div>
+    <p>Marca los turnos del coro o de la segunda voz. Usa la frase actual, un bucle A–B o escribe los segundos.</p>
+    <div class="voc-actions">
+      <label>Desde <input type="number" id="role-a" min="0" step="0.01"></label>
+      <label>Hasta <input type="number" id="role-b" min="0" step="0.01"></label>
+      <button class="btn" id="role-add">Añadir coro</button>
+    </div>
+    <div id="role-list"></div>
+    <label>Quiero cantar
+      <select id="role-mode"><option value="all">Ambas voces</option><option value="lead">Principal</option><option value="chorus">Coro</option></select>
+    </label>
+    <label class="check block"><input type="checkbox" id="role-hear"> Oír al cantante en los turnos que descanso</label>
+    <p class="small muted">Solo ves y puntúas tu parte. La mezcla original conserva todas las voces. Si cantan a la vez, el audio sigue mezclado. Para editar las notas, vuelve a Ambas voces.</p>
+    <p role="status" id="role-error"></p>
+    <div class="voc-actions"><button class="btn primary" id="role-save">Aplicar</button><button class="btn" id="role-cancel">Cancelar</button></div>
+  </dialog>
   <dialog id="note-check" class="dialog" aria-labelledby="note-title">
     <h2 id="note-title">Sostén una nota</h2>
     <p class="muted small" id="note-help">Usa auriculares. No se guarda audio.</p>
@@ -306,6 +329,7 @@
     <label class="check block" data-platform="process"><input type="checkbox" id="set-wasm"> Detector experimental Rust / WASM</label>
     <button class="btn" id="btn-note-check">Probar micrófono y sostener una nota</button>
     <label class="check block" data-platform="process"><input type="checkbox" id="set-coach"> Sugerir un fragmento al terminar de cantar</label>
+    <label class="check block" data-platform="process"><input type="checkbox" id="set-chorus"> Buscar posibles coros al abrir una canción por primera vez</label>
     <label class="field block">Latencia del micrófono: <output id="set-latency-out">100 ms</output>
       <input type="range" id="set-latency" min="0" max="300" step="5" value="100">
     </label>

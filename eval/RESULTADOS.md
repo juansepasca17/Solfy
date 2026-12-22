@@ -125,3 +125,17 @@ Los 80 838 cuadros siguieron siendo iguales en frecuencia, claridad, RMS y tiemp
 En Electron de desarrollo, perfil vacío y sin micrófono, SOLFY_SMOKE_IDLE=1 con SOLFY_SMOKE=idle. Diez muestras por vista, a un segundo de intervalo, tras 1,5 s de espera. Biblioteca inicial 0,13 % CPU y 593,05 MiB, Vocalia 0,17 % y 598,01 MiB, biblioteca tras diez viajes 0,20 % y 596,35 MiB. Se suman los conjuntos residentes de procesos Electron, que pueden contar páginas compartidas varias veces. No equivale a memoria privada ni descarta fugas durante sesiones largas. La primera comprobación de recursos no detectó el módulo en el protocolo local. Se verificó en su lugar que se crea la navegación de Vocalia al abrirla.
 
 Gitana y entrada simulada. Guardar, exportar, reproducir, comparar y borrar funcionaron. El máximo bloqueo observado fue de 15 ms. La comparación pasó de 414 cents a 17 al retirar la transposición y a 15 con alineación de contorno limitada a ±350 ms. Es un ejemplo de cómo la normalización puede ocultar errores, sin valor como medida de precisión del canto. Se mantiene el modo absoluto inicial. Probadas señales sintéticas con oscilación de 5,5 Hz y nivel relativo de 6,02 dB, además de nota plana y salto. Falta contrastar contra voces anotadas.
+
+### Respuestas del coro y repaso de notas en Windows
+
+El primer prototipo buscaba palabras repetidas y presencia de dos series armónicas. En A fuego lento devolvió seis intervalos, algunos incompletos y dos de la misma respuesta. La escucha de la pista vocal reveló dos tandas de cuatro respuestas intercaladas con el cantante. Se sustituyó la dependencia de la letra por coincidencia de huellas espectrales. Son ejemplos de desarrollo, sin valor de validación independiente.
+
+La versión actual usa audio a 8 kHz. Compara 60 bandas cada 50 ms en ventanas de 2,2 s, exige indicios armónicos múltiples, al menos tres coincidencias separadas y variación temporal. Ajusta bordes por consenso. No identifica personas ni separa dos voces simultáneas. Un dúo repetido o una filtración instrumental pueden confundirse con un coro. Un unísono o una respuesta única pueden pasar inadvertidos.
+
+| Ejemplo local | Resultado |
+|---|---|
+| A fuego lento | Ocho propuestas en Electron. En el ensayo con FFmpeg, inicios aproximados en 153,4 / 163,9 / 174,4 / 184,85 / 210,75 / 221,1 / 231,5 / 241,85 s. |
+| Gitana | Ocho propuestas en Electron. Nueve con la decodificación externa, incluida una entrada parcial al final. El resultado cambia con el remuestreo y el canal. |
+| Botas del charro | Ninguna propuesta en el ensayo externo. Esto no demuestra ausencia de coros. |
+
+El diálogo de primera apertura se probó con perfil vacío y SOLFY_SMOKE_CHORUS=1. SOLFY_EXPECT_CHORUS=8 comprueba el conteo de A fuego lento. Se verificaron escucha, selección de principal, indicador de descanso, regreso de la guía, reapertura sin un nuevo aviso y restauración de ambas partes. Las pruebas unitarias comprueban ganancia de voz, corte de notas y exclusión del descanso del puntaje. SOLFY_SMOKE_VOCALIA=1 con Botas del charro y entrada de 440 Hz simulada verificó repaso, historial reciente, retorno y CSV. El criterio exige señal suficiente antes de recomendar. Se ordenan hasta tres notas por proporción fuera de tolerancia y se presentan en orden musical. Las explicaciones describen altura, sin inferir la causa fisiológica.

@@ -1,5 +1,6 @@
 // Vista de práctica: une reproductor, piano roll, micrófono, puntaje y editor.
 
+import { bindRoles, cleanRoles, selectVoice, otherVoice } from './roles.js';
 import { Player } from './player.js';
 import { PianoRoll } from './pianoroll.js';
 import { Mic } from './mic.js';
@@ -91,13 +92,18 @@ export class Practice {
       setTimeout(() => (this._countLabel = null), beats * seconds * 1000);
     });
     this._bindUi();
+    this.previewVolume=()=>settings.volVoice/100;
+    bindRoles(this);
   }
 
-  get notes() {
+  get notes() { return this.activeNotes ?? this.allNotes; }
+
+  get allNotes() {
     return this.diff === 'learning' ? this.notesLearning : this.notesNormal;
   }
 
   set notes(v) {
+    this.activeNotes=null;
     if (this.diff === 'learning') this.notesLearning = v;
     else this.notesNormal = v;
   }
@@ -107,10 +113,13 @@ export class Practice {
     if (this.editor.dirty && !(await this._confirmDiscard())) return false;
     this.player.pause();
     this._finishSession('switch', true);
+    this.cancelHints();
     const data = await window.solfy.library.load(id);
     this.id = id;
     this.previousLyrics = null;
     this.data = data;
+    this.roles=cleanRoles(leer('solfy.roles.'+id),data.meta.duration);
+    this.activeNotes=null;
     this.notesNormal = parseNotes(data.notes);
     this.notesLearning = parseNotes(data.notesLearning);
     this.words = data.lyrics;
@@ -132,6 +141,8 @@ export class Practice {
     const media = data.media || { instrumental: true, vocals: true };
     const url = (f) => window.solfy.mediaUrl(id, f);
     await this.player.load(media.instrumental ? url('instrumental.ogg') : null, data.meta.duration, media.vocals ? url('vocals.ogg') : null);
+    this.hints=[];
+    if(settings.suggestChorus) this.detectRoles();
     this._syncMixOptions(media);
     this._applyTrackShift(); // canción nueva: tono original
     this._applyNotes();
@@ -141,8 +152,23 @@ export class Practice {
     return true;
   }
 
+  _visibleLyrics() {
+    const words=this.roles.mode==='all'?this.words:this.words?.filter(w=>!otherVoice(this.roles,(w.start+w.end)/2));
+    return letraPorNota(this.notes,words,settings.lyricsBy !== 'syllable');
+  }
+
   _applyNotes() {
-    this.noteLyrics = letraPorNota(this.notes, this.words, settings.lyricsBy !== 'syllable'); // por palabra (predeterminado) o por sílaba
+    this.activeNotes=selectVoice(this.allNotes,this.roles);
+    if(!this.activeNotes.length && this.allNotes.length){
+      this.roles.mode='all';
+      this.activeNotes=this.allNotes;
+      this.toast('En este modo no había notas para esa voz. Se muestran ambas.');
+    }
+    const filtered=this.roles.mode!=='all';
+    $('#role-open').textContent=({lead:'Voz principal',chorus:'Coro',all:'Voces'})[this.roles.mode];
+    $('#btn-edit').disabled=filtered;
+    this.roll.curve=filtered?null:this.data.pitchCurve;
+    this.noteLyrics = this._visibleLyrics(); // por palabra (predeterminado) o por sílaba
     this.roll.noteLyrics = this.noteLyrics;
     this.roll.setNotes(this.notes, this.transpose);
     this.player.setNotes(this.notes);
@@ -264,6 +290,7 @@ export class Practice {
     this.visible = on;
     if (on && !this._raf) this._loop();
     if (!on) {
+      this.cancelHints();
       if (this._raf) cancelAnimationFrame(this._raf);
       this._raf = null;
       this.player.pause();
@@ -296,9 +323,10 @@ export class Practice {
       else hi = mid;
     }
     const n = notes[lo];
+    const resting = otherVoice(this.roles,now);
     const target = n && n.start - now < 2.5 ? n.pitch + this.transpose : null;
-    $('#hud-note').textContent = target == null ? '–' : midiName(target);
-    $('#hud-label').textContent = this._countLabel ? `Entra en ${this._countLabel}…` : this.mode === 'sing' ? 'Tu turno' : 'Escucha';
+    $('#hud-note').textContent = resting || target == null ? '–' : midiName(target);
+    $('#hud-label').textContent = this._countLabel ? `Entra en ${this._countLabel}…` : resting ? 'Descanso' : this.mode === 'sing' ? 'Tu turno' : 'Escucha';
 
     const dur = this.player.duration || 0;
     $('#time').textContent = `${fmtTime(now)} / ${fmtTime(dur)}`;
@@ -467,7 +495,8 @@ export class Practice {
       latencyMs: settings.latencyMs,
       detector: this.mic.backend,
       mix: this._mix,
-      partial: this.sessionLoop || r.coverage < 0.9,
+      voiceRole:this.roles.mode,
+      partial: this.roles.mode!=='all' || this.sessionLoop || r.coverage < 0.9,
       level: r.level,
     };
     try {
@@ -505,6 +534,8 @@ export class Practice {
   _applyMix() {
     const m = this._mix || settings.mix;
     const [inst, piano, voice] = Practice.MIXES[m] || Practice.MIXES.both;
+    this.player.restVoice = this.roles?.hear && this.roles.mode!=='all' && !voice
+      ? t=>otherVoice(this.roles,t) ? settings.volVoice/100 : 0 : null;
     this.player.setMix(inst * (settings.volInst / 100), piano * (settings.volPiano / 100), voice * (settings.volVoice / 100));
     $('#transpose-hint').hidden = !(this.transpose % 12 !== 0 && inst > 0 && !settings.shiftTrack);
   }
@@ -592,6 +623,7 @@ export class Practice {
   }
 
   _toggleEdit(on = !this.editor.active) {
+    if (on && this.roles.mode!=='all') return;
     if (on) {
       this.player.pause();
       this._finishSession('edit', true);
@@ -613,6 +645,7 @@ export class Practice {
   }
 
   async _save() {
+    if(this.roles.mode!=='all') return;
     try {
       const saved = await window.solfy.notes.save(this.id, this.diff, serializeNotes(this.notes));
       this.notes = parseNotes(saved);
@@ -803,7 +836,7 @@ export class Practice {
     porPal.addEventListener('change', () => {
       settings.lyricsBy = porPal.value;
       if (!this.notes) return;
-      this.noteLyrics = letraPorNota(this.notes, this.words, settings.lyricsBy !== 'syllable');
+      this.noteLyrics = this._visibleLyrics();
       this.roll.noteLyrics = this.noteLyrics;
       this._notesVersion++;
       this.refreshScore();
@@ -1032,7 +1065,7 @@ export class Practice {
       let words;
       try {
         words = lrc ? leerLrc(text, this.data.meta.duration) :
-          rec.length ? alinearLetra(text, rec, this.data.meta.duration, informe) : letraSobreNotas(text, this.notes);
+          rec.length ? alinearLetra(text, rec, this.data.meta.duration, informe) : letraSobreNotas(text, this.allNotes);
       } catch (e) {
         msg.textContent = e.message;
         return;

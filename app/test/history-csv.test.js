@@ -9,3 +9,10 @@ test('exporta columnas de canto sin fórmulas, rutas ni datos extra', () => {
   assert.ok(!text.includes('privado'));
   assert.equal(text.split('\r\n').length,3);
 });
+
+test('la selección de voz acompaña al puntaje',()=>{
+  const text=csv([{voiceRole:'lead'},{voiceRole:'chorus'}]);
+  assert.match(text,/puntos,voz/);
+  assert.match(text,/"lead"/);
+  assert.match(text,/"chorus"/);
+});

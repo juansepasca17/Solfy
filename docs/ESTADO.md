@@ -71,3 +71,13 @@ Prueba de interfaz con copia de Botas del charro y audio simulado. Resultado de 
 ## Windows 1.2.0-dev.1
 
 Instalador local sin firma de 1 278 010 264 bytes. SHA-256 E617A829FC87144BF4941E2893319095567611340ABED6561D6A22494570C866. Verificados ocho archivos del paquete frente al código fuente. Comparación en Historial → Mis tomas con alternancia de audio, altura relativa y ajuste temporal opcional. Fragmentos de hasta ocho segundos. Revisar los tiempos manualmente después de pausas, saltos y cambios de velocidad. El laboratorio describe la oscilación de una nota y la variación del nivel si la ganancia automática consta desactivada. No deduce la técnica respiratoria. 79 pruebas de aplicación y 30 del motor. Sigue pendiente instalar en Windows limpio.
+
+## Windows 1.2.0-dev.3 · Turnos y repaso
+
+Se recomienda esta vista previa frente a dev.2. El análisis de coros se basa en la pista de voz y funciona sin letra. Instalador local sin firma de 1 278 016 004 bytes, SHA-256 D8EC0246106F3506EA208D34A2E3A15B95C57D3A031E2E2234534C33E0CF2740. Comparados 19 archivos del paquete con los fuentes. El lanzador local de pruebas usa un perfil aislado con tres canciones. No se ha modificado la instalación habitual. Los instaladores de desarrollo comparten identidad con la app de escritorio.
+
+- Práctica → Voces permite mantener ambas partes, cantar la principal o el coro. Con «Descansar en estos tramos» se oyen las respuestas y solo se puntúa al solista. El MIDI original se conserva. Se guarda la elección local por canción. En Historial y en el CSV queda indicado el rol y el intento se considera parcial si se filtraron notas.
+- La detección es experimental y se puede desactivar en Ajustes. Se analiza al abrir en PC si hay voz separada y la duración no supera diez minutos. Se omiten archivos mayores de 48 MB de voz. La pregunta aparece si hay varias propuestas y aún no se ha empezado a cantar. Si se comenzó a reproducir, abrir Voces para revisar lo detectado. Siempre se puede marcar a mano con A y B. No separa cantantes simultáneos.
+- El repaso voluntario ofrece la frase con voz original o piano y un ejercicio pausado de hasta tres notas con indicaciones de altura. Se conserva el registro en Laboratorio. El usuario decide si repetir. No se deduce cantidad de aire a partir de afinación.
+- Verificación local con 86 pruebas JS, comprobación de 43 archivos y 30 pruebas Python. Escucha de la pista separada de A fuego lento y pruebas en perfiles aislados. Ver eval/RESULTADOS.md.
+- Pendientes independientes del instalador local: medir con más voces anotadas, comprobar audio físico y latencia real, ampliar las unidades didácticas, verificar la instalación en limpio y completar Android antes del rediseño de la fase 10.

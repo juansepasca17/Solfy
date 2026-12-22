@@ -46,7 +46,7 @@ export function recomendarFrase(frases, session) {
   let best = null;
   for (const f of frases) {
     let frames = 0, voiced = 0, high = 0, low = 0;
-    let target = null, weight = 0;
+    const difficult=[];
     for (let idx = f.first; idx <= f.last; idx++) {
       const st = session.stats.get(idx);
       if (!st) continue;
@@ -54,16 +54,19 @@ export function recomendarFrase(frases, session) {
       voiced += st.voiced;
       high += st.high;
       low += st.low;
-      if (st.voiced >= 6 && st.high + st.low > weight) {
-        target = session.notes[idx].pitch + session.transpose;
-        weight = st.high + st.low;
+      const wrong=st.high+st.low;
+      if(st.voiced>=6 && st.voiced>=st.frames*0.6 && wrong/st.voiced>=0.35) {
+        const n=session.notes[idx];
+        difficult.push({pitch:n.pitch+session.transpose,start:n.start,ratio:wrong/st.voiced,
+          direction:st.high>2*st.low?'agudo':st.low>2*st.high?'grave':'variable'});
       }
     }
-    if (target == null || voiced < 12 || voiced < frames * 0.6) continue;
+    if (!difficult.length || voiced < 12 || voiced < frames * 0.6) continue;
     const ratio = (high + low) / voiced;
     if (ratio < 0.35 || (best && ratio <= best.ratio)) continue;
     const direction = high > low * 2 ? 'agudo' : low > high * 2 ? 'grave' : 'variable';
-    best = { start:f.start, end:f.end, target, direction, ratio };
+    difficult.sort((a,b)=>b.ratio-a.ratio || a.start-b.start);
+    best = { start:f.start, end:f.end, target:difficult[0].pitch, direction, ratio, difficult:difficult.slice(0,3) };
   }
   return best;
 }

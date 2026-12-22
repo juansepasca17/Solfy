@@ -107,6 +107,47 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await js(`document.querySelector('[data-view=library]').click()`);
     await sleep(600);
     await shot('02-biblioteca.png');
+    if (process.env.SOLFY_SMOKE_CHORUS === '1') {
+      const assert = require('node:assert/strict');
+      const click = selector => js(`document.querySelector('${selector}').click(); true`);
+      await click('.song [data-act=open]');
+      for(let i=0;i<40 && !(await js("document.querySelector('#role-dialog').open"));i++) await sleep(250);
+      await shot('coro.png');
+      const count=await js("document.querySelectorAll('#role-list div').length");
+      log('tramos detectados',count);
+      assert.ok(count>=2);
+      if(process.env.SOLFY_EXPECT_CHORUS)assert.equal(count,Number(process.env.SOLFY_EXPECT_CHORUS));
+      await click('#role-list button');
+      await sleep(500);
+      await click('#role-lead');
+      await sleep(250);
+      assert.ok(await js("document.querySelector('#btn-edit').disabled"));
+      const cue = await js("JSON.parse(localStorage.getItem('solfy.roles.'+"+JSON.stringify(song.id)+")).spans[0]");
+      const seek = async t=>{
+        const value=Math.round(1000*t/library.load(song.id).meta.duration);
+        await js(`var knob=document.querySelector('#seek');knob.value=${value};knob.dispatchEvent(new Event('input'));knob.dispatchEvent(new Event('change'));true`);
+        await sleep(250);
+      };
+      await seek(cue.a+1);
+      await click('#btn-play');
+      await sleep(4250);
+      assert.equal(await js("document.querySelector('#hud-label').textContent"),'Descanso');
+      assert.ok(await js("window.__solfyStatus().playing && window.__solfyStatus().hasVoice"));
+      await shot('descanso.png');
+      await seek(cue.b+0.5);
+      assert.equal(await js("document.querySelector('#hud-label').textContent"),'Escucha');
+      await click('#btn-stop');
+      await click('[data-view=library]');
+      await click('.song [data-act=open]');
+      await sleep(1500);
+      assert.ok(await js("!document.querySelector('#role-dialog').open && document.querySelector('#btn-edit').disabled"));
+      await click('#role-open');
+      await js("document.querySelector('#role-mode').value='all'");
+      await click('#role-save');
+      assert.ok(await js("!document.querySelector('#btn-edit').disabled"));
+      log('OK coro');
+      return;
+    }
     if (process.env.SOLFY_SMOKE_VOCALIA === '1') {
       const assert = require('node:assert/strict');
       assert.ok(app.commandLine.hasSwitch('use-fake-device-for-media-stream'));
@@ -152,7 +193,17 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await click('#res-coach');
       await sleep(500);
       await shot('vocalia-frase.png');
-      await click('.voc-actions button:last-child');
+      await click('.voc-card > .voc-actions button:first-child');
+      await sleep(600);
+      await click('.voc-card > .voc-actions .primary');
+      await click('#note-start');
+      await sleep(9000);
+      await shot('vocalia-repaso.png');
+      assert.match(await js("document.querySelector('#note-state').textContent"),/100/);
+      await click('#note-close');
+      await sleep(250);
+      assert.match(await js("document.querySelector('.voc-card').textContent"),/Repasos de/);
+      await click('.voc-card > .voc-actions button:last-child');
       await sleep(250);
       assert.ok(await js("document.querySelector('#view-practice').classList.contains('active')"));
       log('OK recorrido de frase',await js('window.__solfyStatus().time'));
@@ -250,7 +301,8 @@ module.exports = async function smoke({ win, library, runner, packager }) {
 
     step = 'abrir práctica';
     await js(`document.querySelector('.song[data-id="${song.id}"] [data-act=open]').click()`);
-    await sleep(1500);
+    await sleep(5100);
+    await js("if(document.querySelector('#role-dialog').open) document.querySelector('#role-all').click();true");
     if (process.env.SOLFY_SMOKE_REVIEW && process.env.SOLFY_USERDATA) {
       const assert = require('node:assert/strict');
       const prior = library.load(song.id).lyrics;

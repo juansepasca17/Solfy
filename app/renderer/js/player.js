@@ -181,6 +181,7 @@ export class Player extends EventTarget {
     const now = this.ctx.currentTime;
     this.instGain.gain.setTargetAtTime(instVol, now, 0.02);
     this.pianoGain.gain.setTargetAtTime(pianoVol, now, 0.02);
+    this._restVol=null;
     this.voiceGain.gain.setTargetAtTime(this.hasVoice ? voiceVol : 0, now, 0.02);
   }
 
@@ -313,6 +314,13 @@ export class Player extends EventTarget {
 
   _tick() {
     if (!this.playing) return;
+    if(this.restVoice && this.hasVoice){
+      const vol=this.restVoice(this.audio.currentTime);
+      if(vol!==this._restVol){
+        this.voiceGain.gain.setTargetAtTime(vol,this.ctx.currentTime,0.015);
+        this._restVol=vol;
+      }
+    }
     const now = this.time;
     const rate = this._rate || 1;
     if (this.loop && now >= this.loop.b) {

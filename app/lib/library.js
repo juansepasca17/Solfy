@@ -278,6 +278,7 @@ class Library {
       ...(['wasm','js'].includes(entry.detector) ? { detector:entry.detector } : {}),
       ...(entry.mix && ['both','piano','inst','pianoSoft','original','originalPiano'].includes(entry.mix)
         ? { mix:entry.mix } : {}),
+      ...(['all','lead','chorus'].includes(entry.voiceRole)?{voiceRole:entry.voiceRole}:{}),
       partial: !!entry.partial,
       level: ['relaxed', 'normal', 'strict'].includes(entry.level) ? entry.level : 'strict',
     };

@@ -287,3 +287,8 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
 .ab-red { color:var(--accent); }
 .ab-green { color:#087a60; }
 [data-theme=dark] .ab-green { color:#50e4be; }
+
+#role-dialog input[type=number] {width:90px}
+#role-list {max-height:22vh;overflow:auto;margin:14px 0}
+#role-list div {display:flex;align-items:center;justify-content:space-between;padding:5px}
+#role-error {color:var(--accent)}
