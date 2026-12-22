@@ -158,11 +158,31 @@ def to_markdown(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def review_words(notes, words, margin=0.15, max_lead=0.6):
+    """Sin nota próxima o entrada muy anticipada. Revisar de oído antes de editar."""
+    ordered = sorted(notes, key=lambda n: n["start"])
+    i = 0
+    result = []
+    for w in sorted(words, key=lambda w: w["start"]):
+        while i < len(ordered) and ordered[i]["end"] < w["start"] - margin:
+            i += 1
+        limit = min(w["end"] + margin, w["start"] + max_lead)
+        if i == len(ordered) or ordered[i]["start"] > limit:
+            result.append([w["start"], w["end"]])
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("casos", type=Path)
+    ap.add_argument("--review-words", action="store_true", help="revisar una salida del motor sin revelar la letra")
     ap.add_argument("--md", type=Path, help="guardar la tabla en Markdown")
     a = ap.parse_args(argv)
+    if a.review_words:
+        notes, words = [json.loads((a.casos / f).read_text(encoding="utf-8")) for f in ("notes.json", "lyrics.json")]
+        intervals = review_words(notes, words)
+        print(json.dumps(dict(total=len(words), flagged=len(intervals), seconds=intervals)))
+        return 0
     cases = sorted(p for p in a.casos.iterdir() if any((p / f).exists() for f in ('ref/notes.json', 'ref/lyrics.json', 'ref_letra.txt')))
     if not cases:
         print(f"No hay referencias de notas o letra en {a.casos}", file=sys.stderr)

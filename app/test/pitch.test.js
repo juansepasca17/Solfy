@@ -48,3 +48,23 @@ for (const rate of [44100, 48000]) {
     assert.ok(errors[Math.floor(errors.length / 2)] < 10);
   });
 }
+
+for (const rate of [44100,48000]) {
+  test('dos segundos de audio hasta el resultado individual a ' + rate, async () => {
+    const { evaluarNota } = await import('../renderer/js/nota-sostenida.js');
+    for (const [hz,cents] of [[440,0],[440*2**(-1/12),-100],[220,-1200],[0,null]]) {
+      const frames = detector(rate)(hz,2.2);
+      const datos = frames.map(({t,f}) => ({ t:t-frames[0].t, midi:f ? 69+12*Math.log2(f/440) : null }));
+      const r = evaluarNota(datos,69,0,2);
+      if (!hz) {
+        assert.equal(r.estado,'voz insuficiente');
+        assert.equal(r.puntos,undefined);
+      } else {
+        assert.equal(r.estado,'medida');
+        assert.ok(Math.abs(r.centro-cents)<10);
+        if (hz===440) assert.equal(r.puntos,100);
+        if (hz===220) assert.equal(r.puntos,0);
+      }
+    }
+  });
+}

@@ -52,3 +52,12 @@ def test_lyrics_only(tmp_path):
     (tmp_path / "ref_letra.txt").write_text("¡Sí! sol", encoding="utf8")
     _w(tmp_path / "turbo" / "lyrics.json", [{"word": "si"}, {"word": "luna"}])
     assert ev.eval_case(tmp_path) == [{"caso": tmp_path.name, "sistema": "turbo", "wer": 50}]
+
+
+def test_review_words_preserves_text_and_only_reports_times():
+    words = [{"word": "c", "start": 3, "end": 4}, {"word": "a", "start": 0, "end": 1},
+             {"word": "b", "start": 1.9, "end": 2}]
+    assert ev.review_words([{"start": 2.1, "end": 2.5}], words) == [[0, 1], [3, 4]]
+    assert words[0]["word"] == "c"
+    assert ev.review_words([], []) == []
+    assert ev.review_words([{"start": 3.9, "end": 5}], words[:1]) == [[3, 4]]

@@ -11,6 +11,11 @@ export const LEVELS = {
   strict: { full: 50, half: 100, hit: 0.6, graceS: 0 },
 };
 
+// El reloj de la canción avanza a la velocidad de reproducción durante el retardo.
+export function tiempoLectura(posicion, velocidad, ahora, instante, latenciaMs) {
+  return posicion - (Math.max(0, ahora - instante) + latenciaMs / 1000) * velocidad;
+}
+
 export function centsDiff(user, target, octaveFree) {
   let d = (user - target) * 100;
   if (octaveFree) d = ((((d + 600) % 1200) + 1200) % 1200) - 600;

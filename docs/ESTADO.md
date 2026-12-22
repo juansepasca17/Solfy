@@ -25,3 +25,11 @@ Validar la instalación en un perfil limpio y el micrófono físico. Evaluar fil
 ## Comprobación de la compilación local
 
 La repetición con el motor corregido y el MP3 sintético terminó en CPU en 98,8 s, con 32 notas y sin excepciones en el registro de memoria. Coincide el SHA-256 del motor probado con el de la carpeta empaquetada. Esta prueba se ejecutó sin transcripción y durante la compresión del instalador. Para probar en Windows usar Solfy-Setup-1.1.0-dev.2.exe, compilación de desarrollo sin firma. El instalador se genera con la versión sobreescrita solo para la prueba local, conservando el número de versión del proyecto.
+
+## Seguimiento de fases 1 y 1B · 22 de diciembre de 2026
+
+Base db2242c. Se probaron dos canciones completas adicionales con el motor dev.2. Ambas se exportaron con voz e instrumental y se reimportaron en perfiles temporales. Ver tabla, escucha, limitaciones y comandos en [RESULTADOS](../eval/RESULTADOS.md). Los archivos quedan en eval/cache. No se actualizó el instalador.
+
+- scoring.js y practice.js comparten la compensación temporal con las pruebas. nota-sostenida.js emplea el puntaje de Solfy y conserva la distinción entre silencio y captura incompleta. Prueba de dos segundos a 44,1 y 48 kHz desde el detector, con nota correcta, baja, octava y silencio. Desfase de 60, 180 y 320 ms a velocidades 0,5, 1 y 1,25 dentro del margen de dos puntos con compensación. El primer control con signo invertido se quedaba sin muestras al inicio. Se amplió la señal de prueba antes y después del intervalo.
+- npm test 65 aprobadas, npm run check 34 archivos, pytest engine/tests 30 aprobadas. Se añadieron verify-package.js, bench_shift.py y revisión de intervalos en eval.py. El detector experimental y los avisos de letra siguen fuera de la interfaz.
+- Pendiente contrastar contra anotaciones independientes, validar micrófono y latencia física, completar medición de recursos y probar interfaz de nota individual. Siguiente paso de letra, presentar los intervalos para escuchar y corregir voluntariamente sin modificar el original.

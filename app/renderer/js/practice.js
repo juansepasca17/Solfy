@@ -3,7 +3,7 @@
 import { Player } from './player.js';
 import { PianoRoll } from './pianoroll.js';
 import { Mic } from './mic.js';
-import { ScoreSession } from './scoring.js';
+import { ScoreSession, tiempoLectura } from './scoring.js';
 import { NoteEditor } from './editor.js';
 import { parseNotes, serializeNotes, midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
@@ -321,8 +321,7 @@ export class Practice {
   _reading({ midi, ctxTime }) {
     const tuning = (this.player.detuneCents || 0) / 100;
     const rate = this.player.rate || 1;
-    const lag = Math.max(0, this.ctx.currentTime - ctxTime) + settings.latencyMs / 1000;
-    const songT = this.player.time - lag * rate;
+    const songT = tiempoLectura(this.player.time, rate, this.ctx.currentTime, ctxTime, settings.latencyMs);
     let shown = midi == null ? null : midi - tuning;
 
     const res = this.session && this.player.playing ? this.session.frame(songT, midi) : null;
