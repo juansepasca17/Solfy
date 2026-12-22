@@ -3,6 +3,7 @@ import { initTheme, setTheme, toggleTheme, getThemePref } from './theme.js';
 import { setNotation, fmtTime } from './notation.js';
 import { Practice } from './practice.js';
 import { listMics } from './mic.js';
+import { bindNoteCheck } from './note-check.js';
 import { calibrate } from './calibrate.js';
 import { racha } from './racha.js';
 
@@ -61,6 +62,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 
 // ---------- práctica ----------
 const practice = new Practice({ toast, onResult: showResult });
+bindNoteCheck(practice);
 // estado de solo lectura del reproductor (pruebas automáticas y diagnóstico)
 window.__solfyStatus = () => {
   const p = practice.player;
@@ -461,6 +463,9 @@ async function openSettings() {
   const mics = await listMics();
   $('#set-mic').innerHTML = '<option value="">Predeterminado</option>' + mics.filter((m) => m.deviceId && m.deviceId !== 'default').map((m, i) => `<option value="${esc(m.deviceId)}">${esc(m.label || `Micrófono ${i + 1}`)}</option>`).join('');
   $('#set-mic').value = settings.micId;
+  $('#set-wasm').checked = settings.wasmPitch;
+  $('#btn-note-check').disabled = $('#btn-calibrate').disabled = practice.mode === 'sing';
+  $('#calib-status').textContent = practice.mode === 'sing' ? 'Cambia a Escuchar guía para probar el micrófono.' : '';
   $('#set-device').value = settings.device;
   showGpuInfo();
   const info = await window.solfy.info();
@@ -538,20 +543,30 @@ $('#set-mic').addEventListener('change', (e) => {
   settings.micId = e.target.value;
   practice.restartMic();
 });
+$('#set-wasm').onchange = e => {
+  settings.wasmPitch = e.target.checked;
+  practice.restartMic();
+};
+let calibration;
+$('#settings-dialog').addEventListener('close', () => calibration?.abort());
 $('#btn-calibrate').addEventListener('click', async () => {
   const status = $('#calib-status');
   const btn = $('#btn-calibrate');
-  btn.disabled = true;
+  practice.player.pause();
+  calibration = new AbortController();
+  const {signal} = calibration;
+  btn.disabled = $('#btn-note-check').disabled = true;
   try {
-    const ms = await calibrate(practice.ctx, settings.micId, (msg) => (status.textContent = msg));
+    const ms = await calibrate(practice.ctx, settings.micId, (msg) => (status.textContent = msg), signal);
+    if (signal.aborted) return;
     settings.latencyMs = ms;
     $('#set-latency').value = ms;
     $('#set-latency-out').value = `${ms} ms`;
     status.textContent = `Listo: ${ms} ms`;
   } catch (e) {
-    status.textContent = e.message;
+    if (!signal.aborted) status.textContent = e.message;
   } finally {
-    btn.disabled = false;
+    if (signal === calibration.signal) btn.disabled = $('#btn-note-check').disabled = false;
   }
 });
 
@@ -564,11 +579,13 @@ window.__solfyImported = (results) => {
   showView('library');
 };
 window.__solfyPause = () => {
+  calibration?.abort();
+  $('#note-check').close();
   practice.player.pause();
   if (practice.mode === 'sing') practice._setMode('listen'); // suelta el micrófono y deja la vista coherente
 };
 window.__solfyBack = () => {
-  const open = document.querySelector('dialog[open]');
+  const open = $('#note-check').open ? $('#note-check') : $('#review-dialog').open ? $('#review-dialog') : document.querySelector('dialog[open]');
   if (open) {
     open.close();
     return true;

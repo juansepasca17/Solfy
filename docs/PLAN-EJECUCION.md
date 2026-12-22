@@ -1,0 +1,60 @@
+# Solfy y Vocalia · decisiones y orden del desarrollo
+
+Esta guía de ejecución acompaña al plan maestro local. [Estado técnico](ESTADO.md) · [Mediciones](../eval/RESULTADOS.md) · [Pruebas de Rust](../dsp/README.md).
+
+## Punto actual
+
+Fases 1 y 1B. El detector YIN en Rust/WASM de cuatro acumuladores superó el objetivo temporal en las seis comparaciones de banco. Siguiente prueba en Electron con carga local al activar el micrófono y alternativa JS. La aplicación de uso diario sigue sin cambios.
+
+## Qué verá quien canta
+
+La aplicación abre en Solfy. La persona puede importar un MP3 en Windows, escuchar, practicar y cerrar sin crear un perfil vocal. Conserva el piano roll, la partitura, la elección de palabras o sílabas, las mezclas con voz y el editor. La segunda pestaña, Vocalia, reúne Mi ruta, Explorar y Laboratorio. Se puede entrar directamente a un reto, omitir las recomendaciones y desactivar propuestas de práctica.
+
+La personalización es voluntaria. Una comprobación inicial muestra si el micrófono responde, si satura, si hay silencio y si el tono es estable. El usuario puede elegir su rango, repetir las pruebas o cambiarlo en Ajustes. Un reto de agudos conserva la nota elegida. Si se recomienda otra altura hay que aceptarla. La aplicación distingue preferencia, registro observado y objetivo de estudio.
+
+## Qué medir antes de decidir
+
+| Trabajo | Métrica principal | Condición de avance |
+|---|---|---|
+| Micrófono, mismo YIN en JS y Rust/WASM | Tiempo de cálculo con señal idéntica | Mismas lecturas y mediana al menos 15 % menor en cada una de seis combinaciones. Después comprobar tiempo por bloque, cortes, memoria y consumo en los dispositivos. |
+| Nuevo detector de notas del cantante | Precisión tonal con referencias independientes | Ganar al menos dos puntos porcentuales sin perder más de dos en ningún grupo suficientemente representado. Recoger fallos de octava y F1 de notas a 50 ms y 50 cents. |
+| Separación vocal | Notas instrumentales falsas y voz perdida | Medir ambos errores en solista, coros, silencios, adornos y voz sin palabras. Excluir material usado para ajustar los umbrales de la evaluación final. |
+| Letra | Error de palabras y desfase de inicio | Medir por separado contra texto y tiempos anotados. Revisar manualmente avisos incorrectos y omisiones. Conservar deshacer. |
+| Práctica de una nota | Puntaje con latencia conocida | Diferencia máxima de dos puntos tras compensar. Silencio y señal perdida no reciben calificación. |
+| Enseñanza | Transferencia a otra frase | Retirar la ayuda, cambiar la frase y comprobar si la persona conserva la habilidad. Registrar los apoyos que sí utilizó. |
+
+Una canción con letra reconocida no constituye una partitura validada. Los fragmentos escuchados de Gitana, A fuego lento y Botas del charro sirven para descubrir problemas. Las comparaciones con transposición conocida miden consistencia. Reservar otras voces con anotaciones y derechos de uso verificados para medir precisión absoluta. Anotar cada experimento antes de introducir un modelo.
+
+## Entregas y criterios de salida
+
+1. **Fases 0 y 1. Base de Windows y audio.** Conservar perfiles temporales, prueba reproducible e inventario. Completar mediciones de arranque, reposo, memoria y equipo real. Conectar la nota sostenida a la interfaz y probar silencio, saturación, micrófono desconectado y retardo. Comparar dos segundos de respuesta a 44,1 y 48 kHz.
+2. **Fase 1B. Solfy independiente.** Terminar banco de tono, filtración y letra. Comparar velocidad y consumo por etapa de inferencia CPU y GPU. Verificar letra pegada, TXT, LRC, palabras desplazadas, repetición de coros y cambio de canción. Conservar texto sin tiempos cuando falten referencias. Entregar instalador local actualizado tras probar importación, reproducción, historial, tomas, exportación y recuperación.
+3. **Fase 2. Dos pestañas.** Solfy como inicio, carga diferida de Vocalia y ajustes opcionales. Medir memoria y CPU con cada pestaña inactiva. Interrumpir capturas, temporizadores y animaciones al salir. Probar navegación, permisos denegados, regreso a la misma canción y teclado.
+4. **Fase 3. Primera frase completa.** Recomendar un solo pasaje al terminar. Explicar si el problema medible fue entrada, afinación o continuidad. Permitir escuchar, practicar hasta dos intentos sugeridos y volver al mismo punto. Mostrar cambio respecto del intento anterior con ajustes equivalentes. Saltar o seguir es decisión del usuario.
+5. **Fase 4. Ruta y práctica libre.** Primer paquete de doce lecciones, al menos ocho centradas en cantar, tres juegos y tres piezas con derechos verificados. Probar los recorridos sin perfil, con rango manual y con calibración. Cada lección presenta una demostración, un término técnico, una acción vocal, comparación y aplicación musical. Profundiza aporta gráficos, teoría, límites y fuentes. Permitir entrenar cinco o doce minutos y cambiar la duración. La ruta propone, Explorar permite elegir sin desbloqueos.
+6. **Fase 5. Comparación con el cantante.** Alinear una frase del original y una toma propia. Alternar audios y superponer curvas con escala común. Distinguir comparación absoluta y relativa. Mostrar ataques, notas estables, deslizamientos y zonas dudosas. Conservar la dinámica del original antes de normalizar para la escucha.
+7. **Fase 6. Laboratorio avanzado.** Validar estabilidad, vibrato, dinámica relativa, armónicos y espectro con señales conocidas y canto anotado. Explorar formantes si la calidad lo permite. Mostrar incertidumbre y evitar conclusiones anatómicas. Usar Rust solo para cálculos con beneficio medido.
+8. **Fase 7. Catálogo educativo.** Diez unidades, seis juegos y repertorio propio o autorizado. Revisar derechos de composición, letra, grabación y arreglo por separado. Priorizar prácticas cantadas, retos transferibles a otra tonalidad y revisión docente de instrucciones exigentes.
+9. **Fase 8. Windows.** Probar instalación limpia y actualización sobre copias, restauración de biblioteca, privacidad sin red, accesibilidad, rendimiento y sesiones largas. Entregar instalador local y notas de pruebas. Publicación únicamente autorizada.
+10. **Fase 9. Android.** Compartir ejercicios, juegos, archivos, perfil, métricas y laboratorio viable. Mantener la extracción pesada de MP3 en PC. Verificar APK, actualización y permisos en emulador. Validar voz, auriculares, interrupciones, temperatura y batería durante 30 minutos en móvil físico. Con misma señal, ajustes y calibración, exigir como máximo dos puntos de diferencia.
+
+## Currículo y juegos
+
+Unidades en orden sugerido. Escucha e imitación, centro y estabilidad, intervalos y memoria, pulso y síncopa, fraseo y dicción, registro y agudos, dinámica y color, adornos, armonía e improvisación. Especializaciones previstas en salsa, bolero, ranchera y pop.
+
+| Juego | Qué se practica |
+|---|---|
+| Eco musical | Recordar y transportar una secuencia |
+| El puente | Mantener una nota cómoda con distintas vocales |
+| El director | Retirar las ayudas y completar una frase |
+| Duelo de soneros | Responder al ritmo e improvisar |
+| El coro perdido | Mantener una segunda voz |
+| El impostor | Detectar y cantar una corrección de nota o ritmo |
+
+## Arquitectura, privacidad y trazabilidad
+
+Conservar Electron, Canvas, Web Audio, Python, ONNX y Kotlin. Tipar contratos de notas y resultados gradualmente. Evaluar Svelte en una pantalla educativa concreta. Posponer Bun mientras no resuelva un coste medido. Aislar errores del núcleo matemático con alternativa JS local. No compilar ni descargar herramientas durante el uso de la app.
+
+Análisis y biblioteca locales. Buscar letra abre el navegador solo por acción expresa y envía la consulta revisada. Pegar es voluntario. No sincronizar por Drive o Wi-Fi. Guardar las tomas solo por elección. Diseñar exportación CSV opcional por intento con canción, tramo, fecha, ajustes, velocidad, tono, exigencia, calibración, ayuda, cobertura, notas acertadas, puntaje y versión de cálculo. Evitar incluir audio, letra y rutas privadas en los informes.
+
+Actualizar ESTADO.md después de cada hito y RESULTADOS.md con fallos, condiciones de prueba y criterios de adopción. Mantener los medios, perfiles y herramientas de desarrollo fuera del control de versiones.

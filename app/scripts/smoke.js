@@ -74,6 +74,83 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await js(`document.querySelector('[data-view=library]').click()`);
     await sleep(600);
     await shot('02-biblioteca.png');
+    if (process.env.SOLFY_SMOKE_NOTE === '1') {
+      const assert = require('node:assert/strict');
+      assert.ok(app.commandLine.hasSwitch('use-fake-device-for-media-stream'));
+      const click = id => js(`document.getElementById('${id}').click(); true`);
+      await click('btn-settings');
+      await sleep(600);
+      await js("if(!document.querySelector('#set-wasm').checked)document.querySelector('#set-wasm').click()");
+      await click('btn-note-check');
+      await js("document.querySelector('#note-target').value='69'");
+      await click('note-start');
+      await sleep(2600);
+      await shot('01-note-live.png');
+      await sleep(2700);
+      const status = await js("['note-state','note-live','note-detail'].map(i=>document.getElementById(i).textContent).join(' ')");
+      log(status);
+      assert.match(status,/Rust \/ WASM/);
+      if (process.env.SOLFY_SIGNAL === 'silence') assert.match(status,/Faltó una señal/);
+      else if (process.env.SOLFY_SIGNAL === 'clip') assert.match(status,/saturación/);
+      else {
+        // El dispositivo simulado en tiempo real puede perder una lectura.
+        assert.match(status,/^(98|99|100)\/100 · La4 En el centro/);
+        assert.match(status,/Rust \/ WASM · (9[5-9]|100) %/);
+      }
+      await shot('02-note-result.png');
+      await click('note-start');
+      await click('note-close');
+      await sleep(400);
+      assert.equal(await js("document.querySelector('#note-check').open"),false);
+      log('OK prueba de nota');
+      return;
+    }
+    if (process.env.SOLFY_SMOKE_DSP === '1') {
+      const result = await js(`(async()=>{
+        const {preparePitch,pitchNode}=await import('./js/mic.js');
+        const url=window.solfy.mediaUrl('${song.id}','vocals.ogg');
+        const bytes=await (await fetch(url)).arrayBuffer();
+        const results=[];
+        for(const rate of [44100,48000]){
+          const decoder=new OfflineAudioContext(1,128,rate);
+          const audio=await decoder.decodeAudioData(bytes.slice(0));
+          const ctx=new OfflineAudioContext(1,audio.length,rate);
+          const module=await preparePitch(ctx,true);
+          if(!module) throw Error('WASM no cargado');
+          const source=ctx.createBufferSource();
+          source.buffer=audio;
+          const mono=ctx.createGain();
+          mono.channelCount=1;
+          mono.channelCountMode='explicit';
+          source.connect(mono);
+          const streams=[null,module,{}].map(yin=>{
+            const node=pitchNode(ctx,yin);
+            const s={node,backend:'js',frames:[]};
+            node.port.onmessage=({data})=>{
+              if(data.backend)s.backend=data.backend;
+              else s.frames.push(data);
+            };
+            mono.connect(node).connect(ctx.destination);
+            return s;
+          });
+          source.start();
+          await ctx.startRendering();
+          await new Promise(r=>setTimeout(r,400));
+          const expected=Math.floor(Math.ceil(audio.length/128)*128/1024);
+          for(const [idx,s] of streams.entries()){
+            if(s.backend!==(idx===1?'wasm':'js')||s.frames.length!==expected)
+              throw Error([idx,s.backend,s.frames.length,expected].join('/'));
+            for(const [j,f] of s.frames.entries())for(const k of ['t','f','clarity','rms'])
+              if(f[k]!==streams[0].frames[j][k])throw Error('Diferencia '+k+' '+j);
+            s.node.disconnect(); s.node.port.close();
+          }
+          results.push({rate,expected,voiced:streams[0].frames.filter(f=>f.f>0).length});
+        }
+        return results;
+      })()`);
+      log('OK JS, WASM y recuperación',JSON.stringify(result));
+      return;
+    }
 
     step = 'abrir práctica';
     await js(`document.querySelector('.song[data-id="${song.id}"] [data-act=open]').click()`);

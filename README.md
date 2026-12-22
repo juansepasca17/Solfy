@@ -143,3 +143,11 @@ Solfy es para uso personal y de estudio. Las canciones que subes y todo lo que s
 ## Créditos
 
 Partitura: [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3). Cambio de tono: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (MIT). Zip: [fflate](https://github.com/101arrowz/fflate) (MIT). Piano: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) de Alexander Holm (CC-BY 3.0). Separación: [Demucs](https://github.com/facebookresearch/demucs) (MIT). Tono: [torchcrepe](https://github.com/maxrmorrison/torchcrepe) (MIT). Letra: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) con el modelo [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) de OpenAI (MIT). Licencia del proyecto: [MIT](LICENSE).
+
+### Prueba de voz y letras en Windows
+
+En Ajustes puedes habilitar el detector experimental Rust / WASM. Si el módulo no carga, Solfy conserva el detector JavaScript. «Probar micrófono y sostener una nota» reproduce el piano y evalúa dos segundos de voz sin guardar audio. El indicador central representa la altura de referencia. Los cents indican centésimas de semitono. Una lectura por debajo de cero corresponde a una nota grave respecto al objetivo. La dispersión resume cuánto se alejan las lecturas de su mediana. El ejercicio no sustituye la calibración de latencia.
+
+En Práctica → Pegar letra puedes guardar un borrador sin sincronizar en el equipo. Revisa las entradas sugeridas antes de modificar una palabra. En el modo por líneas, las coincidencias estimadas son solo una ayuda para revisar. Los tiempos de cada palabra de un archivo LRC se interpolan.
+
+Para compilar el núcleo opcional ver [pruebas de Rust y WebAssembly](dsp/README.md). Solo se distribuye el pequeño módulo local. El compilador se usa durante el desarrollo.

@@ -81,3 +81,26 @@ scripts/bench_shift.py RUTA_VOCALS_OGG 60 compara los segundos 60–70 con la mi
 | Botas del charro | 754 | 11,93 / 30,68 | 3,55 / 16,17 |
 
 Mejora la consistencia relativa en estos fragmentos. Un error de octava idéntico en ambas señales pasaría inadvertido. Conservar el decodificador actual hasta contrastar altura absoluta con voces anotadas.
+
+## Detector del micrófono · Rust y WebAssembly · 22 de diciembre de 2026
+
+Rust 1.100.1, destino wasm32-unknown-unknown. Banco local en Node con el código del AudioWorklet y reproducción de voces aisladas en bloques de 128 muestras. [Protocolo reproducible](../dsp/README.md). Cada par se calentó con diez segundos y se midió seis veces alternando orden. Las duraciones de la tabla son las medianas en milisegundos para procesar la pista entera fuera de tiempo real. El ahorro es relativo al control de cada serie.
+
+| Pista | Hz | Lecturas | Secuencial frente a JS | JS actual (ms) | WASM cuatro sumas (ms) | Ahorro | Ahorro frente a JS de cuatro sumas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Gitana | 44100 | 17842 | 6,17 % | 1132 | 777,5 | 31,32 % | 29,28 % |
+| Gitana | 48000 | 19419 | 6,84 % | 1311,5 | 905,5 | 30,96 % | 30,36 % |
+| A fuego lento | 44100 | 12938 | 4,71 % | 779 | 544,5 | 30,10 % | 28,43 % |
+| A fuego lento | 48000 | 14082 | 5,07 % | 888,5 | 624 | 29,77 % | 28,88 % |
+| Botas del charro | 44100 | 7928 | 6,11 % | 527,5 | 370 | 29,86 % | 29,48 % |
+| Botas del charro | 48000 | 8629 | 4,41 % | 612,5 | 424,5 | 30,69 % | 28,51 % |
+
+Las seis condiciones suman 80 838 lecturas por pasada. En cada comparación coincidieron exactamente frecuencia, claridad, RMS y tiempo. La traducción directa quedó por debajo del 15 % fijado. La variante de cuatro acumuladores superó el umbral en todos los casos. El control JS con el mismo orden de suma se ejecutó en una serie independiente.
+
+Decisión. Probar la segunda variante dentro del AudioWorklet real con recuperación a JS. El módulo mide 3374 bytes. Los resultados no miden tiempo total de la app, latencia física, precisión frente a notas anotadas, energía, Android ni extracción de canciones. Verificar más señales cerca de los umbrales porque el cambio de orden puede afectar al redondeo.
+
+## Integración de desarrollo en Electron
+
+El AudioWorklet recibió las tres pistas vocales completas en un contexto de renderizado offline de Chromium. Para 44,1 y 48 kHz se compararon simultáneamente JS, Rust y un módulo inválido que obliga a recuperar JS. Se verificaron todas las lecturas de tiempo, frecuencia, RMS y claridad. Gitana 17842 y 19419 cuadros, A fuego lento 12938 y 14082, Botas del charro 7928 y 8629. Coincidencia exacta en los 80838 cuadros por variante. Esta comprobación fue anterior al indicador adicional de pico.
+
+Micrófono virtual en la interfaz real, salida silenciada. La4 a 440 Hz dio 100 y 99 puntos en dos pruebas con 99 y 98 % de cobertura. El control en tiempo real que exigía siempre 100 falló en la segunda. Se mantuvo la regla de puntaje y se fijó la tolerancia de prueba entre 98 y 100, al menos 95 % de cobertura y centro correcto. Silencio y saturación produjeron mensajes sin calificación. No se usó el micrófono físico.

@@ -229,6 +229,16 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
 }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dialog h2 { margin: 0 0 8px; font-size: 18px; }
+#note-check .row { flex-wrap: wrap; gap: 8px; }
+#note-check progress { width:100%; accent-color:var(--accent); height:8px; }
+#note-state { font-weight: 650; min-height: 2.4em; }
+#note-live { font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.note-level, .note-scale { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13px; }
+.note-level meter { flex:1; }
+.note-axis { position:relative; margin:12px 0; height:8px; border-radius:5px;
+  background:linear-gradient(to right,var(--border) 40%,var(--note-hit) 40% 60%,var(--border) 60%); }
+#note-pointer { position:absolute; width:4px; height:20px; border-radius:3px;
+  background:var(--text); top:-6px; transform:translateX(-50%); }
 #review-dialog .row { flex-wrap: wrap; gap: 8px; }
 #review-time { width: 7em; padding: 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; }
 #review-context { font-size: 1.15em; overflow-wrap: anywhere; }

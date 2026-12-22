@@ -67,7 +67,8 @@ function sanitizeWords(words) {
       const start = Number(w.start);
       const end = Number(w.end);
       if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start) throw new Error('Tiempo inválido');
-      return { word: w.word.trim().slice(0, 60), start, end };
+      return { word: w.word.trim().slice(0, 60), start, end,
+        ...(w.lineStart === true ? { lineStart: true } : {}) };
     });
 }
 
@@ -143,6 +144,7 @@ class Library {
       notesLearning: readJson(path.join(dir, 'notes_learning.json'), []),
       pitchCurve: readJson(path.join(dir, 'pitch_curve.json'), null),
       lyrics: readJson(path.join(dir, 'lyrics.json'), null),
+      lyricDraft: readJson(path.join(dir, 'lyrics-draft.json'), ''),
       // qué audios trae (un .mid importado no trae ninguno; un paquete puede venir sin voz)
       media: {
         instrumental: fs.existsSync(path.join(dir, 'instrumental.ogg')),
@@ -193,6 +195,11 @@ class Library {
     if (fs.existsSync(backup)) fs.renameSync(backup, path.join(dir, file));
     await this.writeMidis(id);
     return readJson(path.join(dir, file), []);
+  }
+
+  saveLyricDraft(id, text) {
+    if (typeof text !== 'string' || text.length > 20000 || !this.song(id)) throw Error('Borrador inválido');
+    writeJson(path.join(this.dir(id), 'lyrics-draft.json'), text);
   }
 
   saveLyrics(id, words) {

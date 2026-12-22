@@ -22,3 +22,9 @@ Get-Process Solfy, solfy-engine -ErrorAction SilentlyContinue |
 ```
 
 No debería aparecer ninguna conexión. También puedes desconectar el Wi-Fi: todo sigue funcionando igual.
+
+### Prueba de micrófono y borradores de letra
+
+La prueba de nota sostenida usa el micrófono elegido durante el intento. Procesa las lecturas en memoria sin crear grabaciones ni entradas del historial. El módulo de cálculo experimental se carga de los recursos locales de Solfy.
+
+Guardar sin sincronizar crea lyrics-draft.json dentro de la carpeta local de la canción en Windows. El borrador se conserva al editar la letra sincronizada. No se incluye en los paquetes .solfy ni en las copias .solfybackup. Se elimina al borrar la canción. La letra sincronizada sí forma parte del paquete que exportes.

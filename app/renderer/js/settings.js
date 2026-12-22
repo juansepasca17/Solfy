@@ -6,6 +6,7 @@ const DEFAULTS = {
   notation: 'latin',
   latencyMs: 100,
   micId: '',
+  wasmPitch: false,
   volPiano: 80,
   volInst: 80,
   volVoice: 90,

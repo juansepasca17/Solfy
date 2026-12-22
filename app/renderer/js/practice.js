@@ -10,7 +10,7 @@ import { settings } from './settings.js';
 import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
 import { letraPorNota } from './silabas.js';
-import { alinearLetra, letraSobreNotas, coincidencias, leerLrc, revisarEntradas } from './letra.js';
+import { alinearLetra, letraSobreNotas, coincidencias, leerLrc, revisarEntradas, palabrasDe } from './letra.js';
 import { detectarFrases, fraseEn } from './frases.js';
 import { rangoDe, sumarLectura, tonoSugerido } from './rango.js';
 import { sumarIntento, fallo, peores } from './calor.js';
@@ -267,6 +267,8 @@ export class Practice {
       if (this._raf) cancelAnimationFrame(this._raf);
       this._raf = null;
       this.player.pause();
+      this.mic.stop();
+      if (this.mode === 'sing') this._setMode('listen');
     }
   }
 
@@ -341,7 +343,8 @@ export class Practice {
     if (mode === this.mode) return;
     if (mode === 'sing') {
       try {
-        await this.mic.start(settings.micId);
+        await this.mic.start(settings.micId, settings.wasmPitch);
+        if (!this.mic.active) return;
       } catch (e) {
         this.toast('No se pudo abrir el micrófono: ' + (e.message || e.name));
         return;
@@ -365,7 +368,7 @@ export class Practice {
     if (this.mode !== 'sing') return;
     this.mic.stop();
     try {
-      await this.mic.start(settings.micId);
+      await this.mic.start(settings.micId, settings.wasmPitch);
     } catch (e) {
       this.toast('No se pudo abrir el micrófono: ' + (e.message || e.name));
     }
@@ -807,6 +810,26 @@ export class Practice {
     const input = $('#lyrics-text');
     const msg = $('#lyrics-msg');
     const fileInput = $('#lyrics-file');
+    const textoGuardado = () => (this.words || []).map((w,i) =>
+      (i ? w.lineStart ? '\n' : ' ' : '') + w.word).join('');
+    $('#lyrics-draft').onclick = async () => {
+      if (lyricsSong !== this.id || !input.value.trim()) return;
+      const id = this.id, text = input.value;
+      if (this.data.lyricDraft && this.data.lyricDraft !== text && !confirm('¿Reemplazar el borrador anterior?')) return;
+      try {
+        await window.solfy.lyrics.draft(id,text);
+        if (id !== this.id) return;
+        this.data.lyricDraft = text;
+        $('#lyrics-recover').hidden = false;
+        msg.textContent = 'Borrador guardado solo en este equipo. Se conserva la letra sincronizada.';
+      } catch { msg.textContent = 'No se pudo guardar el borrador.'; }
+    };
+    $('#lyrics-recover').onclick = () => {
+      if (lyricsSong !== this.id || !this.data.lyricDraft) return;
+      if (input.value !== textoGuardado() && input.value && !confirm('¿Descartar el texto sin guardar?')) return;
+      input.value = this.data.lyricDraft;
+      msg.textContent = 'Borrador local sin sincronizar.';
+    };
     let lyricsSong;
     let searching = false;
     const openLyrics = (search) => {
@@ -825,7 +848,8 @@ export class Practice {
       $('#lyrics-help').textContent = this.words && this.words.length
         ? 'Pega la letra real. Solfy corrige el texto que reconoció en la voz y conserva sus tiempos, sílaba por sílaba.'
         : 'Esta canción no tiene letra transcrita: Solfy pondrá una sílaba en cada nota, en orden. Luego puedes corregir en el editor.';
-      input.value = (this.words || []).map((w) => w.word).join(' ');
+      input.value = textoGuardado();
+      $('#lyrics-recover').hidden = !this.data.lyricDraft;
       lyricsDialog.showModal();
       if (search) query.focus();
       else input.select();
@@ -943,7 +967,7 @@ export class Practice {
     };
     $('#lyrics-review').onclick = () => {
       if (!avisos.length || lyricsSong !== this.id) return;
-      if (input.value !== this.words.map(w => w.word).join(' ')) {
+      if (input.value !== textoGuardado()) {
         msg.textContent = 'Acomoda primero el texto que acabas de modificar.';
         return;
       }
@@ -993,10 +1017,11 @@ export class Practice {
       const text = $('#lyrics-text').value;
       const rec = this.words || [];
       const lrc = /\[\d{1,3}:\d\d/.test(text);
+      const informe = [];
       let words;
       try {
         words = lrc ? leerLrc(text, this.data.meta.duration) :
-          rec.length ? alinearLetra(text, rec, this.data.meta.duration) : letraSobreNotas(text, this.notes);
+          rec.length ? alinearLetra(text, rec, this.data.meta.duration, informe) : letraSobreNotas(text, this.notes);
       } catch (e) {
         msg.textContent = e.message;
         return;
@@ -1005,7 +1030,17 @@ export class Practice {
         msg.textContent = lrc ? 'No hay marcas válidas dentro de la canción.' : 'No hay letra para acomodar.';
         return;
       }
-      if (rec.length && !window.confirm('¿Reemplazar la letra actual con el texto revisado?')) return;
+      if (!lrc && !rec.length && words.length < palabrasDe(text).length &&
+        !confirm('Faltan notas para el final de la letra. ¿Sincronizar únicamente las primeras ' + words.length + ' palabras?')) return;
+      const dudosas = informe.filter(f => f.anchors * 2 < f.words).map(f => f.line);
+      const resumen = informe.length ? `${informe.length-dudosas.length} de ${informe.length} líneas con coincidencias suficientes.` +
+        (dudosas.length ? ' Revisa las líneas ' + dudosas.slice(0,15).join(', ') + (dudosas.length>15 ? '…' : '.') : '') : '';
+      if (informe.length && informe.every(f => !f.anchors)) {
+        msg.textContent = 'No hay coincidencias fiables con la voz. Revisa la canción o abre un LRC.' +
+          (window.solfy.lyrics.draft ? ' Puedes guardar sin sincronizar.' : '');
+        return;
+      }
+      if (rec.length && !window.confirm([resumen,'¿Reemplazar la letra actual con el texto revisado?'].filter(Boolean).join('\n'))) return;
       saveLyrics(words, lrc ? 'Letra LRC guardada. Los tiempos por palabra son aproximados.' :
         rec.length ? `Letra acomodada: ${coincidencias(text, rec)} de ${rec.length} palabras de la referencia aparecen en el texto.` : 'Letra repartida sobre las notas. Corrige lo que haga falta en el editor.');
     });

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../renderer/js/pitch-worklet.js'), 'utf8');
 
 // Run the real worklet against known signals, without opening a microphone.
-function detector(rate) {
+function detector(rate, yin, backend) {
   let Detector;
   const frames = [];
   const context = {
@@ -15,7 +15,8 @@ function detector(rate) {
     registerProcessor: (_, cls) => { Detector = cls; },
   };
   vm.runInNewContext(source, context);
-  const processor = new Detector();
+  const processor = new Detector({processorOptions:{yin}});
+  if (yin) assert.equal(frames[0]?.backend,backend);
   return (hz, seconds = 0.24) => {
     frames.length = 0;
     for (let i = 0; i < seconds * rate; i += 128) {
@@ -68,3 +69,18 @@ for (const rate of [44100,48000]) {
     }
   });
 }
+
+test('el módulo empaquetado conserva YIN y se recupera de un módulo inválido', () => {
+  const module = new WebAssembly.Module(fs.readFileSync(require.resolve('../renderer/assets/yin4.wasm')));
+  for (const rate of [44100,48000]) {
+    const normal = detector(rate);
+    const accelerated = detector(rate,module,'wasm');
+    const recovered = detector(rate,{},'js');
+    for (const hz of [0,65,82.41,110,220,440,659.25,987.77,0]) {
+      const read = fn => fn(hz).map(({f,t,clarity,rms})=>[f,t,clarity,rms]);
+      const expected = read(normal);
+      assert.deepEqual(read(accelerated),expected);
+      assert.deepEqual(read(recovered),expected);
+    }
+  }
+});

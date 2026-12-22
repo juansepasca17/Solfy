@@ -154,3 +154,19 @@ test('respaldo: restaurar en otra PC trae canciones e historial sin duplicar', a
   assert.strictEqual(b.scores().length, 1);
   assert.strictEqual(b.list().length, 1);
 });
+
+test('el borrador privado no sale en el paquete y se conservan los saltos de la letra sincronizada', async () => {
+  const a=tmpLibrary(), b=tmpLibrary();
+  const id=await fakeSong(a);
+  const text='línea uno\nlínea dos';
+  a.saveLyricDraft(id,text);
+  assert.equal(a.load(id).lyricDraft,text);
+  assert.equal(a.load(id).lyrics[0].word,'Hola');
+  assert.throws(()=>a.saveLyricDraft(id,'x'.repeat(20001)));
+  const lyrics=a.saveLyrics(id,[{word:'Luz',start:0,end:0.4},{word:'Sol',lineStart:true,start:1,end:1.5}]);
+  const buf=new Packager(a,'test').exportSong(id);
+  await new Packager(b,'test').importPackage(buf);
+  assert.equal(b.load(id).lyricDraft,'');
+  assert.deepStrictEqual(b.load(id).lyrics,lyrics);
+  assert.equal(b.load(id).lyrics[1].lineStart,true);
+});

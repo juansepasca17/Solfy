@@ -22,23 +22,33 @@ function click(ctx, t) {
   osc.connect(g).connect(ctx.destination);
   osc.start(t);
   osc.stop(t + 0.06);
+  return osc;
 }
 
-export async function calibrate(ctx, micId, status) {
+export async function calibrate(ctx, micId, status, signal) {
   if (ctx.state !== 'running') await ctx.resume();
   const mic = new Mic(ctx);
   const readings = [];
-  await mic.start(micId);
-  mic.onReading = ({ rms, ctxTime }) => readings.push({ rms, t: ctxTime });
+  const tones = [];
+  const cancel = () => {
+    mic.stop();
+    tones.forEach(osc => osc.disconnect());
+  };
+  signal?.addEventListener('abort', cancel);
   try {
+    if (signal?.aborted) return;
+    await mic.start(micId);
+    if (signal?.aborted) return;
+    mic.onReading = ({ rms, ctxTime }) => readings.push({ rms, t: ctxTime });
     status('Silencio un momento…');
     const start = ctx.currentTime + 1.2;
     const clicks = [];
     for (let i = 0; i < N_CLICKS; i++) {
       clicks.push(start + i * INTERVAL);
-      click(ctx, clicks[i]);
+      tones.push(click(ctx, clicks[i]));
     }
     await wait(1000);
+    if (signal?.aborted) return;
     status('Di "ta" justo en cada clic…');
     await wait((start + N_CLICKS * INTERVAL + 0.6 - ctx.currentTime) * 1000);
 
@@ -58,6 +68,7 @@ export async function calibrate(ctx, micId, status) {
     const ms = Math.round((median(delays) * 1000) / 5) * 5;
     return Math.max(0, Math.min(300, ms));
   } finally {
-    mic.stop();
+    signal?.removeEventListener('abort', cancel);
+    cancel();
   }
 }

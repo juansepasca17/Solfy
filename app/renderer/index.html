@@ -226,6 +226,8 @@
       <button class="btn" id="lyrics-paste">Pegar del portapapeles</button>
       <input id="lyrics-file" type="file" accept=".txt,.lrc" hidden>
       <button class="btn" id="lyrics-import">Abrir TXT o LRC</button>
+      <button class="btn" data-platform="process" id="lyrics-draft">Guardar sin sincronizar</button>
+      <button class="btn" hidden id="lyrics-recover">Abrir borrador</button>
       <button class="btn" id="lyrics-review" hidden></button>
       <button class="btn" id="lyrics-undo" hidden>Deshacer último cambio</button>
     </div>
@@ -237,6 +239,21 @@
   </dialog>
 
   <!-- ============ Ajustes ============ -->
+  <dialog id="note-check" class="dialog" aria-labelledby="note-title">
+    <h2 id="note-title">Sostén una nota</h2>
+    <p class="muted small">Usa auriculares. Escucha el piano y canta una vocal cómoda durante dos segundos. No se guarda audio.</p>
+    <label class="field block">Nota objetivo <select id="note-target"></select></label>
+    <div class="row"><button class="btn" id="note-play">▶ Escuchar</button>
+      <button class="btn primary" id="note-start">Probar con micrófono</button></div>
+    <p id="note-state" role="status">Elige una nota de tu registro cómodo.</p>
+    <div class="note-scale" aria-hidden="true"><span>Grave</span><span>Centro</span><span>Agudo</span></div>
+    <div class="note-axis"><i id="note-pointer" hidden></i></div>
+    <progress id="note-progress" max="2" value="0" aria-label="Duración cantada"></progress>
+    <p id="note-live"></p>
+    <label class="note-level">Entrada <meter id="note-level" min="0" max="1" value="0" high="0.98" optimum="0.35"></meter></label>
+    <p id="note-detail" class="small muted"></p>
+    <div class="dialog-actions"><button class="btn" id="note-close">Cerrar</button></div>
+  </dialog>
   <dialog id="settings-dialog" class="dialog">
     <h2>Ajustes</h2>
     <label class="field block">Nombres de notas
@@ -279,6 +296,8 @@
     <label class="field block">Micrófono
       <select id="set-mic"><option value="">Predeterminado</option></select>
     </label>
+    <label class="check block" data-platform="process"><input type="checkbox" id="set-wasm"> Detector experimental Rust / WASM</label>
+    <button class="btn" id="btn-note-check">Probar micrófono y sostener una nota</button>
     <label class="field block">Latencia del micrófono: <output id="set-latency-out">100 ms</output>
       <input type="range" id="set-latency" min="0" max="300" step="5" value="100">
     </label>

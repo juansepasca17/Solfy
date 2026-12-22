@@ -61,3 +61,13 @@ test('revisión de entradas sin cambiar la letra ni saltar a otra palabra', asyn
   assert.equal(revisarEntradas([],notes).length,0);
   assert.equal(revisarEntradas(words,[]).length,3);
 });
+
+test('la letra conserva líneas repetidas y distingue coincidencias de tiempos estimados', () => {
+  const informe=[];
+  const out=alinearLetra('Uno dos\nOtra frase\nUno dos',
+    ['uno','dos','gris','verde','uno','dos'].map((word,i)=>w(word,i,i+0.5)),6,informe);
+  assert.deepStrictEqual(out.map(x=>!!x.lineStart),[false,false,true,false,true,false]);
+  assert.deepStrictEqual(informe.map(x=>x.anchors),[2,0,2]);
+  assert.equal(out[4].start,4);
+  assert.equal(leerLrc('[00:01]Una\n[00:02]Dos',4)[1].lineStart,true);
+});

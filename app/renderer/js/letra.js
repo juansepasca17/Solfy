@@ -27,7 +27,8 @@ export function leerLrc(texto, duracion) {
     if (!palabras.length || fin <= start) continue;
     if (out.length + palabras.length > 20000) throw new Error('Demasiadas palabras en el LRC.');
     const paso = (fin - start) / palabras.length;
-    palabras.forEach((word,j) => out.push({word, start:start + j*paso, end:start + (j+1)*paso}));
+    palabras.forEach((word,j) => out.push({word, start:start + j*paso, end:start + (j+1)*paso,
+      ...(out.length && j === 0 ? {lineStart:true} : {})}));
   }
   return out;
 }
@@ -76,7 +77,7 @@ function parecido(a, b, fila) {
  * Las palabras que coinciden (o se parecen ≥ 0.6) toman los tiempos reconocidos; las demás se
  * reparten entre las vecinas. Devuelve [{word, start, end}] con el texto del usuario.
  */
-export function alinearLetra(texto, reconocidas, duracion = 0) {
+export function alinearLetra(texto, reconocidas, duracion = 0, informe = null) {
   const ref = palabrasDe(texto);
   const rec = (reconocidas || []).filter((w) => normalizar(w.word)).sort((a, b) => a.start - b.start);
   if (!ref.length) return [];
@@ -122,6 +123,19 @@ export function alinearLetra(texto, reconocidas, duracion = 0) {
   }
 
   const out = ref.map((word, i) => ({ word, start: NaN, end: NaN }));
+  const filas = texto.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').split(/\r?\n/);
+  let offset = 0;
+  filas.forEach((line, index) => {
+    const len = palabrasDe(line).length;
+    if (!len) return;
+    if (offset && out[offset]) out[offset].lineStart = true;
+    if (informe) {
+      const anchors = match.slice(offset,offset+len).filter((j,k) =>
+        j >= 0 && rec[j].end > rec[j].start && parecido(R[offset+k], H[j], fila) >= 0.6);
+      informe.push({line:index+1, anchors:anchors.length, words:len});
+    }
+    offset += len;
+  });
   match.forEach((j, i) => {
     if (j >= 0) { out[i].start = rec[j].start; out[i].end = rec[j].end; }
   });
@@ -152,15 +166,15 @@ export function alinearLetra(texto, reconocidas, duracion = 0) {
  * Útil para canciones sin transcripción o MIDI sin letra.
  */
 export function letraSobreNotas(texto, notes) {
-  const ref = palabrasDe(texto);
+  const ref = texto.split(/\r?\n/).flatMap(line => palabrasDe(line).map((word,i) => ({word, first:i===0})));
   const out = [];
   let ni = 0;
-  for (const word of ref) {
+  for (const {word,first} of ref) {
     if (ni >= notes.length) break;
     const sil = silabas(word);
     const desde = notes[ni];
     const hasta = notes[Math.min(notes.length - 1, ni + sil.length - 1)];
-    out.push({ word, start: desde.start, end: hasta.end });
+    out.push({ word, start: desde.start, end: hasta.end, ...(out.length && first ? {lineStart:true} : {}) });
     ni += sil.length;
   }
   return out;

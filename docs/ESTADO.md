@@ -41,3 +41,21 @@ Práctica → Pegar letra → Revisar entradas. El botón aparece si hay avisos.
 Pruebas en perfiles aislados con SOLFY_SMOKE_REVIEW igual al número de avisos esperado. A fuego lento dio 5 avisos, se navegó entre ellos y se probó un ajuste manual de 0,08 a 0,09 s exclusivamente como prueba de guardado. Botas del charro dio 1 aviso y se probó la sugerencia de 60,14 a 61,35 s. En ambos casos se comprobó el reloj del audio silenciado, el contenido guardado y la restauración exacta de la letra. Captura de pantalla revisada. 66 pruebas de la aplicación y 30 del motor aprobadas, revisión de 34 archivos correcta.
 
 Prueba local de desarrollo con eval/cache/Probar-Solfy.cmd y dos paquetes importados en eval/cache/revision-local. El lanzador depende de este directorio del proyecto. No sustituye la instalación habitual. El instalador dev.2 no incluye esta interfaz. Pendiente escuchar con salida física y validar en Android, comprobar sincronía de frases completas y medir precisión de los avisos en canciones reservadas.
+
+## Núcleo matemático y acústico · experimento en curso
+
+Se añadió el prototipo dsp/yin.rs y se amplió app/scripts/bench-pitch.js. Ver [protocolo y umbral de decisión](../dsp/README.md). La aplicación conserva el detector JS activo. Las 66 pruebas JS pasaron y la revisión de sintaxis de 34 archivos y del comparador nuevo fue satisfactoria. Control JS contra JS en Botas del charro a 48 kHz, 8 629 lecturas iguales por pasada. Ninguna medición de WASM todavía.
+
+Bloqueo. El equipo no tiene rustc ni rustup en el PATH. La revisión de instalación aislada de Rust agotó dos veces el tiempo antes de ejecutar el comando. Pendiente autorización para instalar el compilador y el destino wasm32-unknown-unknown bajo eval/cache/rust, sin modificar el PATH permanente. Después compilar y comparar las tres canciones a 44,1 y 48 kHz. No incluir binarios ni audios en Git.
+
+## Rust instalado y comparación terminada · 22 de diciembre de 2026
+
+Resuelto el bloqueo de descarga. Rustup 1.29.3 con hash verificado por WinGet, Rust 1.100.1 estable y wasm32-unknown-unknown instalados en eval/cache/rust. Invocación local, sin añadir Rust al PATH permanente. La primera descarga sin versión fijada no se ejecutó. No borrar eval/cache/rust si se quiere conservar el compilador.
+
+Ejecutadas las tres variantes de dsp/compare.ps1, con informes locales en eval/cache. Ver [resultados](../eval/RESULTADOS.md), [instrucciones](../dsp/README.md) y [orden de ejecución](PLAN-EJECUCION.md). Candidato yin4.wasm con ahorro de 29,77 a 31,32 % en el banco frente al detector vigente. Solfy sigue usando JS. Próxima prueba de fase 1, cargar el módulo solo al activar el detector de desarrollo en Electron, comprobar recuperación a JS, inicio, tiempo por bloque, pérdidas, uso de memoria y latencia. Reservar pruebas físicas de PC y Android antes de cualquier cambio predeterminado.
+
+## Primera integración de Rust, nota de dos segundos y letra
+
+La opción experimental de Windows está en Ajustes. El módulo WASM local se carga bajo demanda al activar el micrófono con esa opción. JavaScript sigue por defecto y funciona como alternativa. El ejercicio de nota permite elegir el objetivo, oír el piano, comprobar el nivel, observar la desviación y consultar centro, dispersión y cobertura. Al salir se liberan los recursos. Se puede guardar un borrador de letra privado de Windows por canción y recuperar los saltos de línea sincronizados.
+
+Pruebas en perfiles aislados. 69 pruebas JS y comprobación de 35 archivos. Gitana completó el recorrido de práctica, partitura, mezcla, letra LRC, edición y tomas. Bloqueo máximo registrado de 15 ms. Ver RESULTADOS para los límites del ensayo de voz y la comparación de tres detectores. Pendientes el micrófono físico, mediciones de consumo, referencias musicales independientes y Android. Conservar la versión independiente de Solfy antes de ampliar la interfaz.

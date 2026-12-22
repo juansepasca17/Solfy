@@ -205,6 +205,7 @@ function registerIpc() {
   handle('notes:save', (id, mode, notes) => library.saveNotes(id, mode, notes));
   handle('notes:restore', (id, mode) => library.restoreNotes(id, mode));
   handle('lyrics:save', (id, words) => library.saveLyrics(id, words));
+  handle('lyrics:draft', (id, text) => library.saveLyricDraft(id, text));
   handle('lyrics:search', (query) => shell.openExternal(lyricsSearchUrl(query)));
   ipcMain.on('lyrics:paste', (event) => {
     if (win?.isFocused() && event.sender === win.webContents &&
