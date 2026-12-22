@@ -324,11 +324,19 @@
       </select>
     </label>
     <p class="muted small" id="gpu-info">Buscando GPU…</p>
-    <label class="field block" data-platform="process">Recursos para la próxima canción
+    <label class="field block" data-platform="process">CPU para próximas canciones
       <select id="set-process-profile">
-        <option value="economy">Ahorro (CPU limitada y lotes de GPU pequeños)</option>
-        <option value="balanced">Equilibrado</option>
-        <option value="performance">Rendimiento (más hilos de CPU)</option>
+        <option value="economy">Silencioso (hasta dos hilos por motor)</option>
+        <option value="medium">Medio (la mitad de los hilos)</option>
+        <option value="balanced">Automático</option>
+        <option value="performance">Máximo (todos los hilos)</option>
+      </select>
+    </label>
+    <label class="field block" data-platform="process">GPU para próximas canciones
+      <select id="set-gpu-load">
+        <option value="quiet">Silencioso (pausas más largas)</option>
+        <option value="medium">Medio (pausas breves)</option>
+        <option value="full">Máximo (inferencias seguidas)</option>
       </select>
     </label>
     <label class="field block">Micrófono

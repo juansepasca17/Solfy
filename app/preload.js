@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('solfy', {
     cancel: invoke('engine:cancel'),
     setDevice: invoke('engine:setDevice'),
     setProfile: invoke('engine:setProfile'),
+    setGpuLoad: invoke('engine:setGpuLoad'),
     setPaused: invoke('engine:setPaused'),
     prioritize: invoke('engine:prioritize'),
     setQueuedDevice: invoke('engine:setQueuedDevice'),

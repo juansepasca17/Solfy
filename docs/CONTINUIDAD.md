@@ -8,7 +8,7 @@ Sol lleva la implementación. Agrupa las comprobaciones que requieran escuchar a
 
 1. La fase 1B ya midió CPU y DirectML con y sin letra, aisló la diferencia por lotes de Viterbi y comprobó la memoria de escritura de Gitana. Se conserva el detector. Para evaluar mejoras futuras, conseguir voces anotadas variadas y referencias por palabra en español. Se recuperaron ocho WAV y sus referencias de CSD para investigación no comercial. Vocadito es un candidato adicional.
 2. La fase 1C ya tiene nuevos formatos, una cola recuperable, pausa, prioridad y perfiles separados de la elección de dispositivo. El instalador dev.4 y las pruebas de Gitana y del perfil Ahorro están registrados en ESTADO.md y RESULTADOS.md. Completar la medición de Ahorro bajo carga sostenida y el banco de concurrencia antes de habilitar dos canciones a la vez. Probar cancelación y reinicio en un usuario de Windows limpio.
-3. Continuar las unidades y juegos de Vocalia, las pruebas de entrega de Windows y luego Android. Hacer el rediseño general después de Android como fase 10.
+3. Vocalia tiene diez unidades, 18 ejercicios y tres juegos en una vista propia, además de Eco musical, El puente y El director en el catálogo de ejercicios. Continuar la revisión didáctica, el repertorio y la entrega de Windows. Después pasar a Android y hacer el rediseño general como fase 10. Las pruebas que necesitan escucha están agrupadas en REVISION-ASTRA.md.
 
 ## Base probada y límites
 

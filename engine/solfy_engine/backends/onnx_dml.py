@@ -7,6 +7,7 @@
   (normalización de frames, Viterbi, periodicidad) son los de torchcrepe, en CPU.
 """
 
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -21,6 +22,27 @@ class GpuUnavailable(RuntimeError):
     """No hay GPU DirectML utilizable (o faltan los modelos ONNX)."""
 
 
+GPU_LOAD = {"quiet": 0.5, "medium": 0.75, "full": 1.0}
+
+
+class PacedSession:
+    """Espacia las llamadas a DirectML según la duración de la inferencia anterior."""
+
+    def __init__(self, session, fraction: float):
+        self._session = session
+        self._fraction = fraction
+        self._next_run = 0.0
+
+    def run(self, output_names, input_feed):
+        remaining = self._next_run - time.perf_counter()
+        if remaining > 0:
+            time.sleep(remaining)
+        start = time.perf_counter()
+        result = self._session.run(output_names, input_feed)
+        self._next_run = start + (time.perf_counter() - start) / self._fraction
+        return result
+
+
 def dml_available() -> bool:
     try:
         import onnxruntime as ort
@@ -30,7 +52,7 @@ def dml_available() -> bool:
         return False
 
 
-def make_session(path: Path, log: Callable[[str], None] | None = None):
+def make_session(path: Path, log: Callable[[str], None] | None = None, *, gpu_load="full", cpu_threads=0):
     import onnxruntime as ort
 
     if not path.is_file():
@@ -42,14 +64,16 @@ def make_session(path: Path, log: Callable[[str], None] | None = None):
     so.enable_mem_pattern = False
     so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     so.log_severity_level = 3
+    if cpu_threads:
+        so.intra_op_num_threads = cpu_threads
     # high_performance: DXCore ordena los adaptadores poniendo primero la GPU dedicada.
     providers = [("DmlExecutionProvider", {"performance_preference": "high_performance", "device_filter": "gpu"})]
     sess = ort.InferenceSession(str(path), sess_options=so, providers=providers)
     if "DmlExecutionProvider" not in sess.get_providers():
         raise GpuUnavailable("la sesión no pudo usar DirectML")
     if log:
-        log(f"DirectML: {path.name} cargado")
-    return sess
+        log(f"DirectML: {path.name} cargado · intensidad GPU {gpu_load}")
+    return sess if gpu_load == "full" else PacedSession(sess, GPU_LOAD[gpu_load])
 
 
 class OnnxHTDemucs(nn.Module):
@@ -81,7 +105,8 @@ class OnnxHTDemucs(nn.Module):
         return x[..., :length]
 
 
-def separate(audio: np.ndarray, sr: int, models_dir: Path, report: Callable[[float], None], log=None) -> tuple[np.ndarray, np.ndarray, int]:
+def separate(audio: np.ndarray, sr: int, models_dir: Path, report: Callable[[float], None], log=None,
+             *, gpu_load="full", cpu_threads=0) -> tuple[np.ndarray, np.ndarray, int]:
     """Igual que `separate.separate`, pero con el núcleo en la GPU."""
     import demucs.apply
     from demucs.apply import apply_model
@@ -89,7 +114,7 @@ def separate(audio: np.ndarray, sr: int, models_dir: Path, report: Callable[[flo
 
     from ..separate import _ProgressTqdm
 
-    sess = make_session(models_dir / "onnx" / "htdemucs_core.onnx", log)
+    sess = make_session(models_dir / "onnx" / "htdemucs_core.onnx", log, gpu_load=gpu_load, cpu_threads=cpu_threads)
     bag = get_model("htdemucs", repo=models_dir / "demucs")
     model = OnnxHTDemucs(bag.models[0].eval(), sess)
 
@@ -113,11 +138,12 @@ def separate(audio: np.ndarray, sr: int, models_dir: Path, report: Callable[[flo
     return vocals.numpy().astype(np.float32), instrumental.numpy().astype(np.float32), sr
 
 
-def track(mono16k: np.ndarray, report: Callable[[float], None], models_dir: Path, log=None, batch: int = 1024) -> tuple[np.ndarray, np.ndarray]:
+def track(mono16k: np.ndarray, report: Callable[[float], None], models_dir: Path, log=None,
+          batch: int = 1024, *, gpu_load="full", cpu_threads=0) -> tuple[np.ndarray, np.ndarray]:
     """Igual que `pitch.track` (CREPE full + Viterbi), con la red en la GPU."""
     import torchcrepe
 
-    sess = make_session(models_dir / "onnx" / "crepe_full.onnx", log)
+    sess = make_session(models_dir / "onnx" / "crepe_full.onnx", log, gpu_load=gpu_load, cpu_threads=cpu_threads)
     hop = int(CREPE_SR * HOP_SECONDS)
     freqs, periods = [], []
     for chunk, keep, progress in pitch_windows(mono16k):

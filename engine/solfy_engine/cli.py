@@ -146,6 +146,12 @@ def process(args: argparse.Namespace) -> None:
     models_dir = Path(args.models) if args.models else _default_models_dir()
     _force_offline(models_dir)
 
+    if args.economy and not args.threads:
+        args.threads = 2
+    if args.threads:
+        for variable in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+            os.environ[variable] = str(args.threads)
+
     import torch
 
     from . import __version__
@@ -219,7 +225,9 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
         try:
             from .backends import onnx_dml
 
-            vocals, instrumental, sr_out = onnx_dml.separate(audio, sr, models_dir, rep, log.write)
+            vocals, instrumental, sr_out = onnx_dml.separate(
+                audio, sr, models_dir, rep, log.write, gpu_load=args.gpu_load, cpu_threads=args.threads,
+            )
             used["separation"] = "gpu"
         except Exception as exc:
             gpu_failed("la separación", exc)
@@ -235,12 +243,11 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
     vocals16k = to_mono_16k(vocals, sr)
     del vocals  # la pista estéreo ya se guardó; CREPE y Whisper usan la copia mono
     words = None
-    pitch_batch = 256 if args.economy else 1024
-    lyrics_threads = 2 if args.economy else 0
+    lyrics_threads = args.threads
     if parallel_lyrics and use_gpu:
         freq, periodicity, words = _pitch_and_lyrics_parallel(
             vocals16k, models_dir, duration, prog.reporter("pitch_lyrics"), used, gpu_failed, log,
-            batch=pitch_batch, lyrics_threads=lyrics_threads,
+            gpu_load=args.gpu_load, lyrics_threads=lyrics_threads,
         )
     else:
         rep = prog.reporter("pitch_lyrics" if parallel_lyrics else "pitch")
@@ -249,7 +256,9 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
             try:
                 from .backends import onnx_dml
 
-                freq, periodicity = onnx_dml.track(vocals16k, rep, models_dir, log.write, batch=pitch_batch)
+                freq, periodicity = onnx_dml.track(
+                    vocals16k, rep, models_dir, log.write, gpu_load=args.gpu_load, cpu_threads=args.threads,
+                )
                 used["pitch"] = "gpu"
             except Exception as exc:
                 gpu_failed("la detección de tono", exc)
@@ -343,7 +352,7 @@ def _want_gpu(device: str, models_dir: Path, log: "EngineLog") -> bool:
 
 
 def _pitch_and_lyrics_parallel(vocals16k, models_dir: Path, duration: float, report, used: dict, gpu_failed,
-                               log: "EngineLog", *, batch: int = 1024, lyrics_threads: int = 0):
+                               log: "EngineLog", *, gpu_load="full", lyrics_threads: int = 0):
     """CREPE en la GPU y Whisper en la CPU al mismo tiempo. El avance es el de la tarea más atrasada."""
     from .backends import onnx_dml
     from .lyrics import transcribe
@@ -378,7 +387,9 @@ def _pitch_and_lyrics_parallel(vocals16k, models_dir: Path, duration: float, rep
     log.write("inicio tono (en paralelo)")
     try:
         try:
-            freq, periodicity = onnx_dml.track(vocals16k, part("pitch"), models_dir, log.write, batch=batch)
+            freq, periodicity = onnx_dml.track(
+                vocals16k, part("pitch"), models_dir, log.write, gpu_load=gpu_load, cpu_threads=lyrics_threads,
+            )
             used["pitch"] = "gpu"
         except Exception as exc:
             gpu_failed("la detección de tono", exc)
@@ -402,7 +413,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--lyrics", action="store_true")
     p.add_argument("--pitch-model", choices=["full", "tiny"], default="full")
     p.add_argument("--threads", type=int, default=0, help="hilos de CPU (0 = todos menos 2)")
-    p.add_argument("--economy", action="store_true", help="lotes DirectML pequeños y dos hilos para letra")
+    p.add_argument("--economy", action="store_true", help="usa dos hilos de CPU si no se indica --threads")
+    p.add_argument("--gpu-load", choices=["quiet", "medium", "full"], default="full",
+                   help="ritmo de trabajo de DirectML; quiet y medium espacian las inferencias")
     p.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto", help="auto = GPU DirectML si hay, si no CPU")
     p.add_argument("--whisper-model", choices=["small", "turbo"], default="turbo", help="modelo de letra (turbo = large-v3-turbo; si falta, usa el otro)")
     p.add_argument("--split-syllables", action="store_true", help="experimental: corta notas repetidas en cada sílaba nueva (Fase D2)")
@@ -410,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("devices", help="¿Hay GPU DirectML y modelos ONNX?")
     d.add_argument("--models")
     args = parser.parse_args(argv)
+    if args.cmd == "process" and args.threads < 0:
+        p.error("--threads debe ser cero o un número positivo")
 
     if args.cmd == "version":
         from . import __version__

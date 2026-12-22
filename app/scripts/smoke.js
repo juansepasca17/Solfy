@@ -42,6 +42,35 @@ module.exports = async function smoke({ win, library, runner, packager }) {
   try {
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     await sleep(800);
+    if (process.env.SOLFY_SMOKE_IMPOSTOR === '1') {
+      const assert = require('node:assert/strict');
+      await js("document.querySelector('#home-vocalia').click(); true");
+      for (let i = 0; i < 40 && !(await js("!!document.querySelector('.voc-nav button:nth-child(4)')")); i++) await sleep(100);
+      await js("document.querySelector('.voc-nav button:nth-child(4)').click(); true");
+      const answers = '[data-impostor-choices]';
+      assert.equal(await js(`document.querySelectorAll('${answers} button:disabled').length`), 3);
+      await js("document.querySelector('[data-impostor-play]').click(); true");
+      for (let i = 0; i < 40 && await js(`document.querySelectorAll('${answers} button:disabled').length`); i++) await sleep(150);
+      await js(`document.querySelector('${answers} button:nth-child(2)').click(); true`);
+      assert.match(await js("document.querySelector('.voc-card [role=status]').textContent"), /¡Bien!/);
+      await shot('impostor.png');
+      await js("Array.from(document.querySelectorAll('.voc-card button')).find(b => b.textContent==='Cantar la nota correcta').click(); true");
+      assert.equal(await js("document.querySelector('#note-check').open"), true);
+      await js("document.querySelector('#note-close').click(); true");
+      await js("Array.from(document.querySelectorAll('.voc-card button')).find(b => b.textContent==='Otra ronda').click(); true");
+      assert.equal(await js(`document.querySelectorAll('${answers} button:disabled').length`), 3);
+      await js("document.querySelector('[data-vocal-game=chorus]').click(); document.querySelector('.voc-card .primary').click(); true");
+      assert.match(await js("document.querySelector('#note-help').textContent"), /segunda voz/);
+      await shot('coro-perdido.png');
+      await js("document.querySelector('#note-close').click(); true");
+      await sleep(150);
+      await js("document.querySelector('[data-vocal-game=sonero]').click(); document.querySelector('.voc-card .primary').click(); true");
+      assert.match(await js("document.querySelector('#note-pattern').textContent"), /CantaPausaCantaCanta/);
+      await shot('duelo-soneros.png');
+      await js("document.querySelector('#note-close').click(); true");
+      log('OK juegos de Vocalia, corrección opcional, segunda voz e improvisación');
+      return;
+    }
     if (process.env.SOLFY_SMOKE_IDLE === '1') {
       const assert = require('node:assert/strict');
       const active = () => js("document.querySelector('.view.active').id");
@@ -94,7 +123,17 @@ module.exports = async function smoke({ win, library, runner, packager }) {
         const opus = library.list().find(s => s.sourceExt === 'opus');
         assert.ok(opus);
         runner.prioritize(opus.id);
-        runner.setProfile('economy');
+        await js("document.querySelector('#btn-settings').click(); true");
+        for (let i = 0; i < 30 && !(await js("document.querySelector('#settings-dialog').open")); i++) await sleep(100);
+        await js(`for (const [id, value] of [['set-process-profile','economy'], ['set-gpu-load','quiet']]) {
+          const field = document.getElementById(id);
+          field.value = value;
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        document.querySelector('#set-close').click(); true`);
+        for (let i = 0; i < 10 && (runner.profile !== 'economy' || runner.gpuLoad !== 'quiet'); i++) await sleep(100);
+        assert.equal(runner.profile, 'economy');
+        assert.equal(runner.gpuLoad, 'quiet');
         const m4a = library.list().find(s => s.title === 'clip-aac');
         await js(`var devicePicker = document.querySelector('.song[data-id="${m4a.id}"] select');
           devicePicker.value = 'cpu'; devicePicker.dispatchEvent(new Event('change', { bubbles: true })); true`);
@@ -106,6 +145,9 @@ module.exports = async function smoke({ win, library, runner, packager }) {
         for (const song of library.list()) log(song.title, song.status, song.error || '');
         const ready = library.list().filter(s => s.status === 'ready');
         assert.equal(ready.length, 2);
+        const engineLog = fs.readFileSync(path.join(library.dir(opus.id), 'engine.log'), 'utf8');
+        assert.match(engineLog, /hilos [12] ·/);
+        if (library.song(opus.id).device.pitch === 'gpu') assert.match(engineLog, /intensidad GPU quiet/);
         assert.equal(library.song(m4a.id).device.pitch, 'cpu');
         assert.equal(library.list().find(s => s.title === 'dañado').status, 'error');
         for (const song of ready) {

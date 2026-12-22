@@ -1,13 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {lessons,pattern,recommended,scorePattern} from '../renderer/js/lessons.js';
+import {lessons,pattern,recommended,scorePattern,impostorRound,chorusExercise,soneroExercise,scoreResponse} from '../renderer/js/lessons.js';
 const sing=(seq, fn)=>Array.from({length:Math.ceil(seq.at(-1).end*44)},(_,i)=>{
   const t=i/44;
   const n=seq.find(x=>t<x.end);
   return {t,midi:fn?fn(n,t):n.pitch};
 });
-test('las doce lecciones tienen ejemplos distintos de su prueba y se pueden transportar',()=>{
-  assert.equal(lessons.length,12);
+test('las diez unidades tienen ejemplos vocales con variantes transportables',()=>{
+  assert.equal(new Set(lessons.map(l => l.unit)).size,10);
+  assert.equal(lessons.length,18);
   for (const l of lessons) {
     assert.notDeepEqual(l.demo,l.transfer);
     for(const steps of [l.demo,l.transfer])for(const base of [48,60,72]){
@@ -16,6 +17,39 @@ test('las doce lecciones tienen ejemplos distintos de su prueba y se pueden tran
       assert.equal(scorePattern(seq,sing(seq,()=>null),75).estado,'voz insuficiente');
     }
   }
+});
+
+test('El impostor cambia exactamente una nota y conserva el ritmo al transportar', () => {
+  const positions = new Set();
+  for (let i = 0; i < 8; i++) {
+    const low = impostorRound(i, 48);
+    const high = impostorRound(i, 60);
+    positions.add(low.changed);
+    for (let j = 0; j < low.reference.length; j++) {
+      const a = low.reference[j];
+      const b = low.variant[j];
+      assert.equal(a.start, b.start);
+      assert.equal(a.end, b.end);
+      assert.equal(a.pitch !== b.pitch, low.changed === j);
+      assert.equal(high.variant[j].pitch, b.pitch + 12);
+    }
+  }
+  assert.equal(positions.size, 3);
+});
+
+test('El coro perdido mide la voz objetivo frente a una segunda melodía', () => {
+  const {notes, accompaniment} = chorusExercise(60);
+  assert.ok(notes.every((note, i) => accompaniment[i].start === note.start && accompaniment[i].pitch !== note.pitch));
+  assert.equal(scorePattern(notes, sing(notes), 75).puntos, 100);
+  assert.equal(scorePattern(notes, sing(accompaniment), 75).puntos, 0);
+});
+
+test('Duelo de soneros acepta distintas alturas y exige conservar la pausa', () => {
+  const {notes} = soneroExercise(60);
+  const response = sing(notes, n => n.pitch === null ? null : 71);
+  assert.equal(scoreResponse(notes, response).puntos, 100);
+  assert.equal(scoreResponse(notes, sing(notes, () => 71)).puntos, 75);
+  assert.equal(scoreResponse(notes, response.slice(0, 20)).estado, 'captura incompleta');
 });
 test('una pausa cantada pierde el punto y las desconexiones invalidan la prueba',()=>{
   const seq=pattern([0,null,0,0],69);

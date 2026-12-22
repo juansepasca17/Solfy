@@ -198,6 +198,7 @@ function registerIpc() {
     return true;
   });
   handle('engine:setProfile', (profile) => runner.setProfile(profile));
+  handle('engine:setGpuLoad', (load) => runner.setGpuLoad(load));
   handle('engine:setPaused', (paused) => runner.setPaused(paused));
   handle('engine:prioritize', (id) => {
     library.dir(id);

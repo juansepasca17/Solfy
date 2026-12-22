@@ -14,7 +14,7 @@ Al terminar, **Practicar en Vocalia** propone una frase si hay suficientes lectu
 
 Subes un MP3, M4A, Opus, Ogg, WAV o FLAC y Solfy separa la voz de la música, convierte la melodía del cantante en notas de piano y te deja cantar o solfear encima. Las notas que tienes que cantar aparecen como barras rojas que se acercan a una línea central. Tu voz se dibuja en verde encima de ellas. Al final de cada canción recibes un puntaje, y se guarda un historial con tus promedios.
 
-Puedes seleccionar varios archivos. Solfy los procesa de uno en uno y conserva los trabajos pendientes al cerrar. En Biblioteca puedes pausar la cola o poner un archivo primero. En Ajustes puedes elegir el dispositivo y el perfil de recursos de la siguiente canción. M4A admite AAC y ALAC. El límite es de 15 minutos y 60 MiB por canción, o 256 MiB para WAV y FLAC.
+Puedes seleccionar varios archivos. Solfy los procesa de uno en uno y conserva los trabajos pendientes al cerrar. En Biblioteca puedes pausar la cola o poner un archivo primero. En Ajustes puedes elegir el dispositivo y ajustar CPU y GPU por separado para las próximas canciones. CPU Silencioso limita los hilos y GPU Silencioso deja más tiempo entre cálculos de DirectML. M4A admite AAC y ALAC. El límite es de 15 minutos y 60 MiB por canción, o 256 MiB para WAV y FLAC.
 
 > Solfy procesa y reproduce las canciones sin conexión. La búsqueda opcional de letras en PC abre el navegador externo con la consulta que revises. Consulta [Privacidad](PRIVACY.md).
 

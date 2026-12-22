@@ -103,3 +103,26 @@ test('restaura trabajos y aplica prioridad mientras la cola está pausada', asyn
   assert.equal(children.length, 1);
   assert.equal(runner.queue[0], 'uno');
 });
+
+test('configura CPU y GPU de forma independiente para el próximo archivo', async () => {
+  const { runner, children } = fixture();
+  runner.setDevice('gpu');
+  runner.setProfile('economy');
+  runner.setGpuLoad('full');
+  runner.enqueue('uno');
+  assert.equal(children[0].args[children[0].args.indexOf('--gpu-load') + 1], 'full');
+  assert.equal(Number(children[0].args[children[0].args.indexOf('--threads') + 1]), Math.min(2, require('node:os').availableParallelism()));
+  runner.enqueue('dos');
+  runner.setProfile('performance');
+  runner.setGpuLoad('quiet');
+  const first = runner.current.closed;
+  children[0].emit('error', new Error('fixture'));
+  children[0].emit('close', 1);
+  await first;
+  assert.equal(children[1].args[children[1].args.indexOf('--gpu-load') + 1], 'quiet');
+  assert.equal(Number(children[1].args[children[1].args.indexOf('--threads') + 1]), require('node:os').availableParallelism());
+  const second = runner.current.closed;
+  children[1].emit('error', new Error('fixture'));
+  children[1].emit('close', 1);
+  await second;
+});

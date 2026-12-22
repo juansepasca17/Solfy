@@ -192,3 +192,9 @@ Comparación consecutiva de perfiles con el mismo fragmento MP3 de 32 s y letra,
 Ahorro redujo un 27 % el tiempo de CPU y aumentó un 31 % el tiempo de pared en este clip. Las letras y sus marcas coincidieron. La concordancia entre las versiones fue del 96,5 % de cuadros activos en las notas normales y del 84,0 % en aprendizaje. Los perfiles coincidieron en los cuadros con voz y la diferencia de sus curvas tuvo mediana de 8 cents y máximo de 36. La conversión estándar de CREPE tiene un componente aleatorio. Estas cifras comparan salidas de dos pasadas, sin representar precisión contra una referencia. Faltan repeticiones con archivos largos y medición de energía o VRAM.
 
 Control de lote DirectML sobre el mismo archivo vocal, mismos dos hilos y semilla NumPy 37 restablecida en cada pasada. Con lotes de 1 024 y 256, todas las frecuencias fueron idénticas y la diferencia máxima de periodicidad fue de 0,00000072. El tamaño de lote no introdujo un cambio de frecuencia en este control. La variación entre pasadas completas merece evaluación separada.
+
+### Controles separados de CPU y GPU
+
+El perfil Ahorro de la sección anterior corresponde a la configuración anterior. La versión nueva permite elegir por separado hilos de CPU y pausas entre llamadas a DirectML. En un perfil de prueba se seleccionó Silencioso en ambos controles. Opus completó separación y tono por DirectML con `quiet` y dos hilos. M4A completó el proceso en CPU con dos hilos. Pasaron apertura, exportación y recuperación del fallo de un archivo dañado.
+
+Mismo fragmento vocal de 16 s, misma semilla y dos hilos en las tres corridas de tono. Se observó 5,94 s en GPU Máximo, 5,94 s en Medio y 7,88 s en Silencioso. Frecuencia y periodicidad coincidieron lectura por lectura. El tiempo de preparación en CPU puede cubrir parte de la pausa. Estas medidas son tiempos de procesamiento de un solo fragmento. Temperatura, consumo y ruido del ventilador quedan pendientes de comprobación física.

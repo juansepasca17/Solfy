@@ -1,4 +1,5 @@
-import { lessons, pattern, recommended, scorePattern, pieces, suggestBase } from './lessons.js';
+import { lessons, pattern, recommended, scorePattern, pieces, suggestBase,
+  impostorRound, chorusExercise, soneroExercise, scoreResponse } from './lessons.js';
 import { rangoDe } from './rango.js';
 import { midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
@@ -9,6 +10,8 @@ export function createVocalia(root, practice, checkNote, back) {
   const ctx = practice.ctx;
   const piano = new Piano(ctx, ctx.destination);
   let turn = 0, focus, selected = null, section = 'route';
+  let quizRound = 0;
+  let game = 'impostor';
   const key = 'vocalia.intentos.v1';
   let log = [];
   try {
@@ -37,21 +40,36 @@ export function createVocalia(root, practice, checkNote, back) {
     try {
       await ctx.resume();
       await piano.load();
-      if (turn !== id) return;
+      if (turn !== id) return false;
       const t = ctx.currentTime + 0.06;
       for (const n of notes) piano.play(n.pitch,t+n.start,n.end-n.start,{velocity:settings.volPiano/100});
-    } catch { status.textContent = 'No se pudo preparar el piano.'; }
+      return true;
+    } catch {
+      status.textContent = 'No se pudo preparar el piano.';
+      return false;
+    }
   }
   function render() {
     stop();
     const wrap = el('section',null,'voc-wrap');
     const nav = el('nav',null,'voc-nav');
-    for (const [value,label] of [['route','Mi ruta'],['free','Explorar'],['lab','Laboratorio']]) {
+    for (const [value,label] of [['route','Mi ruta'],['free','Explorar'],['lab','Laboratorio'],['games','Juegos']]) {
       const b = button(label,()=>{section=value;selected=null;if(value==='route')focus=null;render();});
       b.setAttribute('aria-pressed',String(value === section));
       nav.append(b);
     }
     wrap.append(el('h1','Vocalia'),nav);
+    if (section === 'games') {
+      const menu = el('nav', null, 'voc-nav voc-actions');
+      menu.setAttribute('aria-label', 'Elige un juego');
+      for (const [id, name] of [['impostor','El impostor'], ['chorus','El coro perdido'], ['sonero','Duelo de soneros']]) {
+        const item = button(name, () => { game = id; render(); });
+        item.setAttribute('aria-pressed', String(game === id));
+        item.dataset.vocalGame = id;
+        menu.append(item);
+      }
+      wrap.append(menu);
+    }
     const card = el('article',null,'voc-card');
     const status = el('p',null,'muted');
     status.setAttribute('role','status');
@@ -130,6 +148,70 @@ export function createVocalia(root, practice, checkNote, back) {
         practice.player.seek(Math.max(0,focus.start-0.6));
         back();
       }));
+    } else if (section === 'games' && game === 'impostor') {
+      const example = impostorRound(quizRound, base);
+      const choices = el('div', null, 'voc-actions');
+      const correction = button('Cantar la nota correcta', () => {
+        stop();
+        const goal = example.reference[example.changed].pitch;
+        checkNote(goal, (pitch, result) => msg(pitch, result, null, false, 'impostor'));
+      });
+      correction.hidden = true;
+      const options = ['Primera', 'Segunda', 'Tercera'].map((name, index) => {
+        const option = button(name, () => {
+          for (const choice of options) choice.disabled = true;
+          const note = example.reference[example.changed].pitch;
+          const text = `Cambió la ${['primera', 'segunda', 'tercera'][example.changed]} nota. La correcta es ${midiName(note)}.`;
+          status.textContent = index === example.changed ? '¡Bien! ' + text : text;
+          correction.hidden = false;
+        });
+        option.disabled = true;
+        choices.append(option);
+        return option;
+      });
+      choices.setAttribute('aria-label', 'Qué nota cambió');
+      choices.dataset.impostorChoices = '';
+      card.append(el('h2', 'El impostor'),
+        el('p', 'Escucha dos melodías de tres notas. ¿Cuál cambió en la segunda?'),
+        el('label', 'Nota inicial '));
+      card.lastChild.append(picker);
+      const listen = button('▶ Escuchar las dos melodías', async () => {
+        const offset = example.reference.at(-1).end + 0.65;
+        const second = example.variant.map(note => ({ ...note, start: offset + note.start, end: offset + note.end }));
+        if (await play([...example.reference, ...second], status) && correction.hidden) {
+          for (const option of options) option.disabled = false;
+          status.textContent = 'Elige la nota que cambió.';
+        }
+      }, true);
+      listen.dataset.impostorPlay = '';
+      card.append(listen, choices);
+      actions.append(correction, button('Otra ronda', () => { quizRound++; render(); }));
+    } else if (section === 'games') {
+      const chorus = game === 'chorus';
+      const title = chorus ? 'El coro perdido' : 'Duelo de soneros';
+      const exercise = chorus ? chorusExercise(base) : soneroExercise(base);
+      const description = chorus
+        ? 'Escucha tu melodía y la segunda voz por separado. Luego canta tu parte mientras suena la otra.'
+        : 'Después de la llamada, inventa una respuesta en los pulsos marcados. Deja que suene solo el piano durante la pausa.';
+      card.append(el('h2', title), el('p', description), el('label', 'Nota inicial '));
+      card.lastChild.append(picker);
+      if (chorus) {
+        actions.append(
+          button('▶ Mi parte', () => play(exercise.notes, status)),
+          button('▶ Segunda voz', () => play(exercise.accompaniment, status)),
+          button('▶ Ambas', () => play([...exercise.notes, ...exercise.accompaniment], status)),
+        );
+      } else {
+        actions.append(button('▶ Oír la llamada', () => play(exercise.demo.filter(n => n.pitch !== null), status)));
+      }
+      actions.append(button(chorus ? 'Cantar mi parte' : 'Improvisar mi respuesta', () => {
+        stop();
+        const help = chorus
+          ? 'Usa auriculares. Escucha tu parte y canta encima de la segunda voz después de la pausa.'
+          : 'Usa auriculares. Escucha la llamada y canta cualquier nota en los pulsos marcados.';
+        checkNote(base, (goal, result) => msg(goal, result, null, false, game),
+          { ...exercise, title, help, freePitch: !chorus, score: chorus ? scorePattern : scoreResponse });
+      }, true));
     } else if (section==='lab') {
       card.append(el('small','LABORATORIO · ALTURA'),el('h2','Centro y estabilidad'),
         el('p','Prueba dos vocales a la misma altura. Compara el centro y la dispersión después de cada intento.'),
@@ -198,7 +280,7 @@ export function createVocalia(root, practice, checkNote, back) {
       actions.append(button('▶ Escuchar',()=>play(seq.filter(n=>n.pitch!=null),status)),
         button('Practicar',()=>sing(false),true),button('Probar variante',()=>sing(true)));
       if (section==='route') {
-        card.append(el('p',upcoming===-1?'Has completado las doce variantes. Puedes repasar cualquier lección.':
+        card.append(el('p',upcoming===-1?'Has completado todas las variantes. Puedes repasar cualquier lección.':
           'La ruta sugiere la primera variante pendiente de alcanzar 80 puntos. Puedes avanzar cuando quieras.','muted small'));
         actions.append(button('Siguiente →',()=>{selected=(idx+1)%lessons.length;render();}));
       }

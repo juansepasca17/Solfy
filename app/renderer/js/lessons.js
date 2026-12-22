@@ -13,6 +13,12 @@ const rows = [
   ['Fraseo','Eco musical','Escucha el arco completo. Repite de memoria sobre «la» y comprueba el regreso.','El intervalo es la distancia entre dos alturas. Mantén esas distancias al transportar.',[0,2,4,2,0],[2,4,5,4,2]],
   ['Fraseo','Una frase, dos vocales','Canta el primer motivo con «a» y el segundo con «o». Compara el centro.','El timbre puede variar aunque la frecuencia fundamental permanezca igual.',[0,3,5,3],[0,4,5,4]],
   ['Fraseo','El director','Escucha una vez y responde sin nombres de nota durante el canto.','Retirar la guía permite probar el recuerdo del contorno.',[0,4,7,4,2,0],[0,3,7,5,3,0]],
+  ['Intervalos','Cambia la distancia','Escucha la nota de partida y canta primero una cuarta y luego una quinta en la variante.','La cuarta justa abarca cinco semitonos y la quinta justa, siete.',[0,5,0],[0,7,0]],
+  ['Dicción','Una vocal después de la consonante','Canta «ma» en cada nota. Repite con «na» y escucha si la vocal mantiene la misma altura.','La consonante marca el comienzo y la vocal sostiene la altura. El resultado mide afinación.',[0,2,4,2],[0,3,5,3]],
+  ['Registro','Un paso en tu zona cómoda','Elige la nota inicial y canta «nu» al subir y volver. Si sientes esfuerzo, haz una pausa y elige otro inicio.','Puedes estudiar una zona del registro con intervalos pequeños. La nota de inicio queda a tu elección.',[0,2,4,2,0],[0,2,5,2,0]],
+  ['Dinámica y color','Misma afinación, otro nivel','Canta suave y repite con un volumen cómodo algo mayor. Escucha si conservas el centro de las notas.','Cambiar el nivel puede afectar la afinación. Aquí se compara altura, y el nivel se puede explorar en Laboratorio.',[0,0,2,0],[0,0,-2,0]],
+  ['Adornos','Dos notas hacia el destino','Canta las dos primeras notas por separado y termina en la tercera. Repite el patrón en la variante.','Un adorno puede conducir hacia una nota principal. Practicar sus alturas por separado ayuda a reconocerlas.',[-2,-1,0],[-3,-2,0]],
+  ['Armonía','Oye la tercera','Recuerda la primera nota mientras cantas la tercera y vuelves. Repite con la otra tercera.','El cambio de un semitono distingue una tercera mayor de una menor.',[0,4,0],[0,3,0]],
 ];
 export const lessons = rows.map(([unit,title,action,theory,demo,transfer],i)=>({
   id:i+1,unit,title,action,theory,demo,transfer,blind:i===11
@@ -20,6 +26,41 @@ export const lessons = rows.map(([unit,title,action,theory,demo,transfer],i)=>({
 
 export function pattern(steps, root, beat=0.85) {
   return steps.map((d,i)=>({pitch:d===null ? null : root+d, start:i*beat,end:(i+1)*beat}));
+}
+
+const impostorPhrases = [
+  { steps: [0, 2, 4], changed: 1, offset: 1 },
+  { steps: [0, 5, 2], changed: 2, offset: -1 },
+  { steps: [3, 2, 0], changed: 0, offset: 1 },
+  { steps: [0, -2, 0], changed: 1, offset: -1 },
+];
+
+export function impostorRound(index, root) {
+  const { steps, changed, offset } = impostorPhrases[index % impostorPhrases.length];
+  const variant = steps.map((step, i) => i === changed ? step + offset : step);
+  return { reference: pattern(steps, root, 0.65), variant: pattern(variant, root, 0.65), changed };
+}
+
+export function chorusExercise(root) {
+  return {
+    notes: pattern([4, 5, 7, 5, 4], root),
+    accompaniment: pattern([0, 2, 4, 2, 0], root),
+  };
+}
+
+export function soneroExercise(root) {
+  return {
+    demo: pattern([0, 4, null, 2], root),
+    notes: pattern([0, null, 0, 0], root),
+    accompaniment: pattern([-12, -12, -12, -12], root).map(note => ({ ...note, end: note.start + 0.10 })),
+  };
+}
+
+export function scoreResponse(seq, readings) {
+  // Reuse capture and pause checks. Any voiced pitch can fill a response pulse.
+  const target = seq.map(note => ({ ...note, pitch: note.pitch === null ? null : 60 }));
+  const voice = readings.map(frame => ({ t: frame.t, midi: Number.isFinite(frame.midi) ? 60 : null }));
+  return scorePattern(target, voice, 50);
 }
 
 export function recommended(history,level) {

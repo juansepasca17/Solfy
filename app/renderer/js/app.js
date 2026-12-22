@@ -549,6 +549,7 @@ async function openSettings() {
   $('#calib-status').textContent = practice.mode === 'sing' ? 'Cambia a Escuchar guía para probar el micrófono.' : '';
   $('#set-device').value = settings.device;
   $('#set-process-profile').value = settings.processProfile;
+  $('#set-gpu-load').value = settings.gpuLoad;
   showGpuInfo();
   const info = await window.solfy.info();
   $('#about').textContent = `Solfy ${info.version} · Piano: Salamander Grand Piano (CC-BY 3.0, Alexander Holm) · Separación: Demucs · Tono: CREPE`;
@@ -584,6 +585,14 @@ $('#set-process-profile').onchange = async ({ target }) => {
   try {
     await window.solfy.engine.setProfile(target.value);
     settings.processProfile = target.value;
+  } catch (error) {
+    toast(error.message);
+  }
+};
+$('#set-gpu-load').onchange = async ({ target }) => {
+  try {
+    await window.solfy.engine.setGpuLoad(target.value);
+    settings.gpuLoad = target.value;
   } catch (error) {
     toast(error.message);
   }
@@ -701,6 +710,7 @@ if (platform.canProcess && window.solfy.engine.setProfile) {
   Promise.all([
     window.solfy.engine.setDevice(settings.device),
     window.solfy.engine.setProfile(settings.processProfile),
+    window.solfy.engine.setGpuLoad(settings.gpuLoad),
   ]).then(() => window.solfy.engine.setPaused(settings.processPaused)).catch(e => toast(e.message));
 }
 renderLibrary();

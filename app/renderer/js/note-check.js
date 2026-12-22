@@ -44,7 +44,7 @@ export function bindNoteCheck(practice) {
     for (let n = Math.min(36,prev); n <= Math.max(84,prev); n++) target.add(new Option(midiName(n), n));
     target.value = prev;
     $('title').textContent = task?.title || 'Sostén una nota';
-    $('help').textContent = task ? 'Escucha el ejemplo y repítelo después de la pausa. Usa auriculares. No se guarda audio.' :
+    $('help').textContent = task ? task.help || 'Escucha el ejemplo y repítelo después de la pausa. Usa auriculares. No se guarda audio.' :
       'Usa auriculares. Escucha el piano y canta una vocal cómoda durante dos segundos. No se guarda audio.';
     $('progress').max = task?.notes.at(-1).end ?? 2;
     target.closest('label').hidden = !!task;
@@ -52,7 +52,7 @@ export function bindNoteCheck(practice) {
     if (task) {
       for (const n of task.notes) {
         const cell = document.createElement('span');
-        cell.textContent = n.pitch == null ? 'Pausa' : midiName(n.pitch);
+        cell.textContent = n.pitch == null ? 'Pausa' : task.freePitch ? 'Canta' : midiName(n.pitch);
         $('pattern').append(cell);
       }
     }
@@ -72,7 +72,7 @@ export function bindNoteCheck(practice) {
     if (turn !== generation) return;
     const now=ctx.currentTime;
     if (task) {
-      for (const n of task.notes) if (n.pitch!=null)
+      for (const n of task.demo || task.notes) if (n.pitch!=null)
         piano.play(n.pitch, now+n.start,(n.end-n.start)*0.8,{velocity:settings.volPiano/100});
     } else piano.play(Number(target.value), now, 0.8, {velocity:settings.volPiano/100});
   }
@@ -97,6 +97,9 @@ export function bindNoteCheck(practice) {
       $('state').textContent = 'Escucha. Canta cuando aparezca la indicación.';
       const duration = Number($('progress').max);
       const start = ctx.currentTime + (task ? duration+0.85 : 1.6);
+      for (const note of task?.accompaniment || []) {
+        piano.play(note.pitch, start + note.start, note.end - note.start, { velocity: settings.volPiano * 0.004 });
+      }
       const lag = task ? settings.latencyMs/1000 : 0;
       let index=-1;
       const frames = [];
@@ -115,17 +118,17 @@ export function bindNoteCheck(practice) {
               if (task.blind) el.textContent='•';
             });
             const pitch=task.notes[i].pitch;
-            $('state').textContent = pitch==null ? 'Silencio' : task.blind ? 'Canta de memoria' : 'Canta '+midiName(pitch);
+            $('state').textContent = pitch==null ? 'Silencio' : task.freePitch ? 'Improvisa' : task.blind ? 'Canta de memoria' : 'Canta '+midiName(pitch);
           }
         }
         if (elapsed < 0 || elapsed > duration) return;
         frames.push({t:elapsed,midi,rms});
         if (peak >= 0.995) loud++;
         const expected=task ? task.notes.find(n=>elapsed<n.end)?.pitch : goal;
-        pointer(task?.blind || midi == null || expected == null ? null : (midi-expected)*100);
+        pointer(task?.blind || task?.freePitch || midi == null || expected == null ? null : (midi-expected)*100);
         $('progress').value = elapsed;
         if (!task) $('state').textContent = 'Canta ' + midiName(goal) + ' ahora';
-        $('live').textContent = task?.blind || expected==null ? '' : midi == null ? 'Sin tono claro' :
+        $('live').textContent = task?.blind || task?.freePitch || expected==null ? '' : midi == null ? 'Sin tono claro' :
           midiName(midi) + ' · ' + Math.round((midi-expected)*100) + ' cents';
       };
       timer = setTimeout(() => {
@@ -151,6 +154,12 @@ export function bindNoteCheck(practice) {
         }
         notify?.(goal, result);
         if (task) {
+          if (task.freePitch) {
+            $('state').textContent = result.hits + ' de ' + result.count + ' pulsos con voz';
+            $('live').textContent = 'Pausas respetadas ' + result.quiet + ' de ' + result.rests;
+            $('detail').textContent = 'La prueba mide voz y silencio dentro de cada pulso.';
+            return;
+          }
           $('state').textContent = Math.round(result.puntos)+'/100 · '+result.hits+' de '+result.count+' notas';
           if(task.coach){
             const names=task.notes.map((n,i)=>{

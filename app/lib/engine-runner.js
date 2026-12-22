@@ -46,7 +46,8 @@ class EngineRunner {
     this.queue = [];
     this.current = null;
     this.device = 'auto'; // 'auto' | 'cpu' | 'gpu' (Ajustes → Procesamiento de canciones)
-    this.profile = 'balanced';
+    this.profile = 'medium';
+    this.gpuLoad = 'medium';
     this.paused = false;
     this.stopping = false;
     this.queueClock = 0;
@@ -59,8 +60,13 @@ class EngineRunner {
   }
 
   setProfile(profile) {
-    if (!['economy', 'balanced', 'performance'].includes(profile)) throw new Error('Perfil inválido');
+    if (!['economy', 'medium', 'balanced', 'performance'].includes(profile)) throw new Error('Perfil de CPU inválido');
     this.profile = profile;
+  }
+
+  setGpuLoad(load) {
+    if (!['quiet', 'medium', 'full'].includes(load)) throw new Error('Intensidad de GPU inválida');
+    this.gpuLoad = load;
   }
 
   setPaused(paused) {
@@ -172,8 +178,14 @@ class EngineRunner {
     const requested = ['cpu', 'gpu'].includes(song.queuedDevice) ? song.queuedDevice : this.device;
     const device = requested === 'auto' && this.hardwareGpu === false ? 'cpu' : requested;
     const args = [...pre, 'process', '--input', this.library.sourceFile(id), '--out', dir, '--title', song.title, '--device', device];
-    if (this.profile === 'economy') args.push('--threads', '2', '--economy');
-    if (this.profile === 'performance') args.push('--threads', String(os.availableParallelism()));
+    const available = os.availableParallelism();
+    const threads = {
+      economy: Math.min(2, available),
+      medium: Math.max(1, Math.floor(available / 2)),
+      performance: available,
+    }[this.profile];
+    if (threads) args.push('--threads', String(threads));
+    if (device !== 'cpu') args.push('--gpu-load', this.gpuLoad);
     if (song.lyricsRequested) args.push('--lyrics');
 
     const child = spawn(cmd, args, { cwd, env: engineEnv(models), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
