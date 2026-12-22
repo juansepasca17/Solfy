@@ -92,3 +92,9 @@ Leer [CONTINUIDAD.md](CONTINUIDAD.md). En fuentes, después de 1.2.0-dev.3, se r
 - La importación local admite MP3, M4A con AAC o ALAC, Opus, Ogg Vorbis u Opus, WAV PCM y FLAC. Límite de 15 min, 60 MiB por archivo comprimido y 256 MiB para WAV y FLAC. El paquete .solfy mantiene la estructura vigente.
 - La cola se puede pausar después del trabajo activo, reanudar, priorizar y recuperar al arrancar. La recuperación vuelve a empezar el análisis de un archivo interrumpido. Se puede elegir CPU o GPU por archivo pendiente. El perfil Ahorro reduce hilos de CPU y el lote de tono en DirectML. Equilibrado conserva los valores previos. Rendimiento permite más hilos de CPU. Se conserva un trabajo a la vez mientras se mide el rendimiento y la memoria de la ejecución simultánea.
 - Prueba de Electron en un perfil nuevo. El lote contenía una ruta inválida, un M4A dañado, un AAC válido y un Opus válido. Se comprobó pausa, prioridad, fallo aislado, apertura y exportación de los dos archivos procesados. Gitana pasó la prueba de humo de letras, práctica, partitura y tomas. 89 pruebas de la app y 35 del motor. [Escuchas pendientes para Astra](REVISION-ASTRA.md).
+
+### Instalador local 1.2.0-dev.4
+
+`app/dist/fase1c/Solfy-Setup-1.2.0-dev.4.exe`, revisión de aplicación cfc5009. Instalador Windows x64 sin firma de 1 278 022 112 bytes. SHA-256 `2EC4B33A4C138E09544B661A258BE9F671B719ADC8DB821F9D10B441D8BCDCF9`. Siete archivos de interfaz e integración verificados contra el asar. El ejecutable congelado completó el M4A AAC con Whisper y CPU limitada a dos hilos, y Opus con DirectML. Queda pendiente la instalación y actualización en un perfil limpio con Windows.
+
+El perfil temporal de Electron procesó la mezcla de prueba de Gitana de 6:54, transcribió la letra y exportó el paquete. Pasaron reproducción, mezclas, partitura, edición de notas, historial y tomas con micrófono simulado. El mayor retraso observado del proceso principal fue 57 ms con las capturas excluidas.

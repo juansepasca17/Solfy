@@ -4,7 +4,7 @@ Esta guía de ejecución acompaña al plan maestro local. [Estado técnico](ESTA
 
 ## Punto actual
 
-Windows dispone de una compilación independiente de Solfy y una vista previa integrada con elementos de las fases 2 a 6. El detector opcional en Rust/WASM superó las seis comparaciones de banco y la prueba de recuperación a JS. Faltan la validación con voces anotadas y dispositivos físicos, ampliar el currículo y probar distribución y Android. La aplicación de uso diario sigue sin cambios.
+Windows dispone de una compilación independiente de Solfy y una vista previa integrada con elementos de las fases 2 a 6. La fase 1B dejó mediciones del motor y conservó el detector tras el banco anotado inicial. La vista previa 1.2.0-dev.4 incorpora los formatos y controles de cola de la fase 1C. Quedan la comparación de consumo y concurrencia, las voces anotadas en español, las pruebas físicas, la ampliación del currículo y la entrega de Windows y Android.
 
 ## Qué verá quien canta
 

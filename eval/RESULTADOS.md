@@ -173,3 +173,22 @@ Repetición en los primeros 16 s de cada grabación, cuatro en inglés y cuatro 
 | Coreano | 89,31 / 89,31 / 89,90 % | 55,87 / 55,87 / 55,87 % |
 
 El refinamiento no alcanzó la ganancia de dos puntos en afinación. El F1 individual de en040b bajó de 63,77 a 60,00 %. Se mantiene el método vigente. El corpus sirve para tono y notas de voz aislada. Quedan por validar referencias independientes en español, voz con acompañamiento y desfase de palabras. La primera ejecución CPU con grabaciones completas se detuvo para reducir el tiempo del banco. Resultados íntegros de la repetición en `eval/cache/fase1b/csd-16s-directml.json`.
+
+### Procesamiento largo y formatos de la fase 1C
+
+La aplicación de desarrollo procesó 6:54 de Gitana en un perfil temporal. Se usó un MP3 de prueba reconstruido a partir de las pistas locales, para poder repetir el recorrido completo. Separación y tono en DirectML, letra en CPU. Tiempo de pared del motor de 228,5 s, con 83,8 s de separación, 10,9 s de escritura y preparación de voz y 129,3 s con tono y letra solapados. Pico residente de 3 223 MiB del motor. El programa empaquetador estuvo activo durante parte de la prueba. El ensayo mide la finalización del flujo, no una aceleración sobre las pasadas previas ni el consumo de VRAM.
+
+Los archivos M4A AAC y ALAC, Opus, Ogg Vorbis, WAV y FLAC se decodificaron localmente. WAV de 96 kHz se redujo a 48 kHz conservando duración. Electron procesó y exportó un M4A y un Opus del mismo lote. Un M4A dañado quedó en error y el lote continuó. También se verificó que la asignación de CPU en la cola prevalece sobre el ajuste global de GPU. El motor congelado procesó M4A en CPU con letra y dos hilos, y Opus en DirectML. La prueba no estima el consumo energético del perfil Ahorro.
+
+La prueba larga terminó con `OK`. La aplicación confirmó el estado listo en unos 237 s y exportó el paquete en 108 ms. El mayor retraso observado del bucle de eventos del proceso principal fue de 57 ms. También pasaron reproducción, palabras y sílabas, piano y voz original, cambio de tono, partitura, edición de notas, grabación simulada y manejo de tomas.
+
+Comparación consecutiva de perfiles con el mismo fragmento MP3 de 32 s y letra, después de terminar la compilación y la prueba larga. Una ejecución por perfil.
+
+| Perfil | Pared | Tiempo acumulado de CPU | Pico residente | Tono / letra |
+|---|---:|---:|---:|---:|
+| Equilibrado | 55,2 s | 192,9 s | 2 189 MiB | 9,7 / 36,1 s |
+| Ahorro | 72,5 s | 140,3 s | 2 147 MiB | 9,6 / 56,0 s |
+
+Ahorro redujo un 27 % el tiempo de CPU y aumentó un 31 % el tiempo de pared en este clip. Las letras y sus marcas coincidieron. La concordancia entre las versiones fue del 96,5 % de cuadros activos en las notas normales y del 84,0 % en aprendizaje. Los perfiles coincidieron en los cuadros con voz y la diferencia de sus curvas tuvo mediana de 8 cents y máximo de 36. La conversión estándar de CREPE tiene un componente aleatorio. Estas cifras comparan salidas de dos pasadas, sin representar precisión contra una referencia. Faltan repeticiones con archivos largos y medición de energía o VRAM.
+
+Control de lote DirectML sobre el mismo archivo vocal, mismos dos hilos y semilla NumPy 37 restablecida en cada pasada. Con lotes de 1 024 y 256, todas las frecuencias fueron idénticas y la diferencia máxima de periodicidad fue de 0,00000072. El tamaño de lote no introdujo un cambio de frecuencia en este control. La variación entre pasadas completas merece evaluación separada.
