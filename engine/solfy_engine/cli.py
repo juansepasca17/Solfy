@@ -225,6 +225,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
     write_ogg(out / "vocals.ogg", vocals, sr, lambda f: rep(0.5 + f * 0.5))
 
     vocals16k = to_mono_16k(vocals, sr)
+    del vocals  # la pista estéreo ya se guardó; CREPE y Whisper usan la copia mono
     words = None
     if parallel_lyrics and use_gpu:
         freq, periodicity, words = _pitch_and_lyrics_parallel(vocals16k, models_dir, duration, prog.reporter("pitch_lyrics"), used, gpu_failed, log)

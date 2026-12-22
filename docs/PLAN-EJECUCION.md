@@ -44,6 +44,15 @@ Una canción con letra reconocida no constituye una partitura validada. Los frag
 
 En PC, detectar respuestas repetidas y ofrecerlas solo como sugerencia. Mantener ambas voces por defecto, con opción de cantar la principal, cantar el coro o corregir las marcas manualmente. Evitar puntuar los descansos. Distinguir una respuesta del coro de una segunda voz simultánea. La separación polifónica requiere otra evaluación. Para la siguiente validación, reservar grabaciones independientes con coros alternados, dúos, solistas, unísonos y metales. Anotar entradas y salidas a oído antes de mirar las predicciones. Contar falsos avisos por canción, respuestas omitidas, error temporal y segundos del solista silenciados por error. Mantener la confirmación manual.
 
+## Fase 1C · Formatos y cola después de validar el motor
+
+Esta ampliación sustituye el límite inicial de solo MP3 para futuras importaciones en PC. Mantener el procesamiento pesado en PC. Solfy ya selecciona varios archivos, procesa uno por vez y guarda las pistas y anotaciones en la biblioteca. El .solfy se genera al exportar. Al reabrir se reutiliza el análisis. La detección opcional de coro puede realizarse en la primera apertura.
+
+1. Añadir Opus y M4A primero. Probar Ogg Opus, Ogg Vorbis, AAC y ALAC en M4A, WAV y FLAC. Evaluar WebM de audio después. Revisar licencia y empaquetado del decodificador offline. Identificar el formato real, rechazar archivos dañados, protegidos o fuera de límites, acotar memoria y duración al decodificar. Evitar convertir a MP3 intermedio. Probar selección, arrastre, reintento y eliminación sin tocar el original. Mantener compatibilidad de biblioteca y paquetes antiguos.
+2. Mejorar la cola existente con orden, progreso por canción, pausa entre trabajos, cancelar, reintentar y recuperar tras reinicio. Un archivo malo no debe cancelar el lote. Publicar resultados completos de forma atómica. Reabrir la canción sin repetir separación, tono ni letra.
+3. Separar dispositivo de intensidad. Probar perfiles Ahorro, Equilibrado y Rendimiento con límites de hilos, tamaño de lote y pausas. No prometer porcentajes exactos de GPU. Mantener una canción a la vez por defecto. Probar una en CPU y otra en GPU solo con memoria suficiente, considerando que Whisper ya puede ocupar CPU mientras CREPE usa GPU.
+4. Comparar los mismos lotes con canciones cortas y largas. Registrar tiempos totales y por canción, pico de RAM y VRAM, CPU, GPU y respuesta de la interfaz. Aceptar paralelismo solo si mejora el tiempo total sin bloqueos, pérdida de resultados o degradación musical. Validar que Ahorro reduce el consumo medido. Simular falta de memoria, cancelación, cierre y fallo de GPU con recuperación segura.
+
 ## Currículo y juegos
 
 Unidades en orden sugerido. Escucha e imitación, centro y estabilidad, intervalos y memoria, pulso y síncopa, fraseo y dicción, registro y agudos, dinámica y color, adornos, armonía e improvisación. Especializaciones previstas en salsa, bolero, ranchera y pop.

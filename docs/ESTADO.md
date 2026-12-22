@@ -81,3 +81,7 @@ Se recomienda esta vista previa frente a dev.2. El análisis de coros se basa en
 - El repaso voluntario ofrece la frase con voz original o piano y un ejercicio pausado de hasta tres notas con indicaciones de altura. Se conserva el registro en Laboratorio. El usuario decide si repetir. No se deduce cantidad de aire a partir de afinación.
 - Verificación local con 86 pruebas JS, comprobación de 43 archivos y 30 pruebas Python. Escucha de la pista separada de A fuego lento y pruebas en perfiles aislados. Ver eval/RESULTADOS.md.
 - Pendientes independientes del instalador local: medir con más voces anotadas, comprobar audio físico y latencia real, ampliar las unidades didácticas, verificar la instalación en limpio y completar Android antes del rediseño de la fase 10.
+
+## Reanudación · motor antes de los nuevos formatos
+
+Leer [CONTINUIDAD.md](CONTINUIDAD.md). En fuentes, después de 1.2.0-dev.3, se redujo la memoria temporal de escritura de pistas y pasaron 32 pruebas del motor. El instalador anterior no contiene esta última optimización. Se añadió la fase 1C en ambos planes. La fase 1B sigue en validación.
