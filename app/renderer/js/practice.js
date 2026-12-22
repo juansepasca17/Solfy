@@ -10,7 +10,7 @@ import { settings } from './settings.js';
 import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
 import { letraPorNota } from './silabas.js';
-import { alinearLetra, letraSobreNotas, coincidencias } from './letra.js';
+import { alinearLetra, letraSobreNotas, coincidencias, leerLrc } from './letra.js';
 import { detectarFrases, fraseEn } from './frases.js';
 import { rangoDe, sumarLectura, tonoSugerido } from './rango.js';
 import { sumarIntento, fallo, peores } from './calor.js';
@@ -109,6 +109,7 @@ export class Practice {
     this._finishSession('switch', true);
     const data = await window.solfy.library.load(id);
     this.id = id;
+    this.previousLyrics = null;
     this.data = data;
     this.notesNormal = parseNotes(data.notes);
     this.notesLearning = parseNotes(data.notesLearning);
@@ -801,35 +802,130 @@ export class Practice {
     });
 
     // pegar la letra real: se alinea con lo que reconoció Whisper (o sílaba por nota si no hay transcripción)
-    $('#btn-paste-lyrics').addEventListener('click', () => {
+    const lyricsDialog = $('#lyrics-dialog');
+    const query = $('#lyrics-query');
+    const status = $('#lyrics-status');
+    const input = $('#lyrics-text');
+    const msg = $('#lyrics-msg');
+    const fileInput = $('#lyrics-file');
+    let lyricsSong;
+    let searching = false;
+    const openLyrics = (search) => {
       if (!this.data) return;
+      lyricsSong = this.id;
+      msg.textContent = '';
+      $('#lyrics-undo').hidden = !this.previousLyrics || this.previousLyrics.saved !== this.words;
+      searching = false;
+      $('#lyrics-search').hidden = !search;
+      query.value = [this.data.song.artist, this.data.song.title || this.data.meta.title]
+        .filter(Boolean).join(' ').replace(/\.(mp3|solfy|midi?)$/i, '').replace(/_/g, ' ').trim().slice(0,160);
+      status.textContent = 'El navegador enviará a Google este texto seguido de «letra». El audio se queda en tu equipo.';
       $('#lyrics-help').textContent = this.words && this.words.length
         ? 'Pega la letra real. Solfy corrige el texto que reconoció en la voz y conserva sus tiempos, sílaba por sílaba.'
         : 'Esta canción no tiene letra transcrita: Solfy pondrá una sílaba en cada nota, en orden. Luego puedes corregir en el editor.';
-      $('#lyrics-text').value = (this.words || []).map((w) => w.word).join(' ');
-      $('#lyrics-dialog').showModal();
-    });
-    $('#lyrics-cancel').addEventListener('click', () => $('#lyrics-dialog').close());
-    $('#lyrics-apply').addEventListener('click', async () => {
-      const text = $('#lyrics-text').value;
-      const rec = this.words || [];
-      const words = rec.length ? alinearLetra(text, rec, this.data.meta.duration) : letraSobreNotas(text, this.notes);
-      if (!words.length) {
-        this.toast('No hay letra para acomodar.');
+      input.value = (this.words || []).map((w) => w.word).join(' ');
+      lyricsDialog.showModal();
+      if (search) query.focus();
+      else input.select();
+    };
+    $('#btn-paste-lyrics').addEventListener('click', () => openLyrics(false));
+    $('#btn-find-lyrics').addEventListener('click', () => openLyrics(true));
+    $('#lyrics-open').addEventListener('click', async () => {
+      if (!lyricsDialog.open || lyricsSong !== this.id) return;
+      if (!query.value.trim() || /[\\/]/.test(query.value)) {
+        status.textContent = 'Escribe un título sin rutas ni enlaces.';
         return;
       }
+      searching = true;
+      status.textContent = 'Copia la letra en el navegador y vuelve aquí.';
       try {
-        this.words = await window.solfy.lyrics.save(this.id, words);
-        $('#lyrics-dialog').close();
-        $('#lyrics-toggle-wrap').hidden = false;
+        await window.solfy.lyrics.search(query.value);
+      } catch {
+        searching = false;
+        status.textContent = 'No se pudo abrir el navegador. Puedes pegar la letra manualmente.';
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (!searching || !lyricsDialog.open || lyricsSong !== this.id) return;
+      searching = false;
+      input.select();
+      status.textContent = 'Pulsa «Pegar del portapapeles» o Ctrl+V y revisa la letra.';
+    });
+    input.addEventListener('paste', (event) => {
+      const text = event.clipboardData?.getData('text/plain');
+      if (!text?.trim() || text.length + input.value.length - (input.selectionEnd - input.selectionStart) > 20000) {
+        event.preventDefault();
+        msg.textContent = 'Copia una letra de hasta 20.000 caracteres.';
+        return;
+      }
+      msg.textContent = 'Revisa la letra y pulsa «Acomodar letra» para sincronizar.';
+    });
+    $('#lyrics-import').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files[0];
+      fileInput.value = '';
+      if (!file) return;
+      const id = this.id;
+      try {
+        if (file.size > 80000 || !/\.(txt|lrc)$/i.test(file.name)) throw new Error('Elige un TXT o LRC de hasta 80 kB.');
+        const text = await file.text();
+        if (!lyricsDialog.open || id !== this.id) return;
+        if (!text.trim() || text.length > 20000 || text.includes('\u0000')) throw new Error('Revisa el archivo. Máximo 20.000 caracteres de texto.');
+        input.value = text;
+        msg.textContent = 'Texto cargado. Revisa las líneas antes de guardar.';
+      } catch (e) { msg.textContent = e.message; }
+    });
+    lyricsDialog.addEventListener('close', () => {
+      searching = false;
+      input.value = '';
+    });
+    $('#lyrics-cancel').addEventListener('click', () => $('#lyrics-dialog').close());
+    const saveLyrics = async (words, message, undo = false) => {
+      const id = this.id;
+      const old = this.words || [];
+      $('#lyrics-apply').disabled = $('#lyrics-undo').disabled = true;
+      try {
+        const saved = await window.solfy.lyrics.save(id, words);
+        if (id !== this.id) return;
+        this.words = saved;
+        this.previousLyrics = undo ? null : { old, saved };
+        lyricsDialog.close();
+        $('#lyrics-toggle-wrap').hidden = !saved.length;
         settings.showLyrics = true;
         $('#show-lyrics').checked = true;
         this.applySettings();
         this._applyNotes();
-        this.toast(rec.length ? `Letra acomodada: ${coincidencias(text, rec)} de ${rec.length} palabras coincidieron con la voz.` : 'Letra repartida sobre las notas. Corrige lo que haga falta en el editor.');
+        this.toast(message);
       } catch (e) {
-        this.toast('No se pudo guardar la letra: ' + e.message);
+        msg.textContent = 'No se pudo guardar la letra: ' + e.message;
+      } finally {
+        $('#lyrics-apply').disabled = $('#lyrics-undo').disabled = false;
       }
+    };
+    $('#lyrics-undo').addEventListener('click', () => {
+      if (lyricsSong === this.id && this.previousLyrics && this.previousLyrics.saved === this.words)
+        saveLyrics(this.previousLyrics.old, 'Cambio de letra deshecho.', true);
+    });
+    $('#lyrics-apply').addEventListener('click', () => {
+      if (lyricsSong !== this.id) return lyricsDialog.close();
+      const text = $('#lyrics-text').value;
+      const rec = this.words || [];
+      const lrc = /\[\d{1,3}:\d\d/.test(text);
+      let words;
+      try {
+        words = lrc ? leerLrc(text, this.data.meta.duration) :
+          rec.length ? alinearLetra(text, rec, this.data.meta.duration) : letraSobreNotas(text, this.notes);
+      } catch (e) {
+        msg.textContent = e.message;
+        return;
+      }
+      if (!words.length) {
+        msg.textContent = lrc ? 'No hay marcas válidas dentro de la canción.' : 'No hay letra para acomodar.';
+        return;
+      }
+      if (rec.length && !window.confirm('¿Reemplazar la letra actual con el texto revisado?')) return;
+      saveLyrics(words, lrc ? 'Letra LRC guardada. Los tiempos por palabra son aproximados.' :
+        rec.length ? `Letra acomodada: ${coincidencias(text, rec)} de ${rec.length} palabras de la referencia aparecen en el texto.` : 'Letra repartida sobre las notas. Corrige lo que haga falta en el editor.');
     });
 
     // botones táctiles del editor (en el celular no hay teclado): equivalen a las teclas

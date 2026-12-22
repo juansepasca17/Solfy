@@ -3,6 +3,35 @@
 
 import { silabas } from './silabas.js';
 
+// LRC simple: una o varias marcas por verso. El archivo da el inicio de
+// cada línea, no la duración de cada palabra. Estas últimas son estimadas.
+export function leerLrc(texto, duracion) {
+  const marcas = [];
+  const offset = Number(texto.match(/^\s*\[offset:([+-]?\d+)\]/im)?.[1] || 0) / 1000;
+  for (const linea of texto.split(/\r?\n/)) {
+    const patron = /\[(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?\]/g;
+    const tiempos = [...linea.matchAll(patron)];
+    if (!tiempos.length) continue;
+    const verso = linea.replace(patron, '').trim();
+    for (const [, min, seg, fraccion] of tiempos) {
+      const start = Math.max(0, Number(min)*60 + Number(seg) + Number('0.'+(fraccion || '0')) + offset);
+      if (start < duracion) marcas.push({ start, verso });
+    }
+  }
+  marcas.sort((a,b) => a.start - b.start);
+  const out = [];
+  for (let i=0; i<marcas.length; i++) {
+    const { start, verso } = marcas[i];
+    const palabras = palabrasDe(verso);
+    const fin = Math.min(marcas[i+1]?.start ?? duracion, start + Math.max(1, palabras.length * 0.65));
+    if (!palabras.length || fin <= start) continue;
+    if (out.length + palabras.length > 20000) throw new Error('Demasiadas palabras en el LRC.');
+    const paso = (fin - start) / palabras.length;
+    palabras.forEach((word,j) => out.push({word, start:start + j*paso, end:start + (j+1)*paso}));
+  }
+  return out;
+}
+
 /** Minúsculas, sin tildes ni puntuación: para comparar palabras. */
 export function normalizar(palabra) {
   return String(palabra)
@@ -22,18 +51,24 @@ export function palabrasDe(texto) {
 }
 
 /** Parecido entre dos palabras normalizadas: 1 = iguales, 0 = nada que ver (Levenshtein relativo). */
-function parecido(a, b) {
+function parecido(a, b, fila) {
   if (a === b) return 1;
   if (!a || !b) return 0;
   const m = a.length;
   const n = b.length;
-  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  // Ninguna alineación puede salvar una diferencia de longitud mayor al 40 %.
+  if (Math.abs(m - n) > 0.4 * Math.max(m, n)) return 0;
+  for (let j = 0; j <= n; j++) fila[j] = j;
   for (let i = 1; i <= m; i++) {
-    const cur = [i];
-    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
+    let diagonal = fila[0];
+    fila[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const arriba = fila[j];
+      fila[j] = Math.min(arriba + 1, fila[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = arriba;
+    }
   }
-  return 1 - prev[n] / Math.max(m, n);
+  return 1 - fila[n] / Math.max(m, n);
 }
 
 /**
@@ -50,22 +85,30 @@ export function alinearLetra(texto, reconocidas, duracion = 0) {
   const H = rec.map((w) => normalizar(w.word));
   const m = R.length;
   const n = H.length;
+  if (m*n > 8000000 || R.some(w => w.length > 100) || H.some(w => w.length > 100))
+    throw new Error('La letra es demasiado extensa. Revisa el texto antes de sincronizar.');
   // costo: emparejar (1 - parecido), saltar una palabra de cualquiera de las dos = 0.7
   const SALTO = 0.7;
-  const cost = Array.from({ length: m + 1 }, () => new Float64Array(n + 1));
+  // Solo se necesita la fila anterior para calcular el coste. Para reconstruir
+  // el camino se guarda una dirección por celda.
+  let prev = new Float64Array(n + 1);
+  let cur = new Float64Array(n + 1);
+  const fila = new Uint32Array(H.reduce((max, w) => Math.max(max, w.length), 0) + 1);
   const back = Array.from({ length: m + 1 }, () => new Uint8Array(n + 1));
-  for (let i = 1; i <= m; i++) { cost[i][0] = i * SALTO; back[i][0] = 1; }
-  for (let j = 1; j <= n; j++) { cost[0][j] = j * SALTO; back[0][j] = 2; }
+  for (let j = 1; j <= n; j++) { prev[j] = j * SALTO; back[0][j] = 2; }
   for (let i = 1; i <= m; i++) {
+    cur[0] = i * SALTO;
+    back[i][0] = 1;
     for (let j = 1; j <= n; j++) {
-      const p = parecido(R[i - 1], H[j - 1]);
-      const diag = cost[i - 1][j - 1] + (p >= 0.6 ? 1 - p : 1.2);
-      const up = cost[i - 1][j] + SALTO;
-      const left = cost[i][j - 1] + SALTO;
-      if (diag <= up && diag <= left) { cost[i][j] = diag; back[i][j] = 0; }
-      else if (up <= left) { cost[i][j] = up; back[i][j] = 1; }
-      else { cost[i][j] = left; back[i][j] = 2; }
+      const p = parecido(R[i - 1], H[j - 1], fila);
+      const diag = prev[j - 1] + (p >= 0.6 ? 1 - p : 1.2);
+      const up = prev[j] + SALTO;
+      const left = cur[j - 1] + SALTO;
+      if (diag <= up && diag <= left) cur[j] = diag;
+      else if (up <= left) { cur[j] = up; back[i][j] = 1; }
+      else { cur[j] = left; back[i][j] = 2; }
     }
+    [prev, cur] = [cur, prev];
   }
   const match = new Array(m).fill(-1);
   for (let i = m, j = n; i > 0 || j > 0; ) {

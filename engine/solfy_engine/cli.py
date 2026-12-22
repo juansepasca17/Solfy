@@ -62,7 +62,13 @@ def _rss_mb() -> float | None:
 
         pmc = PMC()
         pmc.cb = ctypes.sizeof(PMC)
-        ok = ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
+        # El pseudoidentificador ocupa un puntero completo en Windows de 64 bits.
+        current = ctypes.windll.kernel32.GetCurrentProcess
+        current.restype = wintypes.HANDLE
+        info = ctypes.windll.psapi.GetProcessMemoryInfo
+        info.argtypes = (wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD)
+        info.restype = wintypes.BOOL
+        ok = info(current(), ctypes.byref(pmc), pmc.cb)
         return round(pmc.WorkingSetSize / 2**20) if ok else None
     except Exception:
         return None

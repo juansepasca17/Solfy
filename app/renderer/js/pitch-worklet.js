@@ -63,24 +63,24 @@ class PitchDetector extends AudioWorkletProcessor {
       }
       running += s;
       d[tau] = running > 0 ? (s * tau) / running : 1;
-    }
-    let tau = -1;
-    for (let t = tauMin; t <= tauMax; t++) {
-      if (d[t] < THRESH) {
-        while (t + 1 <= tauMax && d[t + 1] < d[t]) t++;
-        tau = t;
-        break;
+      // En cuanto el mínimo tiene vecino derecho, ya podemos interpolar.
+      // El resto de retardos solo hace falta si no se alcanza el umbral.
+      const t = tau - 1;
+      if (t >= tauMin && d[t] < THRESH && (t === tauMax || d[tau] >= d[t])) {
+        return this.emitPitch(t, rms);
       }
     }
-    if (tau < 0) {
-      let best = tauMin;
-      for (let t = tauMin; t <= tauMax; t++) if (d[t] < d[best]) best = t;
-      if (d[best] < 0.3) tau = best;
-    }
-    if (tau < 0) {
+    let tau = tauMin;
+    for (let t = tauMin; t <= tauMax; t++) if (d[t] < d[tau]) tau = t;
+    if (d[tau] >= 0.3) {
       this.port.postMessage({ f: 0, clarity: 0, rms, t: currentTime });
       return;
     }
+    this.emitPitch(tau, rms);
+  }
+
+  emitPitch(tau, rms) {
+    const d = this.d;
     const a = d[tau - 1];
     const b = d[tau];
     const c = d[tau + 1];

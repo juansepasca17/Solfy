@@ -27,6 +27,7 @@ def test_eval_perfect_and_merged(tmp_path):
     assert rows["igual"]["f1_inicio"] == pytest.approx(100)
     assert rows["igual"]["frames"] == pytest.approx(100)
     assert rows["igual"]["palabras_ok"] == pytest.approx(100)
+    assert rows["igual"]["wer"] == 0
     assert rows["igual"]["error_tiempo_s"] == pytest.approx(0.05)
     # fundir dos sílabas en una nota baja el F1 de inicios, aunque los frames sigan iguales
     assert rows["fundida"]["f1_inicio"] < 90
@@ -38,3 +39,16 @@ def test_note_midi_parsing():
     assert ev.note_midi({"note": "A4"}) == 69
     assert ev.note_midi({"note": "C#4"}) == 61
     assert ev.note_midi({"note": "Bb3"}) == 58
+
+
+def test_wer():
+    assert ev.word_error_rate([], ["x"]) is None
+    assert ev.word_error_rate(["a", "b"], ["a"]) == 50
+    assert ev.word_error_rate(["a", "b"], ["a", "c"]) == 50
+    assert ev.word_error_rate(["a"], ["a", "b", "c"]) == 200
+
+
+def test_lyrics_only(tmp_path):
+    (tmp_path / "ref_letra.txt").write_text("¡Sí! sol", encoding="utf8")
+    _w(tmp_path / "turbo" / "lyrics.json", [{"word": "si"}, {"word": "luna"}])
+    assert ev.eval_case(tmp_path) == [{"caso": tmp_path.name, "sistema": "turbo", "wer": 50}]

@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { alinearLetra, letraSobreNotas, normalizar, palabrasDe } from '../renderer/js/letra.js';
+import { alinearLetra, letraSobreNotas, normalizar, palabrasDe, leerLrc } from '../renderer/js/letra.js';
+
+test('LRC ordena repeticiones, ignora metadatos y limita los tiempos', () => {
+  const result = leerLrc('[ar:Prueba]\n[00:08.50][00:01.5]Sol y luz\n[00:02.50]Vuelve\n[01:00]Tarde\n[offset:-500]', 9);
+  assert.deepEqual(result.map(w => w.word), ['Sol','y','luz','Vuelve','Sol','y','luz']);
+  assert.deepEqual([result[0].start, result[3].start, result[4].start], [1,2,8]);
+  assert.ok(result.every(w => w.end > w.start && w.end <= 9));
+});
+
+test('LRC sin marcas válidas no reemplaza la letra', () => {
+  assert.deepEqual(leerLrc('[10:00]Texto\n[00:77]Incorrecto', 8), []);
+});
 
 const w = (word, start, end) => ({ word, start, end });
 

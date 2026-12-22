@@ -73,6 +73,19 @@ def norm_word(w: str) -> str:
     return "".join(c for c in w if c.isalnum() and unicodedata.category(c) != "Mn")
 
 
+def word_error_rate(reference, hypothesis):
+    """WER porcentual incluyendo inserciones, omisiones y sustituciones."""
+    if not reference:
+        return None
+    prev = list(range(len(hypothesis) + 1))
+    for i, expected in enumerate(reference, 1):
+        row = [i]
+        for j, heard in enumerate(hypothesis, 1):
+            row.append(min(row[-1]+1, prev[j]+1, prev[j-1]+(expected != heard)))
+        prev = row
+    return 100 * prev[-1] / len(reference)
+
+
 def lyrics_scores(ref_path: Path, est_path: Path) -> tuple[float, float | None]:
     ref = [w for w in json.loads(ref_path.read_text(encoding="utf-8")) if norm_word(w["word"])]
     est = [w for w in json.loads(est_path.read_text(encoding="utf-8")) if norm_word(w["word"])]
@@ -85,24 +98,39 @@ def lyrics_scores(ref_path: Path, est_path: Path) -> tuple[float, float | None]:
     return (100.0 * ok / len(ref) if ref else 0.0), (float(np.mean(errs)) if errs else None)
 
 
+def lyric_tokens(path: Path):
+    text = path.read_text(encoding="utf-8-sig")
+    raw = text.split() if path.suffix == ".txt" else (w["word"] for w in json.loads(text))
+    return [s for word in raw if (s := norm_word(word))]
+
+
 def eval_case(case: Path) -> list[dict]:
     import mir_eval
 
-    ref_iv, ref_hz = load_notes(case / "ref" / "notes.json")
+    ref_notes = case / "ref" / "notes.json"
+    if ref_notes.exists():
+        ref_iv, ref_hz = load_notes(ref_notes)
+    reference = case / "ref" / "lyrics.json"
+    if not reference.exists():
+        reference = case / "ref_letra.txt"
+    ref_tokens = lyric_tokens(reference) if reference.exists() else []
     rows = []
     for sysdir in sorted(p for p in case.iterdir() if p.is_dir() and p.name != "ref"):
-        if not (sysdir / "notes.json").exists():
-            continue
-        est_iv, est_hz = load_notes(sysdir / "notes.json")
-        row = {"caso": case.name, "sistema": sysdir.name, "notas_ref": len(ref_hz), "notas_est": len(est_hz)}
-        if len(ref_hz) and len(est_hz):
-            _, _, f_on, _ = mir_eval.transcription.precision_recall_f1_overlap(ref_iv, ref_hz, est_iv, est_hz, offset_ratio=None)
-            _, _, f_full, _ = mir_eval.transcription.precision_recall_f1_overlap(ref_iv, ref_hz, est_iv, est_hz)
-        else:
+        row = {"caso": case.name, "sistema": sysdir.name}
+        if ref_notes.exists() and (sysdir / "notes.json").exists():
+            est_iv, est_hz = load_notes(sysdir / "notes.json")
+            row.update(notas_ref=len(ref_hz), notas_est=len(est_hz))
             f_on = f_full = 0.0
-        row.update(f1_inicio=100 * f_on, f1_completo=100 * f_full, frames=100 * frame_match(ref_iv, ref_hz, est_iv, est_hz))
+            if len(ref_hz) and len(est_hz):
+                _, _, f_on, _ = mir_eval.transcription.precision_recall_f1_overlap(ref_iv, ref_hz, est_iv, est_hz, offset_ratio=None)
+                _, _, f_full, _ = mir_eval.transcription.precision_recall_f1_overlap(ref_iv, ref_hz, est_iv, est_hz)
+            row.update(f1_inicio=100 * f_on, f1_completo=100 * f_full, frames=100 * frame_match(ref_iv, ref_hz, est_iv, est_hz))
         if (case / "ref" / "lyrics.json").exists() and (sysdir / "lyrics.json").exists():
             row["palabras_ok"], row["error_tiempo_s"] = lyrics_scores(case / "ref" / "lyrics.json", sysdir / "lyrics.json")
+        if ref_tokens and (sysdir / "lyrics.json").exists():
+            row["wer"] = word_error_rate(ref_tokens, lyric_tokens(sysdir / "lyrics.json"))
+        if 'wer' not in row and 'f1_inicio' not in row:
+            continue
         t = sysdir / "tiempo.txt"
         if t.exists():
             row["tiempo"] = t.read_text(encoding="utf-8").strip()
@@ -112,7 +140,7 @@ def eval_case(case: Path) -> list[dict]:
 
 COLS = [("caso", "Caso"), ("sistema", "Sistema"), ("notas_ref", "Notas ref"), ("notas_est", "Notas est"),
         ("f1_inicio", "F1 inicio"), ("f1_completo", "F1 completo"), ("frames", "Frames %"),
-        ("palabras_ok", "Palabras %"), ("error_tiempo_s", "Error inicio palabra (s)"), ("tiempo", "Tiempo")]
+        ("palabras_ok", "Palabras %"), ("wer", "WER %"), ("error_tiempo_s", "Error inicio palabra (s)"), ("tiempo", "Tiempo")]
 
 
 def fmt(v) -> str:
@@ -135,9 +163,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("casos", type=Path)
     ap.add_argument("--md", type=Path, help="guardar la tabla en Markdown")
     a = ap.parse_args(argv)
-    cases = sorted(p for p in a.casos.iterdir() if (p / "ref" / "notes.json").exists())
+    cases = sorted(p for p in a.casos.iterdir() if any((p / f).exists() for f in ('ref/notes.json', 'ref/lyrics.json', 'ref_letra.txt')))
     if not cases:
-        print(f"No hay casos con ref/notes.json en {a.casos}", file=sys.stderr)
+        print(f"No hay referencias de notas o letra en {a.casos}", file=sys.stderr)
         return 1
     rows = [r for c in cases for r in eval_case(c)]
     md = to_markdown(rows)

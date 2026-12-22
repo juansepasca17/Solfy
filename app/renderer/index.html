@@ -137,6 +137,7 @@
         <span class="lyrics-wrap" id="lyrics-toggle-wrap"><label class="check"><input type="checkbox" id="show-lyrics" checked> Letra</label> <select id="lyrics-by" aria-label="Cómo se muestra la letra" title="Cómo se reparte la letra en las notas"><option value="word">por palabras</option><option value="syllable">por sílabas</option></select></span>
         <button class="btn" id="btn-edit">Editar notas</button>
         <button class="btn" id="btn-paste-lyrics" title="Pega la letra real y Solfy la acomoda en las notas">📝 Pegar letra</button>
+        <button class="btn" id="btn-find-lyrics" data-platform="process">Buscar letra ↗</button>
         <button class="btn" id="btn-midi">Exportar MIDI</button>
       </div>
       <div class="row wrap" id="score-tools" hidden>
@@ -189,9 +190,24 @@
 
   <!-- ============ Pegar letra ============ -->
   <dialog id="lyrics-dialog" class="dialog">
-    <h2>Pegar la letra</h2>
+    <h2>Letra de la canción</h2>
+    <div id="lyrics-search" data-platform="process">
+      <label for="lyrics-query">Título o artista</label>
+      <div class="row">
+        <input id="lyrics-query" maxlength="160" type="text">
+        <button class="btn" id="lyrics-open">Buscar en Google ↗</button>
+      </div>
+      <p class="muted small" id="lyrics-status" role="status"></p>
+    </div>
     <p class="muted small" id="lyrics-help">Pega la letra real de la canción. Solfy la acomoda sílaba por sílaba usando los tiempos que reconoció en la voz.</p>
-    <textarea id="lyrics-text" rows="10" maxlength="20000" placeholder="Por si un día…"></textarea>
+    <textarea id="lyrics-text" aria-label="Letra" rows="10" maxlength="20000" placeholder="Por si un día…"></textarea>
+    <div class="row wrap" data-platform="process">
+      <button class="btn" id="lyrics-paste">Pegar del portapapeles</button>
+      <input id="lyrics-file" type="file" accept=".txt,.lrc" hidden>
+      <button class="btn" id="lyrics-import">Abrir TXT o LRC</button>
+      <button class="btn" id="lyrics-undo" hidden>Deshacer último cambio</button>
+    </div>
+    <p id="lyrics-msg" role="status" class="muted small"></p>
     <div class="dialog-actions">
       <button class="btn" id="lyrics-cancel">Cancelar</button>
       <button class="btn primary" id="lyrics-apply">Acomodar letra</button>

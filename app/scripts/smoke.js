@@ -78,6 +78,34 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     step = 'abrir práctica';
     await js(`document.querySelector('.song[data-id="${song.id}"] [data-act=open]').click()`);
     await sleep(1500);
+    if (process.env.SOLFY_SMOKE_LYRIC_UI === '1') {
+      const assert = require('node:assert/strict');
+      const { shell } = require('electron');
+      const original = shell.openExternal;
+      const prior = library.load(song.id).lyrics;
+      let requested;
+      try {
+        shell.openExternal = async url => { requested = new URL(url); };
+        await js("document.querySelector('#btn-find-lyrics').click(); document.querySelector('#lyrics-open').click()");
+        await sleep(300);
+        assert.equal(requested.origin, 'https://www.google.com');
+        assert.equal(requested.searchParams.get('q'), song.title.replace(/_/g, ' ') + ' letra');
+        await shot('02-busqueda.png');
+        await js(`window.dispatchEvent(new Event('focus')); window.confirm=()=>true;
+          document.querySelector('#lyrics-text').value='[00:04.50]Una prueba';
+          document.querySelector('#lyrics-apply').click()`);
+        await sleep(600);
+        assert.equal(library.load(song.id).lyrics[0].start, 4.5);
+        await js("document.querySelector('#btn-paste-lyrics').click();document.querySelector('#lyrics-undo').click()");
+        await sleep(600);
+        assert.deepEqual(library.load(song.id).lyrics, prior);
+        log('OK búsqueda simulada, LRC y deshacer');
+        if (process.env.SOLFY_SMOKE_ONLY_LYRICS === '1') return;
+      } finally {
+        shell.openExternal = original;
+        await js('delete window.confirm');
+      }
+    }
     await js(`document.querySelector('#show-curve').click()`);
     await js(`document.querySelector('#btn-play').click()`);
     await sleep(3500);

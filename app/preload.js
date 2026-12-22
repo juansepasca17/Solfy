@@ -6,6 +6,18 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 
+// El portapapeles solo se consulta con una pulsación real dentro del diálogo.
+// No se expone una API de lectura al renderer ni se sondea en segundo plano.
+window.addEventListener('DOMContentLoaded', () => {
+  const field = document.querySelector('#lyrics-text');
+  document.querySelector('#lyrics-paste')?.addEventListener('click', event => {
+    if (!event.isTrusted || !field?.closest('dialog[open]')) return;
+    field.focus();
+    field.select();
+    ipcRenderer.send('lyrics:paste');
+  });
+});
+
 contextBridge.exposeInMainWorld('solfy', {
   platform: { name: 'pc', canProcess: true, canExportPackage: true },
   mediaUrl: (id, file) => `app://solfy/media/${encodeURIComponent(id)}/${encodeURIComponent(file)}`,
@@ -41,7 +53,7 @@ contextBridge.exposeInMainWorld('solfy', {
     save: invoke('notes:save'),
     restore: invoke('notes:restore'),
   },
-  lyrics: { save: invoke('lyrics:save') },
+  lyrics: { save: invoke('lyrics:save'), search: invoke('lyrics:search') },
   scores: { add: invoke('scores:add'), list: invoke('scores:list') },
   info: invoke('app:info'),
 });

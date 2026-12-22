@@ -2,7 +2,8 @@
 
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, shell } = require('electron');
+const { lyricsSearchUrl } = require('./lib/lyrics-search');
 const security = require('./lib/security');
 const appProtocol = require('./lib/protocol');
 const { Library } = require('./lib/library');
@@ -204,6 +205,12 @@ function registerIpc() {
   handle('notes:save', (id, mode, notes) => library.saveNotes(id, mode, notes));
   handle('notes:restore', (id, mode) => library.restoreNotes(id, mode));
   handle('lyrics:save', (id, words) => library.saveLyrics(id, words));
+  handle('lyrics:search', (query) => shell.openExternal(lyricsSearchUrl(query)));
+  ipcMain.on('lyrics:paste', (event) => {
+    if (win?.isFocused() && event.sender === win.webContents &&
+        event.senderFrame === win.webContents.mainFrame && security.isAppUrl(event.senderFrame.url))
+      win.webContents.paste();
+  });
 
   handle('scores:add', (entry) => library.addScore(entry));
   handle('scores:list', () => library.scores());

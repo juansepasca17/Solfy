@@ -4,7 +4,11 @@
 
 Subes un MP3 y Solfy separa la voz de la música, convierte la melodía del cantante en notas de piano y te deja cantar o solfear encima. Las notas que tienes que cantar aparecen como barras rojas que se acercan a una línea central. Tu voz se dibuja en verde encima de ellas. Al final de cada canción recibes un puntaje, y se guarda un historial con tus promedios.
 
-> Prototipo v0.2 para Windows. Funciona sin internet y no envía tus datos a ningún lado (ver [PRIVACY.md](PRIVACY.md)).
+> Solfy procesa y reproduce las canciones sin conexión. La búsqueda opcional de letras en PC abre el navegador externo con la consulta que revises. Consulta [Privacidad](PRIVACY.md).
+
+## Buscar y corregir una letra en Windows
+
+En Práctica elige **Buscar letra**, revisa el nombre de la canción y pulsa **Buscar en Google**. Al volver, pega el texto con Ctrl+V o selecciona **Abrir TXT o LRC**. También puedes entrar por **Pegar letra** sin abrir el navegador. Revisa el contenido antes de pulsar **Acomodar letra**. Los archivos LRC simples aportan tiempos de línea y Solfy estima la posición de las palabras. Puedes deshacer el último cambio desde el mismo cuadro mientras siga abierta la canción.
 
 ## Qué hace
 

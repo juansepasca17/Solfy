@@ -14,7 +14,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from ..pitch import CREPE_SR, FMAX, FMIN, HOP_SECONDS
+from ..pitch import CREPE_SR, FMAX, FMIN, HOP_SECONDS, pitch_windows
 
 
 class GpuUnavailable(RuntimeError):
@@ -119,13 +119,8 @@ def track(mono16k: np.ndarray, report: Callable[[float], None], models_dir: Path
 
     sess = make_session(models_dir / "onnx" / "crepe_full.onnx", log)
     hop = int(CREPE_SR * HOP_SECONDS)
-    block = CREPE_SR * 20
-    total = len(mono16k)
     freqs, periods = [], []
-    for start in range(0, total, block):
-        chunk = mono16k[start : start + block]
-        if len(chunk) < hop:
-            break
+    for chunk, keep, progress in pitch_windows(mono16k):
         audio = torch.from_numpy(chunk)[None]
         probs = []
         with torch.inference_mode():
@@ -134,10 +129,9 @@ def track(mono16k: np.ndarray, report: Callable[[float], None], models_dir: Path
             p = torch.from_numpy(np.concatenate(probs))
             p = p.reshape(1, -1, torchcrepe.PITCH_BINS).transpose(1, 2)
             f, per = torchcrepe.core.postprocess(p, FMIN, FMAX, torchcrepe.decode.viterbi, return_periodicity=True)
-        n = len(chunk) // hop + 1 if start + block >= total else block // hop
-        freqs.append(f[0].numpy()[:n])
-        periods.append(per[0].numpy()[:n])
-        report(min(1.0, (start + block) / total))
+        freqs.append(f[0].numpy()[keep])
+        periods.append(per[0].numpy()[keep])
+        report(progress)
     freq = np.concatenate(freqs) if freqs else np.zeros(0, np.float32)
     period = np.concatenate(periods) if periods else np.zeros(0, np.float32)
     return freq.astype(np.float32), period.astype(np.float32)

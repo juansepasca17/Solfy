@@ -10,6 +10,25 @@ FMIN = 65.0  # ~C2
 FMAX = 1100.0  # ~C#6
 
 
+def pitch_windows(audio: np.ndarray):
+    """Bloques de 20 s con contexto real a ambos lados, sin duplicar frames.
+
+    CREPE necesita 512 muestras por lado. Dejamos además contexto al
+    decodificador Viterbi para que no reinicie una nota en plena sílaba.
+    """
+    hop = int(CREPE_SR * HOP_SECONDS)
+    if len(audio) < hop:
+        return
+    frames = len(audio) // hop + 1
+    block = 20 * CREPE_SR // hop
+    margin = 16
+    for first in range(0, frames, block):
+        stop = min(first + block, frames)
+        left = max(0, first - margin)
+        chunk = audio[left * hop : (stop + margin) * hop]
+        yield chunk, slice(first - left, stop - left), stop / frames
+
+
 def to_mono_16k(audio: np.ndarray, sr: int) -> np.ndarray:
     import librosa
 
@@ -22,8 +41,15 @@ def frame_rms_db(mono16k: np.ndarray, n_frames: int) -> np.ndarray:
     hop = int(CREPE_SR * HOP_SECONDS)
     win = hop * 4
     padded = np.pad(mono16k, (win // 2, win // 2))
+    if not n_frames:
+        return np.empty(0, dtype=np.float32)
     rms = np.empty(n_frames, dtype=np.float32)
-    for i in range(n_frames):
+    windows = np.lib.stride_tricks.sliding_window_view(padded, win)[::hop][:n_frames]
+    # Limitar la matriz temporal incluso para una pista de 15 minutos.
+    for i in range(0, len(windows), 1024):
+        group = windows[i : i + 1024]
+        rms[i : i + len(group)] = np.sqrt(np.mean(group * group, axis=1))
+    for i in range(len(windows), n_frames):
         seg = padded[i * hop : i * hop + win]
         rms[i] = np.sqrt(np.mean(seg * seg)) if len(seg) else 0.0
     db = 20 * np.log10(rms + 1e-9)
@@ -36,13 +62,8 @@ def track(mono16k: np.ndarray, report: Callable[[float], None], model: str = "fu
     import torchcrepe
 
     hop = int(CREPE_SR * HOP_SECONDS)
-    block = CREPE_SR * 20  # 20 s por bloque (múltiplo de hop)
     freqs, periods = [], []
-    total = len(mono16k)
-    for start in range(0, total, block):
-        chunk = mono16k[start : start + block]
-        if len(chunk) < hop:
-            break
+    for chunk, keep, progress in pitch_windows(mono16k):
         with torch.inference_mode():
             f, p = torchcrepe.predict(
                 torch.from_numpy(chunk)[None],
@@ -57,10 +78,9 @@ def track(mono16k: np.ndarray, report: Callable[[float], None], model: str = "fu
                 device="cpu",
                 pad=True,
             )
-        n = len(chunk) // hop + 1 if start + block >= total else block // hop
-        freqs.append(f[0].numpy()[:n])
-        periods.append(p[0].numpy()[:n])
-        report(min(1.0, (start + block) / total))
+        freqs.append(f[0].numpy()[keep])
+        periods.append(p[0].numpy()[keep])
+        report(progress)
     freq = np.concatenate(freqs) if freqs else np.zeros(0, np.float32)
     period = np.concatenate(periods) if periods else np.zeros(0, np.float32)
     return freq.astype(np.float32), period.astype(np.float32)
