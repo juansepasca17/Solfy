@@ -54,6 +54,6 @@ contextBridge.exposeInMainWorld('solfy', {
     restore: invoke('notes:restore'),
   },
   lyrics: { save: invoke('lyrics:save'), draft: invoke('lyrics:draft'), search: invoke('lyrics:search') },
-  scores: { add: invoke('scores:add'), list: invoke('scores:list') },
+  scores: { add: invoke('scores:add'), list: invoke('scores:list'), csv: invoke('scores:csv') },
   info: invoke('app:info'),
 });

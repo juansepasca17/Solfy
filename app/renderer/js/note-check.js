@@ -3,6 +3,7 @@ import { Piano } from './piano.js';
 import { settings } from './settings.js';
 import { midiName } from './notation.js';
 import { evaluarNota } from './nota-sostenida.js';
+import { LEVELS } from './scoring.js';
 
 // La captura se limita al ejercicio. Solo se conservan mediciones durante el intento.
 export function bindNoteCheck(practice) {
@@ -31,15 +32,32 @@ export function bindNoteCheck(practice) {
     pointer(null);
     $('detail').textContent = $('live').textContent = '';
   }
-  document.getElementById('btn-note-check').onclick = () => {
+  let notify, task;
+  function open(pitch, onResult, exercise=null) {
+    task = exercise;
+    notify = onResult;
     practice.player.pause();
     reset();
-    const prev = Number(target.value) || 60;
+    const prev = pitch ?? (Number(target.value) || 60);
     target.replaceChildren();
-    for (let n = 36; n <= 84; n++) target.add(new Option(midiName(n), n));
+    for (let n = Math.min(36,prev); n <= Math.max(84,prev); n++) target.add(new Option(midiName(n), n));
     target.value = prev;
+    $('title').textContent = task?.title || 'Sostén una nota';
+    $('help').textContent = task ? 'Escucha el ejemplo y repítelo después de la pausa. Usa auriculares. No se guarda audio.' :
+      'Usa auriculares. Escucha el piano y canta una vocal cómoda durante dos segundos. No se guarda audio.';
+    $('progress').max = task?.notes.at(-1).end ?? 2;
+    target.closest('label').hidden = !!task;
+    $('pattern').replaceChildren();
+    if (task) {
+      for (const n of task.notes) {
+        const cell = document.createElement('span');
+        cell.textContent = n.pitch == null ? 'Pausa' : midiName(n.pitch);
+        $('pattern').append(cell);
+      }
+    }
     dialog.showModal();
   };
+  document.getElementById('btn-note-check').onclick = () => open();
   target.onchange = reset;
   $('close').onclick = () => dialog.close();
   dialog.onclose = stop;
@@ -50,7 +68,12 @@ export function bindNoteCheck(practice) {
   async function tone(turn) {
     await ctx.resume();
     await piano.load();
-    if (turn === generation) piano.play(Number(target.value), ctx.currentTime, 0.8, {velocity:settings.volPiano/100});
+    if (turn !== generation) return;
+    const now=ctx.currentTime;
+    if (task) {
+      for (const n of task.notes) if (n.pitch!=null)
+        piano.play(n.pitch, now+n.start,(n.end-n.start)*0.8,{velocity:settings.volPiano/100});
+    } else piano.play(Number(target.value), now, 0.8, {velocity:settings.volPiano/100});
   }
   $('play').onclick = async () => {
     reset();
@@ -71,31 +94,49 @@ export function bindNoteCheck(practice) {
       await tone(turn);
       if (turn !== generation) return;
       $('state').textContent = 'Escucha. Canta cuando aparezca la indicación.';
-      const start = ctx.currentTime + 1.6;
+      const duration = Number($('progress').max);
+      const start = ctx.currentTime + (task ? duration+0.85 : 1.6);
+      const lag = task ? settings.latencyMs/1000 : 0;
+      let index=-1;
       const frames = [];
       let loud = 0;
       mic.onReading = ({ctxTime:t,midi,peak}) => {
         $('level').value = peak;
-        const elapsed = t-start;
-        if (elapsed < 0 || elapsed > 2) return;
+        const cue = t-start;
+        const elapsed = cue-lag;
+        if (task && cue>=0 && cue<duration) {
+          const i=task.notes.findIndex(n=>cue<n.end);
+          if (index!==i) {
+            index=i;
+            [...$('pattern').children].forEach((el,j)=>{
+              el.classList.toggle('current',j===i);
+              if (task.blind) el.textContent='•';
+            });
+            const pitch=task.notes[i].pitch;
+            $('state').textContent = pitch==null ? 'Silencio' : task.blind ? 'Canta de memoria' : 'Canta '+midiName(pitch);
+          }
+        }
+        if (elapsed < 0 || elapsed > duration) return;
         frames.push({t:elapsed,midi});
         if (peak >= 0.995) loud++;
-        pointer(midi == null ? null : (midi-goal)*100);
+        const expected=task ? task.notes.find(n=>elapsed<n.end)?.pitch : goal;
+        pointer(task?.blind || midi == null || expected == null ? null : (midi-expected)*100);
         $('progress').value = elapsed;
-        $('state').textContent = 'Canta ' + midiName(goal) + ' ahora';
-        $('live').textContent = midi == null ? 'Sin tono claro' :
-          midiName(midi) + ' · ' + Math.round((midi-goal)*100) + ' cents';
+        if (!task) $('state').textContent = 'Canta ' + midiName(goal) + ' ahora';
+        $('live').textContent = task?.blind || expected==null ? '' : midi == null ? 'Sin tono claro' :
+          midiName(midi) + ' · ' + Math.round((midi-expected)*100) + ' cents';
       };
       timer = setTimeout(() => {
         if (turn !== generation) return;
-        const result = evaluarNota(frames,goal,0,2,settings.scoreLevel);
+        const result = task ? task.score(task.notes,frames,LEVELS[settings.scoreLevel].full)
+          : evaluarNota(frames,goal,0,2,settings.scoreLevel);
         const backend = mic.backend === 'wasm' ? 'Rust / WASM' : 'JavaScript';
         stop();
         $('level').value = 0;
         pointer(null);
-        $('progress').value = 2;
+        $('progress').value = duration;
         $('live').textContent = '';
-        $('detail').textContent = backend + ' · ' + Math.round(100*result.cobertura) + ' % con tono claro';
+        $('detail').textContent = backend + (result.cobertura == null ? '' : ' · ' + Math.round(100*result.cobertura) + ' % con tono claro');
         if (loud > 3) {
           $('state').textContent = 'Posible saturación. Baja la ganancia del micrófono y repite.';
           return;
@@ -106,16 +147,24 @@ export function bindNoteCheck(practice) {
             : 'Faltó una señal vocal estable. Prueba de nuevo con una vocal cómoda.';
           return;
         }
+        notify?.(goal, result);
+        if (task) {
+          $('state').textContent = Math.round(result.puntos)+'/100 · '+result.hits+' de '+result.count+' notas';
+          $('live').textContent = result.errors.map(x=>x==null?'Sin tono':Math.round(x)+' ¢').join(' · ') +
+            (result.rests ? ' · Pausas '+result.quiet+'/'+result.rests : '');
+          return;
+        }
         const c = Math.round(result.centro);
         pointer(c);
         $('state').textContent = Math.round(result.puntos) + '/100 · ' + midiName(goal);
         $('live').textContent = (c === 0 ? 'En el centro' : Math.abs(c) + ' cents por ' +
           (c > 0 ? 'encima' : 'debajo')) + ' · Dispersión ' + Math.round(result.dispersion) + ' cents';
-      }, 3850);
+      }, (start+duration+lag+0.25-ctx.currentTime)*1000);
     } catch (e) {
       if (turn !== generation) return;
       stop();
       $('state').textContent = 'No se pudo iniciar la prueba. ' + e.message;
     }
   };
+  return open;
 }

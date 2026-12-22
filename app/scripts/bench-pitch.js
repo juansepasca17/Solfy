@@ -36,6 +36,7 @@ function runner(source, module) {
     registerProcessor:(_,cls)=>{Detector=cls;}};
   vm.runInNewContext(source,context);
   return (size) => {
+    frames.length = 0;
     const detector = new Detector({processorOptions:{yin:module}});
     if (module) assert.equal(frames[0]?.backend,'wasm');
     frames.length = 0;

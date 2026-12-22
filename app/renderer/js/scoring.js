@@ -63,9 +63,12 @@ export class ScoreSession {
     // el ataque de la nota no cuenta (salvo en notas tan cortas que se quedarían sin lecturas)
     const grace = Math.min(this.rule.graceS, (n.end - n.start) * 0.3);
     if (songTime - n.start < grace) return { idx, cents };
-    const st = this.stats.get(idx) || { frames: 0, sum: 0, good: 0 };
+    const st = this.stats.get(idx) || { frames: 0, sum: 0, good: 0, voiced: 0, high: 0, low: 0 };
     st.frames++;
     if (cents != null) {
+      st.voiced++;
+      if (cents > this.rule.full) st.high++;
+      if (cents < -this.rule.full) st.low++;
       const a = Math.abs(cents);
       if (a <= this.rule.full) {
         st.sum += 1;

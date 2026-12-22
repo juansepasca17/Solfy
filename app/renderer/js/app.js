@@ -49,7 +49,15 @@ if (!platform.canProcess) {
 
 // ---------- navegación ----------
 let current = 'library';
+let vocalia, previousView = 'library';
 function showView(name) {
+  if (name !== 'vocalia') {
+    previousView = name;
+    vocalia?.leave();
+  }
+  $('#home-solfy').setAttribute('aria-pressed', String(name !== 'vocalia'));
+  $('#home-vocalia').setAttribute('aria-pressed', String(name === 'vocalia'));
+  $('.tabs').hidden = name === 'vocalia';
   current = name;
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
@@ -62,7 +70,22 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 
 // ---------- práctica ----------
 const practice = new Practice({ toast, onResult: showResult });
-bindNoteCheck(practice);
+const checkNote = bindNoteCheck(practice);
+async function enterVocalia(focus = null) {
+  if (!platform.canProcess) return;
+  showView('vocalia');
+  try {
+    const { createVocalia } = await import('./vocalia.js');
+    if (current !== 'vocalia') return;
+    vocalia ??= createVocalia($('#view-vocalia'), practice, checkNote, () => showView('practice'));
+    vocalia.show(focus);
+  } catch {
+    showView(previousView);
+    toast('No se pudo abrir Vocalia.');
+  }
+}
+$('#home-vocalia').onclick = () => { if (current !== 'vocalia') enterVocalia(); };
+$('#home-solfy').onclick = () => showView(previousView);
 // estado de solo lectura del reproductor (pruebas automáticas y diagnóstico)
 window.__solfyStatus = () => {
   const p = practice.player;
@@ -307,6 +330,7 @@ async function renderHistory() {
   const rows = all.filter((s) => !filter.value || s.songId === filter.value).sort((a, b) => b.date.localeCompare(a.date));
 
   $('#empty-history').hidden = rows.length > 0;
+  $('#history-csv').disabled = !rows.length;
   const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const scores = rows.map((r) => r.score);
   const full = rows.filter((r) => !r.partial).map((r) => r.score);
@@ -336,6 +360,11 @@ async function renderHistory() {
   renderTakes(filter.value);
 }
 $('#history-filter').addEventListener('change', renderHistory);
+$('#history-csv').onclick = async () => {
+  try {
+    if (await window.solfy.scores.csv($('#history-filter').value)) toast('Historial guardado.');
+  } catch (e) { toast(e.message); }
+};
 
 // ---------- mis tomas ----------
 let takePlayer = null; // { audio, url, key }
@@ -410,6 +439,15 @@ async function showResult(r, entry) {
   $('#res-take-row').hidden = !practice.lastTake;
   $('#res-take').textContent = '▶ Escuchar tu toma';
   $('#res-take-save').disabled = false;
+  $('#res-coach').hidden = !r.focus;
+  if (r.focus) {
+    $('#res-coach').textContent = 'Practicar en Vocalia · ' + fmtTime(r.focus.start) + ' – ' + fmtTime(r.focus.end);
+    $('#res-coach').onclick = () => {
+      $('#result-dialog').close();
+      practice._setMode('listen');
+      enterVocalia({...r.focus, id:entry.songId, mode:entry.mode, transpose:entry.transpose});
+    };
+  }
   $('#result-dialog').showModal();
 }
 
@@ -450,6 +488,8 @@ $('#res-history').addEventListener('click', () => {
 
 // ---------- ajustes ----------
 async function openSettings() {
+  vocalia?.stop();
+  $('#set-coach').checked = settings.recommendPhrase;
   $('#set-notation').value = settings.notation;
   $('#set-theme').value = getThemePref();
   $('#set-latency').value = settings.latencyMs;
@@ -543,6 +583,7 @@ $('#set-mic').addEventListener('change', (e) => {
   settings.micId = e.target.value;
   practice.restartMic();
 });
+$('#set-coach').onchange = e => { settings.recommendPhrase = e.target.checked; };
 $('#set-wasm').onchange = e => {
   settings.wasmPitch = e.target.checked;
   practice.restartMic();

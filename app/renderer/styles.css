@@ -260,3 +260,22 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
   transition: opacity .2s, transform .2s; max-width: 80vw;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.brand button { display:flex; align-items:center; gap:6px; border:none; border-radius:9px; padding:6px 9px; background:transparent; color:var(--muted); cursor:pointer; }
+.brand button[aria-pressed=true],.voc-nav button[aria-pressed=true] { color:var(--text); background:var(--surface-2); box-shadow:inset 0 -2px var(--accent); }
+.voc-wrap { max-width:760px; margin:4vh auto; }
+.voc-wrap h1 { font-size:32px; margin:0 0 16px; }
+.voc-nav,.voc-actions { display:flex; gap:10px; flex-wrap:wrap; }
+.voc-card { padding:clamp(16px,4vw,36px); background:var(--surface); border:1px solid var(--border); border-radius:18px; margin:22px 0; font-size:16px; }
+.voc-card small { font-weight:700; color:var(--accent); letter-spacing:.06em; }
+.voc-card h2 { font-size:28px; margin:8px 0; }
+.voc-card details { border-top:1px solid var(--border); padding-top:20px; margin-top:24px; }
+.voc-card summary { cursor:pointer; font-weight:600; }
+.voc-actions { margin:22px 0; }
+@media(max-width:780px){ .topbar { gap:6px; padding:0 6px; } .brand button,.tabs button { padding:6px; } }
+.voc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:7px; margin-top:20px; }
+.voc-grid .btn { text-align:left; padding:9px; white-space:normal; }
+.voc-grid [aria-pressed=true] { border-color:var(--accent); }
+#note-pattern,.voc-motif { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0; }
+#note-pattern span,.voc-motif span { border-radius:8px; padding:7px 9px; background:var(--surface-2); border:1px solid var(--border); font-weight:600; }
+#note-pattern .current { background:var(--accent);color:var(--accent-text); }

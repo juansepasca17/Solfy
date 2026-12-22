@@ -272,6 +272,12 @@ class Library {
       hitPct: Math.round(num(entry.hitPct, 0, 100) * 10) / 10,
       grade: ['S', 'A', 'B', 'C', 'D'].includes(entry.grade) ? entry.grade : 'D',
       notes: Math.round(num(entry.notes, 0, 100000)),
+      ...(entry.hits != null ? { hits: Math.round(num(entry.hits,0,entry.notes)) } : {}),
+      ...(entry.latencyMs != null ? { latencyMs:num(entry.latencyMs,0,300) } : {}),
+      ...(entry.coverage != null ? { coverage:num(entry.coverage,0,1) } : {}),
+      ...(['wasm','js'].includes(entry.detector) ? { detector:entry.detector } : {}),
+      ...(entry.mix && ['both','piano','inst','pianoSoft','original','originalPiano'].includes(entry.mix)
+        ? { mix:entry.mix } : {}),
       partial: !!entry.partial,
       level: ['relaxed', 'normal', 'strict'].includes(entry.level) ? entry.level : 'strict',
     };

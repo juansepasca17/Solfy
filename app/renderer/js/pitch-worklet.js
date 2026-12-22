@@ -44,7 +44,8 @@ class PitchDetector extends AudioWorkletProcessor {
     const ch = inputs[0] && inputs[0][0];
     if (!ch) return true;
     for (let i = 0; i < ch.length; i++) {
-      this.peak = Math.max(this.peak, Math.abs(ch[i]));
+      if (ch[i] > this.peak) this.peak = ch[i];
+      else if (-ch[i] > this.peak) this.peak = -ch[i];
       this.acc += ch[i];
       if (++this.accN < this.dec) continue;
       this.ring[this.pos] = this.acc / this.accN;

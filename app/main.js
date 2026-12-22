@@ -215,6 +215,17 @@ function registerIpc() {
 
   handle('scores:add', (entry) => library.addScore(entry));
   handle('scores:list', () => library.scores());
+  handle('scores:csv', async (songId) => {
+    const rows = library.scores().filter(s => !songId || s.songId === songId);
+    if (!rows.length) throw Error('No hay intentos para exportar.');
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Exportar historial de canto', defaultPath:'Solfy-historial.csv',
+      filters:[{ name:'CSV', extensions:['csv'] }],
+    });
+    if (r.canceled || !r.filePath) return false;
+    await fs.promises.writeFile(r.filePath,require('./lib/history-csv')(rows),'utf8');
+    return true;
+  });
 
   handle('app:info', () => ({ version: app.getVersion(), dark: nativeTheme.shouldUseDarkColors }));
 }

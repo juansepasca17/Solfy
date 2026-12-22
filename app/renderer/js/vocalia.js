@@ -1,0 +1,149 @@
+import { lessons, pattern, recommended, scorePattern } from './lessons.js';
+import { midiName, fmtTime } from './notation.js';
+import { settings } from './settings.js';
+import { Piano } from './piano.js';
+
+// Se crea únicamente al abrir Vocalia. Comparte el contexto de audio de Solfy.
+export function createVocalia(root, practice, checkNote, back) {
+  const ctx = practice.ctx;
+  const piano = new Piano(ctx, ctx.destination);
+  let turn = 0, focus, selected = null, section = 'route';
+  const key = 'vocalia.intentos.v1';
+  let log = [];
+  try {
+    const old = JSON.parse(localStorage.getItem(key) || '[]');
+    if (Array.isArray(old)) log = old.filter(x => Number.isFinite(x?.points) && Number.isInteger(x.goal));
+  } catch {}
+  const stop = () => { turn++; piano.stopAll(); };
+  function el(tag, text, cls) {
+    const n = document.createElement(tag);
+    if (text) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function button(text, fn, primary=false) {
+    const b = el('button',text,'btn' + (primary ? ' primary' : ''));
+    b.onclick = fn;
+    return b;
+  }
+  async function play(notes, status) {
+    stop();
+    const id = turn;
+    try {
+      await ctx.resume();
+      await piano.load();
+      if (turn !== id) return;
+      const t = ctx.currentTime + 0.06;
+      for (const n of notes) piano.play(n.pitch,t+n.start,n.end-n.start,{velocity:settings.volPiano/100});
+    } catch { status.textContent = 'No se pudo preparar el piano.'; }
+  }
+  function render() {
+    stop();
+    const wrap = el('section',null,'voc-wrap');
+    const nav = el('nav',null,'voc-nav');
+    for (const [value,label] of [['route','Mi ruta'],['free','Explorar'],['lab','Laboratorio']]) {
+      const b = button(label,()=>{section=value;selected=null;render();});
+      b.setAttribute('aria-pressed',String(value === section));
+      nav.append(b);
+    }
+    wrap.append(el('h1','Vocalia'),nav);
+    const card = el('article',null,'voc-card');
+    const status = el('p',null,'muted');
+    status.setAttribute('role','status');
+    const related = section === 'route' && focus;
+    const base = related ? focus.target : (settings.vocalBase ?? 60);
+    const picker = el('select');
+    picker.setAttribute('aria-label','Nota inicial');
+    for (let n=36;n<=84;n++) picker.add(new Option(midiName(n),n));
+    picker.value=base;
+    picker.onchange=()=>{settings.vocalBase=Number(picker.value);render();};
+    const msg = (goal,r,lesson=null,transfer=false) => {
+      const song = related ? focus.id : '';
+      const start = related ? focus.start : null;
+      const level = settings.scoreLevel;
+      const prev = log.findLast(x => x.goal===goal && x.song===song && x.start===start && x.level===level && (x.lesson??null)===lesson && !!x.transfer===transfer);
+      const points = Math.round(r.puntos);
+      log.push({goal,points,song,start,level,lesson,transfer,date:new Date().toISOString(),center:Math.round(r.centro),spread:Math.round(r.dispersion)});
+      log=log.slice(-300);
+      try { localStorage.setItem(key,JSON.stringify(log)); } catch {}
+      status.textContent = midiName(goal)+' · '+points+'/100' + (prev ? ' · Cambio frente al intento anterior: '+(points-prev.points)+' puntos.' : ' · Primer intento con estos ajustes.');
+    };
+    const exercise = button('Cantar dos segundos',()=>{stop();checkNote(base,msg);},true);
+    const actions = el('div',null,'voc-actions');
+    if (related) {
+      card.append(el('small','REPASO OPCIONAL · '+fmtTime(focus.start)+' – '+fmtTime(focus.end)),
+        el('h2','Vuelve a '+midiName(base)),
+        el('p','En esta frase, el '+Math.round(100*focus.ratio)+' % de las lecturas con voz quedó fuera del margen. '+
+          ({grave:'Predominaron las notas graves respecto a la guía.',agudo:'Predominaron las notas agudas respecto a la guía.',variable:'Hubo desvíos en ambas direcciones.'})[focus.direction]),
+        el('p','Escucha la frase, sostén la nota y vuelve a probar en la canción. Puedes regresar cuando quieras.'));
+      const notes = practice.notes.filter(n=>n.start>=focus.start && n.start<focus.end)
+        .map(n=>({pitch:n.pitch+focus.transpose,start:n.start-focus.start,end:n.end-focus.start}));
+      actions.append(button('▶ Oír frase',()=>play(notes,status)),exercise,button('Volver al fragmento',()=>{
+        stop();
+        practice._setPhraseLoop(false);
+        practice.player.seek(Math.max(0,focus.start-0.6));
+        back();
+      }));
+    } else if (section==='lab') {
+      card.append(el('small','LABORATORIO · ALTURA'),el('h2','Centro y estabilidad'),
+        el('p','Prueba dos vocales a la misma altura. Compara el centro y la dispersión después de cada intento.'),
+        el('label','Nota inicial '));
+      card.lastChild.append(picker);
+      actions.append(button('▶ Oír nota',()=>play([{pitch:base,start:0,end:0.8}],status)),exercise);
+      const prev=log.findLast(x=>!x.lesson && x.goal===base && !x.song && x.level===settings.scoreLevel);
+      if (prev) status.textContent='Último intento · '+prev.points+'/100 · Centro '+prev.center+' cents · Dispersión '+prev.spread+' cents';
+    } else {
+      const upcoming=recommended(log,settings.scoreLevel);
+      const idx=selected ?? (section==='route' ? Math.max(0,upcoming) : 0);
+      const lesson=lessons[idx];
+      if(section==='free') {
+        const grid=el('div',null,'voc-grid');
+        lessons.forEach((l,i)=>{
+          const choose=button(l.id+'. '+l.title,()=>{selected=i;render();});
+          choose.setAttribute('aria-pressed',String(i===idx));
+          grid.append(choose);
+        });
+        wrap.append(grid);
+      }
+      card.append(el('small',lesson.unit.toUpperCase()+' · '+lesson.id+' / '+lessons.length),
+        el('h2',lesson.title),el('p',lesson.action),el('p',lesson.theory,'muted'),el('label','Nota inicial '));
+      card.lastChild.append(picker);
+      const seq=pattern(lesson.demo,base);
+      const sing=transfer=>{
+        stop();
+        const steps=transfer ? lesson.transfer : lesson.demo;
+        const notes=pattern(steps,base);
+        const callback=(goal,r)=>msg(goal,r,lesson.id,transfer);
+        if (steps.length===1) checkNote(notes[0].pitch,callback);
+        else checkNote(base,callback,{title:lesson.title,notes,score:scorePattern,blind:lesson.blind});
+      };
+      const line=el('div',null,'voc-motif');
+      seq.forEach(n=>line.append(el('span',n.pitch==null?'Pausa':midiName(n.pitch))));
+      card.append(line);
+      actions.append(button('▶ Escuchar',()=>play(seq.filter(n=>n.pitch!=null),status)),
+        button('Practicar',()=>sing(false),true),button('Probar variante',()=>sing(true)));
+      if (section==='route') {
+        card.append(el('p',upcoming===-1?'Has completado las doce variantes. Puedes repasar cualquier lección.':
+          'La ruta sugiere la primera variante pendiente de alcanzar 80 puntos. Puedes avanzar cuando quieras.','muted small'));
+        actions.append(button('Siguiente →',()=>{selected=(idx+1)%lessons.length;render();}));
+      }
+      const recent=log.findLast(x=>x.lesson===lesson.id && x.level===settings.scoreLevel);
+      if (recent) status.textContent='Última '+(recent.transfer?'variante':'práctica')+' · '+recent.points+'/100';
+    }
+    const science=el('details');
+    science.append(el('summary','Profundiza · ¿Qué mide la prueba?'),
+      el('p','Un semitono se divide en 100 cents. El centro es la mediana de las diferencias con el objetivo. La dispersión es la mediana de las distancias a ese centro. Una nota puede ser estable y quedar alta o baja.'),
+      el('p','Canta una segunda vez con otra vocal. Si el centro cambia, escucha la referencia antes de corregir. El ejercicio descarta las capturas incompletas.'));
+    card.append(actions,status,science);
+    wrap.append(card,el('p','Los últimos 300 resultados de esta práctica quedan en este dispositivo, sin audio.','muted small'));
+    const clear = button('Borrar resultados de Vocalia',()=>{
+      if(confirm('¿Borrar el historial de ejercicios de Vocalia de este dispositivo?')) {
+        localStorage.removeItem(key);log=[];render();
+      }
+    });
+    wrap.append(clear);
+    root.replaceChildren(wrap);
+  }
+  return {stop,leave(){stop();root.replaceChildren();focus=null;},
+    show(next){focus=next;selected=null;section='route';render();}};
+}

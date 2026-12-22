@@ -40,3 +40,30 @@ export function fraseEn(frases, t) {
   for (let i = 0; i < frases.length; i++) if (t < frases[i].end) return i;
   return frases.length - 1;
 }
+
+// Una sugerencia opcional. Evita diagnosticar desafinación si falta señal.
+export function recomendarFrase(frases, session) {
+  let best = null;
+  for (const f of frases) {
+    let frames = 0, voiced = 0, high = 0, low = 0;
+    let target = null, weight = 0;
+    for (let idx = f.first; idx <= f.last; idx++) {
+      const st = session.stats.get(idx);
+      if (!st) continue;
+      frames += st.frames;
+      voiced += st.voiced;
+      high += st.high;
+      low += st.low;
+      if (st.voiced >= 6 && st.high + st.low > weight) {
+        target = session.notes[idx].pitch + session.transpose;
+        weight = st.high + st.low;
+      }
+    }
+    if (target == null || voiced < 12 || voiced < frames * 0.6) continue;
+    const ratio = (high + low) / voiced;
+    if (ratio < 0.35 || (best && ratio <= best.ratio)) continue;
+    const direction = high > low * 2 ? 'agudo' : low > high * 2 ? 'grave' : 'variable';
+    best = { start:f.start, end:f.end, target, direction, ratio };
+  }
+  return best;
+}

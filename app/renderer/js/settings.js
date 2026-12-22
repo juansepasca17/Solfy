@@ -7,6 +7,7 @@ const DEFAULTS = {
   latencyMs: 100,
   micId: '',
   wasmPitch: false,
+  recommendPhrase: true,
   volPiano: 80,
   volInst: 80,
   volVoice: 90,

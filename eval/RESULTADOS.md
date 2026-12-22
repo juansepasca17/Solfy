@@ -104,3 +104,18 @@ Decisión. Probar la segunda variante dentro del AudioWorklet real con recuperac
 El AudioWorklet recibió las tres pistas vocales completas en un contexto de renderizado offline de Chromium. Para 44,1 y 48 kHz se compararon simultáneamente JS, Rust y un módulo inválido que obliga a recuperar JS. Se verificaron todas las lecturas de tiempo, frecuencia, RMS y claridad. Gitana 17842 y 19419 cuadros, A fuego lento 12938 y 14082, Botas del charro 7928 y 8629. Coincidencia exacta en los 80838 cuadros por variante. Esta comprobación fue anterior al indicador adicional de pico.
 
 Micrófono virtual en la interfaz real, salida silenciada. La4 a 440 Hz dio 100 y 99 puntos en dos pruebas con 99 y 98 % de cobertura. El control en tiempo real que exigía siempre 100 falló en la segunda. Se mantuvo la regla de puntaje y se fijó la tolerancia de prueba entre 98 y 100, al menos 95 % de cobertura y centro correcto. Silencio y saturación produjeron mensajes sin calificación. No se usó el micrófono físico.
+
+### Repetición con el detector integrado y medidor de pico
+
+Se descartó una corrida mixta porque cambió el cálculo del pico tras el primer caso. Math.max y Math.abs por muestra resultaban costosos dentro del entorno aislado de Node. Se sustituyeron por comparaciones numéricas y se repitieron las seis condiciones sin cambiar la fuente. La marca de backend se valida tras limpiar la cola de la pasada anterior. Medianas por pista entera en ms, seis pasadas alternadas con el módulo incluido en la app de desarrollo.
+
+| Canción | Hz | JS | WASM | Ahorro |
+|---|---:|---:|---:|---:|
+| Gitana | 44100 | 1471,5 | 1048 | 28,78 % |
+| Gitana | 48000 | 1685 | 1209,5 | 28,22 % |
+| A fuego lento | 44100 | 993,5 | 714 | 28,13 % |
+| A fuego lento | 48000 | 1182,5 | 833,5 | 29,51 % |
+| Botas del charro | 44100 | 694 | 498 | 28,24 % |
+| Botas del charro | 48000 | 806 | 569 | 29,40 % |
+
+Los 80 838 cuadros siguieron siendo iguales en frecuencia, claridad, RMS y tiempo. Los datos finales corresponden al código de desarrollo posterior al instalador 1.1.0-dev.3. No extrapolar a CPU de la app completa, teléfono o latencia de hardware.

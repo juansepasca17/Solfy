@@ -8,7 +8,10 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><img src="assets/icon.png" alt="" width="24" height="24"><span>Solfy</span></div>
+    <nav class="brand" aria-label="Aplicaciones">
+      <button id="home-solfy" aria-pressed="true"><img src="assets/icon.png" alt="" width="24" height="24">Solfy</button>
+      <button id="home-vocalia" data-platform="process" aria-pressed="false">Vocalia</button>
+    </nav>
     <nav class="tabs" role="tablist">
       <button role="tab" data-view="library" class="active">Biblioteca</button>
       <button role="tab" data-view="practice" id="tab-practice" disabled>Práctica</button>
@@ -20,6 +23,7 @@
     </div>
   </header>
 
+  <main class="view" id="view-vocalia"></main>
   <!-- ============ Biblioteca ============ -->
   <main id="view-library" class="view active">
     <section class="import-card" id="dropzone">
@@ -155,6 +159,7 @@
     <label class="field">Canción
       <select id="history-filter"><option value="">Todas</option></select>
     </label>
+    <button class="btn" data-platform="process" id="history-csv">Exportar historial CSV</button>
     <div class="table-wrap">
       <table class="table">
         <thead><tr><th>Fecha</th><th>Canción</th><th>Modo</th><th>Velocidad</th><th>Tono</th><th>Notas acertadas</th><th>Puntaje</th></tr></thead>
@@ -181,6 +186,7 @@
     <p id="res-detail" class="muted"></p>
     <div id="res-map" class="res-map" aria-label="Mapa de notas"></div>
     <p id="res-compare" class="muted"></p>
+    <button id="res-coach" class="btn" hidden></button>
     <p id="res-take-row" hidden><button class="btn" id="res-take">▶ Escuchar tu toma</button> <button class="btn" id="res-take-save">💾 Guardar toma</button><br><span class="muted small">Si la guardas, queda en Historial → Mis tomas.</span></p>
     <div class="dialog-actions">
       <button class="btn" id="res-history">Ver historial</button>
@@ -241,7 +247,8 @@
   <!-- ============ Ajustes ============ -->
   <dialog id="note-check" class="dialog" aria-labelledby="note-title">
     <h2 id="note-title">Sostén una nota</h2>
-    <p class="muted small">Usa auriculares. Escucha el piano y canta una vocal cómoda durante dos segundos. No se guarda audio.</p>
+    <p class="muted small" id="note-help">Usa auriculares. No se guarda audio.</p>
+    <div id="note-pattern"></div>
     <label class="field block">Nota objetivo <select id="note-target"></select></label>
     <div class="row"><button class="btn" id="note-play">▶ Escuchar</button>
       <button class="btn primary" id="note-start">Probar con micrófono</button></div>
@@ -298,6 +305,7 @@
     </label>
     <label class="check block" data-platform="process"><input type="checkbox" id="set-wasm"> Detector experimental Rust / WASM</label>
     <button class="btn" id="btn-note-check">Probar micrófono y sostener una nota</button>
+    <label class="check block" data-platform="process"><input type="checkbox" id="set-coach"> Sugerir un fragmento al terminar de cantar</label>
     <label class="field block">Latencia del micrófono: <output id="set-latency-out">100 ms</output>
       <input type="range" id="set-latency" min="0" max="300" step="5" value="100">
     </label>

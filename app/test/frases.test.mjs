@@ -27,3 +27,21 @@ test('una frase sin pausas se corta al llegar al máximo', () => {
 });
 
 test('sin notas', () => assert.deepStrictEqual(detectarFrases([]), []));
+
+test('el repaso prioriza una frase con voz y omite silencios y notas afinadas', async () => {
+  const { recomendarFrase } = await import('../renderer/js/frases.js');
+  const { ScoreSession } = await import('../renderer/js/scoring.js');
+  const notes = [nota(0,3),nota(4,7),nota(8,11)];
+  const s = new ScoreSession(notes,{transpose:2});
+  const frases = detectarFrases(notes);
+  for (let i=0;i<100;i++) {
+    s.frame(i/40,null);
+    s.frame(4+i/40,62);
+  }
+  assert.equal(recomendarFrase(frases,s),null);
+  for (let i=0;i<100;i++) s.frame(8+i/40,60);
+  const f=recomendarFrase(frases,s);
+  assert.equal(f.start,8);
+  assert.equal(f.target,62);
+  assert.equal(f.direction,'grave');
+});

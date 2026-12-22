@@ -11,7 +11,7 @@ import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
 import { letraPorNota } from './silabas.js';
 import { alinearLetra, letraSobreNotas, coincidencias, leerLrc, revisarEntradas, palabrasDe } from './letra.js';
-import { detectarFrases, fraseEn } from './frases.js';
+import { detectarFrases, fraseEn, recomendarFrase } from './frases.js';
 import { rangoDe, sumarLectura, tonoSugerido } from './rango.js';
 import { sumarIntento, fallo, peores } from './calor.js';
 
@@ -438,6 +438,8 @@ export class Practice {
       localStorage.setItem(RANGO_KEY, JSON.stringify(this.rangoHist));
     } catch {}
     if (silent || r.count < 3) return;
+    if (settings.recommendPhrase && window.solfy.platform?.canProcess)
+      r.focus = recomendarFrase(this.phrases, s);
     if (this.id) {
       sumarIntento(this.calor, this.notes, r.detalle);
       try {
@@ -456,6 +458,11 @@ export class Practice {
       hitPct: r.hitPct,
       grade: r.grade,
       notes: r.count,
+      hits: r.hits,
+      coverage: r.coverage,
+      latencyMs: settings.latencyMs,
+      detector: this.mic.backend,
+      mix: this._mix,
       partial: this.sessionLoop || r.coverage < 0.9,
       level: r.level,
     };
