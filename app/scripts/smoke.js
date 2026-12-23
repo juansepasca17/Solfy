@@ -54,6 +54,20 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       };
       await click('#home-vocalia');
       await waitFor("!!document.querySelector('.voc-nav button:nth-child(2)')");
+      await click('#voc-routines');
+      await click('#breath-start');
+      await click('#routine .primary');
+      assert.equal(await js("document.querySelector('#routine .primary').textContent"),'Reanudar');
+      await click('#routine .voc-actions button:nth-child(3)');
+      await sleep(300);
+      await shot('respiracion.png');
+      await js("document.querySelector('#routine').close()");
+      await click('.routine-panel .primary');
+      await click('#routine .voc-actions button:nth-child(3)');
+      assert.match(await js("document.querySelector('#routine-title').textContent"),/espalda/);
+      await sleep(300);
+      await shot('espalda.png');
+      await js("document.querySelector('#routine').close()");
       await click('.voc-nav button:nth-child(2)');
       await click('.voc-grid button:nth-child(7)');
       await js(`const tempo=document.querySelector('#voc-tempo');
@@ -93,6 +107,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       })()`);
       try {
         await js("Array.from(document.querySelectorAll('.voc-card button')).find(b=>b.textContent==='Probar variante').click(); true");
+        await click('#warm-ready');
         await click('#note-start');
         await waitFor("document.querySelector('#note-state').textContent.includes('entradas a tiempo')");
         const result=await js("document.querySelector('#note-state').textContent");
@@ -131,6 +146,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await click('.voc-nav button:nth-child(3)');
       await js("const pick=document.querySelector('.voc-card select'); pick.value='69'; pick.dispatchEvent(new Event('change')); true");
       await byText('.voc-card','Cantar dos segundos');
+      await js("document.querySelector('#warm-ready')?.click()");
       await click('#note-start');
       for (let i=0;i<52 && await js("document.querySelector('#note-harmonics').hidden");i++) await sleep(120);
       assert.match(await js("document.querySelector('#note-harmonics').textContent"), /H1 · 4[34]\d Hz/);
@@ -345,6 +361,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await sleep(300);
       await shot('vocalia-explore.png');
       await click('.voc-card > .voc-actions .primary');
+      await js("document.querySelector('#warm-ready')?.click()");
       await click('#note-start');
       await sleep(5500);
       const seq = await js("document.querySelector('#note-state').textContent");
@@ -355,6 +372,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await click('.voc-nav button:nth-child(3)');
       await js("const sel=document.querySelector('.voc-card select'); sel.value='69';sel.dispatchEvent(new Event('change'));true");
       await click('.voc-card > .voc-actions .primary');
+      await js("document.querySelector('#warm-ready')?.click()");
       await click('#note-start');
       await sleep(5300);
       await shot('vocalia-voz.png');
@@ -368,6 +386,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await sleep(1300);
       await js("const seek=document.querySelector('#seek');seek.value='326';seek.dispatchEvent(new Event('input'));seek.dispatchEvent(new Event('change'));true");
       await click('[data-play=sing]');
+      await js("document.querySelector('#warm-ready')?.click()");
       await sleep(600);
       await click('#btn-play');
       await sleep(10500);
@@ -380,6 +399,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await click('.voc-card > .voc-actions button:first-child');
       await sleep(600);
       await click('.voc-card > .voc-actions .primary');
+      await js("document.querySelector('#warm-ready')?.click()");
       await click('#note-start');
       await sleep(9000);
       await shot('vocalia-repaso.png');
@@ -679,8 +699,8 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     // Tu turno (si hay micrófono)
     await js(`(() => { const s = document.querySelector('#seek'); s.value = String(Math.round(30 / ${library.song(song.id).duration} * 1000)); s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); })()`);
     await sleep(300);
-    await js(`document.querySelector('[data-play=sing]').click()`);
-    await sleep(4000);
+    await js(`document.querySelector('[data-play=sing]').click(); document.querySelector('#warm-ready')?.click()`);
+    await sleep(6800);
     await shot('06-tu-turno.png');
     const st = await js(`({ t: document.querySelector('#time').textContent, note: document.querySelector('#hud-note').textContent, label: document.querySelector('#hud-label').textContent })`);
     log('hud', JSON.stringify(st));
@@ -691,7 +711,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     if (process.env.SOLFY_SMOKE_COMPARE) {
       const assert = require('node:assert/strict');
       assert.ok(await js("document.querySelector('#res-report').open && !document.querySelector('#res-report').hidden"));
-      assert.match(await js("document.querySelector('#res-report-values').textContent"), /Voz clara/);
+      assert.match(await js("document.querySelector('#res-report-values').textContent"), /Error absoluto mediano/);
       assert.ok(library.scores().some(s => typeof s.report?.voicedPct === 'number'));
       assert.ok(await js("!document.querySelector('#res-take-compare').hidden"));
       await js("document.querySelector('#res-take-compare').click(); true");

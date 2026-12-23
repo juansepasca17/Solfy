@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { breathing, days, cards, technique, warmup, counting, needsWarmup, dayKey } from '../renderer/js/routine-plan.js';
+import { cleanRoles, selectVoice, otherVoice } from '../renderer/js/roles.js';
+
+function duration(steps){
+  assert.ok(steps.every(([t,name,text])=>t>0 && name && text));
+  return steps.reduce((s,[n])=>s+n,0);
+}
+test('calentamiento, técnica y conteo incluyen sus pausas',()=>{
+  assert.equal(duration(warmup),300);
+  assert.equal(duration(technique),480);
+  assert.equal(duration(counting),90);
+  assert.match(counting[0][2],/bosque de Pinocho/);
+  assert.match(warmup[1][1],/espalda/);
+});
+test('30 días válidos, 12 opciones libres y variación de tiempos',()=>{
+  assert.equal(days.length,30);
+  assert.equal(Object.keys(cards).length,12);
+  for(let d=1;d<=30;d++) assert.equal(duration(breathing(d)),300);
+  for(const id of Object.keys(cards)) assert.equal(duration(breathing(1,id)),60);
+  assert.notDeepEqual(breathing(1),breathing(2));
+  assert.throws(()=>breathing(31));
+});
+test('el recordatorio respeta la sesión, el día local y los ajustes',()=>{
+  const now=new Date(2026,11,21,12).getTime();
+  const s={warmReminder:true};
+  assert.equal(needsWarmup(s,0,now),true);
+  assert.equal(needsWarmup(s,now-60000,now),false);
+  assert.equal(needsWarmup(s,now-2700000,now),true);
+  s.warmSkip=dayKey(new Date(now));
+  assert.equal(needsWarmup(s,0,now),false);
+  assert.equal(needsWarmup(s,now,now+86400000),true);
+  assert.equal(needsWarmup({warmReminder:false},0,now),false);
+});
+test('instrumentales se excluyen en ambas voces y se recuperan intactos',()=>{
+  const notes=[{start:29,end:31},{start:31,end:33},{start:33,end:36}];
+  for(const mode of ['all','lead','chorus']){
+    const roles=cleanRoles({mode,spans:[{a:31,b:35}],excluded:[{a:30,b:32},{a:32,b:34}]},50);
+    assert.equal(otherVoice(roles,32),true);
+    assert.ok(selectVoice(notes,roles).every(n=>n.end<=30||n.start>=34));
+  }
+  assert.deepEqual(selectVoice(notes,cleanRoles({},50)),notes);
+  assert.equal(notes[0].end,31);
+});

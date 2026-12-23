@@ -8,7 +8,9 @@ import { GuidedPractice } from './guided-practice.js';
 import { PULSE_METRIC, pulseExercise } from './pulse.js';
 
 // Se crea únicamente al abrir Vocalia. Comparte el contexto de audio de Solfy.
-export function createVocalia(root, practice, checkNote, back) {
+import { beforeSinging, routinePanel } from './routines.js';
+export function createVocalia(root, practice, openCheck, back) {
+  const checkNote = (...args) => beforeSinging(()=>openCheck(...args),()=>guide?.pause(performance.now()));
   const ctx = practice.ctx;
   const piano = new Piano(ctx, ctx.destination);
   let turn = 0, focus, selected = null, section = 'route';
@@ -156,7 +158,17 @@ export function createVocalia(root, practice, checkNote, back) {
       b.setAttribute('aria-pressed',String(value === section));
       nav.append(b);
     }
+    const routines=button('Rutinas',()=>{section='routines';selected=null;focus=null;render();});
+    routines.id='voc-routines';
+    routines.setAttribute('aria-pressed',String(section==='routines'));
+    nav.append(routines);
     wrap.append(el('h1','Vocalia'),nav);
+    if (section==='routines') {
+      guide?.pause(performance.now());
+      wrap.append(routinePanel(stop));
+      root.replaceChildren(wrap);
+      return;
+    }
     if ((section==='route' && !focus) || guide) renderGuide(wrap);
     if (section === 'games') {
       const menu = el('nav', null, 'voc-nav voc-actions');

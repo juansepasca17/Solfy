@@ -1,4 +1,8 @@
-# Estado de Solfy y Vocalia · 22 de diciembre de 2026
+# Estado de Solfy y Vocalia · 23 de diciembre de 2026
+
+## Entrega local 1.2.0
+
+La instalación de Windows pasó de dev.7 a 1.2.0. Se conservaron la identidad propia y el acceso directo. El código del instalador coincide con la configuración de app/electron-vocalia.cjs usando SOLFY_FROZEN_ENGINE=../eval/cache/nsis-engine-check/dist/solfy-engine. El APK de distribución tiene versión 10200 y firma verificada. La [guía de uso](ENTREGA-1.2.0.md) explica el calentamiento, las rutinas y cómo excluir un fragmento instrumental. Estas funciones sustituyen el estado de diseño descrito en la auditoría anterior. La entrega es local y no modifica las publicaciones del repositorio.
 
 Rama codex/solfy-motor. Vista previa conjunta de Solfy y Vocalia para Windows y Android. El plan maestro privado sigue en docs/PLAN-MAESTRO-Solfy-Vocalia.md. Consultar el [orden de fases](PLAN-EJECUCION.md) y las [mediciones](../eval/RESULTADOS.md). Las secciones fechadas conservan el recorrido histórico.
 
@@ -111,3 +115,6 @@ El perfil temporal de Electron procesó la mezcla de prueba de Gitana de 6:54, t
 Ajustes tiene controles independientes de CPU y GPU para las próximas canciones. CPU ofrece Silencioso, Medio, Automático y Máximo. Se conserva la elección de CPU guardada. GPU inicia en Medio y ofrece Silencioso y Máximo. Los perfiles moderados espaciaron las llamadas a DirectML en la prueba, manteniendo las frecuencias y periodicidades. El control actúa dentro de Solfy. La velocidad del ventilador depende del equipo y se debe comprobar físicamente.
 
 Vocalia incorpora 18 ejercicios distribuidos en diez unidades. Juegos incluye El impostor, El coro perdido y Duelo de soneros. La ronda de oído permite corregir la nota cantando de forma opcional. La armonía conserva una referencia separada y el duelo puntúa la presencia de voz y las pausas dentro de cada pulso. La prueba de Electron comprobó la respuesta y la corrección del primer juego, y abrió los ejercicios de armonía e improvisación. Pasaron 93 pruebas de la aplicación y 37 del motor. Queda la revisión auditiva y didáctica de estos ejemplos. Estos cambios se pueden abrir con `eval/cache/Probar-Solfy.cmd`. El instalador dev.4 corresponde a la compilación anterior.
+## Auditoría de dev.7 por Astra
+
+Vista previa utilizable. Antes de validar el entrenador, revisar la recomendación instrumental de Gitana, el nombre de la métrica de error y la visualización de curvas en Android. Evidencias y criterios en REVISION-ASTRA.md. Los tres bloques de rutina siguen en diseño.

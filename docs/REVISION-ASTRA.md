@@ -1,10 +1,29 @@
 # Revisión de audio y video para Astra 6.3
 
+## Dictamen sobre 938f55c · vista previa dev.7
+
+Cumple como vista previa local. No se acredita aún el cierre del plan ni la transferencia a canto real. Repetidas 101 pruebas de aplicación, 37 de motor y comprobación de 46 archivos. Se revisaron capturas guardadas, código y extractos locales. No hubo nueva sesión con micrófono, instalación ni nueva ejecución en emulador.
+
+1. **Prioridad alta, referencia inválida.** Gitana 30–40 s. En los dos canales separados se oye instrumentación, sin voz cantada clara. La guía contiene cuatro notas entre 30,41 y 33,85. El resultado de prueba recomienda justo ese pasaje. No usar ese caso de 440 Hz para validar al cantante. Conservarlo como control negativo. Permitir excluir pasajes instrumentales de puntuación y repaso, e investigar avisos de baja confianza antes de cualquier descarte automático. Exigir también controles positivos con canto sin letra.
+2. **Coros.** Escucha previa a consultar las marcas. A fuego lento, entradas grupales aproximadas 153,4 / 164 / 174,5 / 185 / 211 (ya iniciado) / 221 / 231,7 / 242 s. Reentrada solista cerca de 158,5 / 169,5 / 179,7 y 216 / 226,5 / 237 s. Hay finales muy juntos, especialmente cerca de 180 y 242 s. Las ocho propuestas coinciden por frase. No se verificó precisión de bordes al milisegundo. Conservar confirmación manual y probar que los descansos no tapen el primer ataque.
+3. **Botas del charro.** 57,52–59,77 s suena una vocal sostenida con oscilación. Hay dos desvíos de 80 y 120 ms respecto a Si3. Probar unirlos solo en aprendizaje sin borrar adornos reales. Tras la pausa se distingue otro ataque hacia 61,35 s.
+4. **Juegos y miniaturas.** En juegos-76abc… la captura de coro muestra El impostor y la de duelo muestra El coro perdido. Esperar el título correcto y el repintado antes de capturar. La partitura de Luz de patio es legible. Un armónico de una sinusoide no prueba lectura de timbre humano. Pendientes escucha de juegos y bajo, y prueba de aprendizaje sin ayuda.
+5. **Informe.** El rótulo «Desviación típica» corresponde a la mediana de los errores absolutos en song-report.js. Cambiarlo a «Error absoluto mediano». Diferenciar señal clara del micrófono de validez vocal de la guía. En Windows se ven dos curvas. En las dos capturas de comparación Android (android-preview-validado y android-pulso) se ve la cifra pero el gráfico queda vacío. Esperar y verificar píxeles de curvas y ejes después de dibujar en el emulador antes de atribuirlo a la app.
+6. **Pulso.** Presentación clara de tres ataques y una pausa. Las pruebas sintéticas cubren adelanto, retraso, pausa invadida y cambio de patrón a 64 y 80 ppm. Falta evaluar el comienzo de la vocal real con auriculares y otra frase sin ayudas.
+
+Propuesta pendiente de confirmación para el bloque respiratorio. Catálogo único y sesiones por parámetros. Conservar la referencia de 21 días y ofrecer 9 adicionales de aplicación. Mapa detallado en el plan maestro privado. Sin cambios de aplicación en esta revisión.
+
 Agrupar las escuchas y revisiones visuales cuando se cambie a Astra. Sol sigue con implementación, pruebas y métricas. Usar los archivos de prueba locales y anotar segundos, diferencias percibidas, decisión recomendada e incertidumbre. Probar un extracto breve por caso.
 
 Para una sesión corta, comenzar por el pulso (caso 9), el informe y la comparación (caso 7) y los límites entre solista y coro (caso 2). En Windows se puede abrir Solfy y Vocalia desde el escritorio. El recorrido se puede hacer con una copia .solfy y auriculares. Las capturas simuladas sirven para revisar la interfaz. La precisión en voz real requiere la escucha indicada.
 
-Para preparar el futuro bloque de respiración, el usuario prioriza *El super poder pulmonar*. Consultar las notas de materiales locales en el plan maestro privado y contrastar las páginas de preparación y progresión con la rutina personal. Anotar qué merece una revisión docente para adaptarlo al canto.
+Para completar la rutina de Vocalia, preparar tres entregas de contenido.
+
+- **Preparación respiratoria.** Revisar *El super poder pulmonar* completo y agrupar los ejercicios que se repiten con distintos tiempos. El usuario estima unas doce actividades base. Presentarlas como una guía con temporizador e indicaciones breves para cada paso, como «inhala», «suelta el aire» o «descansa», según el ejercicio. La guía funciona sin micrófono, línea de afinación ni puntuación. Proponer orden, duraciones y descansos para confirmación. Identificar las prácticas que requieren revisión docente antes de adaptarlas al canto.
+- **Técnica vocal.** Seleccionar los ejercicios más útiles de la rutina personal. Registrar el objetivo de cada uno, cómo se demuestra, cómo se progresa y dónde se aplica al cantar una frase.
+- **Calentamiento vocal.** Preparar una sola rutina guiada de entrada, basada en los ejercicios de preparación de la rutina personal y contrastada con el material del SENA ya localizado. Mantener una secuencia clara que pueda repetirse antes de pasar a la técnica o a una canción.
+
+**Natalia Bliss · curso de canto de siete días.** Lista confirmada por el usuario. En el plan privado figuran las siete clases numeradas, el contraste con la rutina, el recordatorio opcional al inicio de cada sesión y el catálogo revisado de respiración. Pendientes de validación los tiempos, el contenido completo de los vídeos y la implementación. Conservar la práctica local sin abrir conexiones automáticas.
 
 | Prioridad | Muestra local | Qué revisar | Decisión |
 |---|---|---|---|

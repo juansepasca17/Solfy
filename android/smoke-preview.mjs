@@ -29,7 +29,7 @@ socket.addEventListener('message', ({data}) => {
 });
 const call = (method, params={}) => new Promise((resolve,reject) => {
   const id=++nextId;
-  const timeout=setTimeout(() => {pending.delete(id);reject(Error(method+' agotó su tiempo'));}, 12000);
+  const timeout=setTimeout(() => {pending.delete(id);reject(Error(method+' agotó su tiempo '+(params.expression||'').slice(0,90)));}, 30000);
   pending.set(id, message => {
     clearTimeout(timeout);
     pending.delete(id);
@@ -110,12 +110,21 @@ try {
     await until("!!document.querySelector('.voc-guide')");
     await js("Array.from(document.querySelectorAll('.voc-guide button')).find(b=>b.textContent==='5 minutos').click(); true");
     await capture('ruta-android');
+    await click('#voc-routines');
+    await sleep(500);
+    await capture('rutinas-android');
+    await click('#breath-start');
+    await click('#routine .primary');
+    await sleep(500);
+    await capture('aire-android');
+    await js("document.querySelector('#routine').close()");
     await click('.voc-nav button:nth-child(4)');
     await click('[data-impostor-play]');
     await until("!document.querySelector('[data-impostor-choices] button').disabled");
     await click('[data-impostor-choices] button:nth-child(2)');
     assert.match(await js("document.querySelector('.voc-card [role=status]').textContent"),/¡Bien!/);
     await capture('juegos-android');
+    await sleep(2000);
 
     // Replace capture only for this test. An oscillator feeds Web Audio without using the host mic.
     await js(`(async()=>{
@@ -135,6 +144,9 @@ try {
     await click('.voc-nav button:nth-child(3)');
     await js("const picker = document.querySelector('.voc-card select'); picker.value='69'; picker.dispatchEvent(new Event('change')); true");
     await js("Array.from(document.querySelectorAll('.voc-card button')).find(b=>b.textContent==='Cantar dos segundos').click(); true");
+    await js("document.querySelector('#warm-ready')?.click()");
+    await until("document.querySelector('#note-check').open && !document.querySelector('#warm-question')");
+    await sleep(500);
     await click('#note-start');
     await until("!document.querySelector('#note-harmonics').hidden");
     const score=await js("document.querySelector('#note-state').textContent");
@@ -158,6 +170,7 @@ try {
       source.pulseObserver.observe(document.querySelector('#note-pattern'),{attributes:true,subtree:true});
       Array.from(document.querySelectorAll('.voc-card button')).find(b=>b.textContent==='Probar variante').click();
       true`);
+    await js("document.querySelector('#warm-ready')?.click()");
     await click('#note-start');
     await until("document.querySelector('#note-state').textContent.includes('entradas a tiempo')");
     const rhythm=await js("document.querySelector('#note-state').textContent");
@@ -187,11 +200,23 @@ try {
     await click('#btn-opciones');
     await click('#btn-stop');
     await until("document.querySelector('#result-dialog').open && document.querySelector('#res-report').open");
-    assert.match(await js("document.querySelector('#res-report-values').textContent"),/Voz clara/);
+    assert.match(await js("document.querySelector('#res-report-values').textContent"),/Error absoluto mediano/);
     assert.ok(await js("window.solfy.scores.list().then(rows=>rows.some(row=>typeof row.report?.voicedPct==='number'))"));
     await capture('informe-android');
     await click('#res-take-compare');
     await until("!!document.querySelector('#compare-take fieldset:not([disabled])') && /Comprueba|Poco canto/.test(document.querySelector('#ab-state').textContent)");
+    await until(`(() => {
+      const c=document.querySelector('#compare-take canvas');
+      const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let red=0,green=0;
+      for(let i=0;i<pixels.length;i+=4){
+        if(pixels[i]>220 && pixels[i+1]<175) red++;
+        if(pixels[i]<115 && pixels[i+1]>190) green++;
+      }
+      return red>20 && green>20;
+    })()`);
+    await until("document.querySelector('#compare-take .curvas-vocales')?.naturalWidth===960");
+    await sleep(900);
     await capture('comparacion-android');
     assert.ok(await js("window.__solfyBack() && document.querySelector('#result-dialog').open"));
     await until("!document.querySelector('#compare-take')");

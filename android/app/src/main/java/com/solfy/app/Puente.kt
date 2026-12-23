@@ -27,6 +27,12 @@ class Puente(private val actividad: MainActivity, private val web: WebView, priv
 
     @JavascriptInterface fun info(): String = responder { JSONObject().put("version", actividad.version).put("dark", actividad.temaOscuro()) }
     @JavascriptInterface fun lista(): String = responder { bib.lista() }
+    @JavascriptInterface fun abrirClase(numero: Int): String = responder {
+        val clases = listOf("Jp4vZ7mY0bs","XKV2PgZfZKg","65HqPwttEEQ","UJNCYH8Ac0c","phnJpGkoGkc","Vcg-EQdJN7g","J7iP0r4uvpk")
+        val url = android.net.Uri.parse("https://www.youtube.com/watch?v=" + clases[numero - 1])
+        actividad.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url))
+        true
+    }
     @JavascriptInterface fun cargar(id: String): String = responder { bib.cargar(id) }
     @JavascriptInterface fun borrar(id: String): String = responder { bib.borrar(id); true }
     @JavascriptInterface fun renombrar(id: String, titulo: String): String = responder { bib.renombrar(id, titulo) }

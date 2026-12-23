@@ -194,6 +194,7 @@
       <p id="res-report-context" class="small muted"></p>
     </details>
     <button id="res-coach" class="btn" hidden></button>
+    <button id="res-instrument" class="btn" hidden>¿Era instrumental? Revisar tramo</button>
     <button id="res-take-compare" class="btn" hidden>Comparar con el cantante</button>
     <p id="res-take-row" hidden><button class="btn" id="res-take">▶ Escuchar tu toma</button> <button class="btn" id="res-take-save">💾 Guardar toma</button><br><span class="muted small">Si la guardas, queda en Historial → Mis tomas.</span></p>
     <div class="dialog-actions">
@@ -265,6 +266,7 @@
       <label>Desde <input type="number" id="role-a" min="0" step="0.01"></label>
       <label>Hasta <input type="number" id="role-b" min="0" step="0.01"></label>
       <button class="btn" id="role-add">Añadir coro</button>
+      <button class="btn" id="role-exclude">Excluir instrumental</button>
     </div>
     <div id="role-list"></div>
     <label>Quiero cantar
@@ -352,6 +354,7 @@
     <label class="check block" data-platform="process"><input type="checkbox" id="set-wasm"> Detector experimental Rust / WASM</label>
     <button class="btn" id="btn-note-check">Probar micrófono y sostener una nota</button>
     <label class="check block" data-platform="vocalia"><input type="checkbox" id="set-coach"> Sugerir un fragmento al terminar de cantar</label>
+    <label class="check block"><input type="checkbox" id="set-warm"> Recordarme el calentamiento al empezar a cantar</label>
     <label class="check block"><input type="checkbox" id="set-song-report"> Mostrar el informe vocal al terminar de cantar</label>
     <label class="check block" data-platform="process"><input type="checkbox" id="set-chorus"> Buscar posibles coros al abrir una canción por primera vez</label>
     <label class="field block">Latencia del micrófono: <output id="set-latency-out">100 ms</output>

@@ -10,16 +10,24 @@ export function cleanRoles(data, duration) {
     if(last && last.b>=s.a) last.b=Math.max(last.b,s.b);
     else merged.push(s);
   }
-  return {spans:merged, mode:merged.length && ['lead','chorus'].includes(data?.mode)?data.mode:'all', hear:!!data?.hear};
+  const roles={spans:merged, mode:merged.length && ['lead','chorus'].includes(data?.mode)?data.mode:'all', hear:!!data?.hear};
+  if (Array.isArray(data?.excluded) && data.excluded.length)
+    roles.excluded=cleanRoles({spans:data.excluded},duration).spans;
+  return roles;
 }
 
 export function otherVoice(roles,t) {
+  if(roles?.excluded?.some(s=>t>=s.a && t<s.b)) return true;
   if(!roles || roles.mode==='all') return false;
   const inChorus=roles.spans.some(s=>t>=s.a && t<s.b);
   return roles.mode==='lead' ? inChorus : !inChorus;
 }
 
 export function selectVoice(notes,roles) {
+  if(roles?.excluded?.length){
+    const {excluded,...voices}=roles;
+    return selectVoice(selectVoice(notes,voices),{mode:'lead',spans:excluded});
+  }
   if(!roles?.mode || roles.mode==='all') return notes;
   const out=[];
   for(const n of notes){
@@ -98,6 +106,16 @@ export function bindRoles(p) {
   };
   function list(){
     $('list').replaceChildren();
+    draft.excluded?.forEach(({a,b},i)=>{
+      const line=document.createElement('div');
+      line.textContent='Instrumental · '+fmtTime(a)+' – '+fmtTime(b)+' ';
+      const remove=document.createElement('button');
+      remove.className='btn mini';
+      remove.textContent='Restaurar';
+      remove.onclick=()=>{draft.excluded.splice(i,1);list();};
+      line.append(remove);
+      $('list').append(line);
+    });
     draft.spans.forEach(({a,b},i)=>{
       const line=document.createElement('div');
       line.textContent=fmtTime(Math.round(a))+' – '+fmtTime(Math.round(b));
@@ -158,6 +176,16 @@ export function bindRoles(p) {
     list();
   };
   $('cancel').onclick=()=>$('dialog').close();
+  $('exclude').onclick=()=>{
+    const a=$('a').valueAsNumber,b=$('b').valueAsNumber;
+    if(!(a>=0 && b-a>=0.1 && b<=p.player.duration+0.01)){
+      $('error').textContent='Revisa el inicio y el fin dentro de la canción.';
+      return;
+    }
+    editing=null;
+    draft.excluded=cleanRoles({spans:[...(draft.excluded||[]),{a,b}]},p.player.duration).spans;
+    list();
+  };
   $('save').onclick=()=>{
     if(!draft.spans.length && $('mode').value!=='all') {
       $('error').textContent='Añade un tramo de coro o selecciona Ambas voces.';

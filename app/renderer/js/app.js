@@ -481,10 +481,10 @@ function renderSongReport(report, entry) {
   const describe = (value, above, below, unit, centered) =>
     value === 0 ? centered : `${Math.abs(value)} ${unit} ${value > 0 ? above : below}`;
   const values = [
-    ['Voz clara en la guía', `${report.voicedPct} %`],
+    ['Señal con tono en tu toma', `${report.voicedPct} %`],
     ['Lecturas afinadas', report.inTunePct != null && `${report.inTunePct} %`],
     ['Centro de afinación', report.centerCents != null && describe(report.centerCents, 'por encima', 'por debajo', 'cents', 'En el centro')],
-    ['Desviación típica', report.errorCents != null && `${report.errorCents} cents`],
+    ['Error absoluto mediano', report.errorCents != null && `${report.errorCents} cents`],
     ['Variación dentro de la nota', report.stabilityCents != null && `${report.stabilityCents} cents`],
     ['Entrada de voz clara', report.entryCount != null && `${describe(report.entryMs, 'tarde', 'antes', 'ms', 'En el tiempo')} · ${report.entryCount} entradas`],
     ['Variación de nivel', report.dynamicsDb != null && `${report.dynamicsDb} dB relativos`],
@@ -542,7 +542,16 @@ async function showResult(r, entry) {
   $('#res-take').textContent = '▶ Escuchar tu toma';
   $('#res-take-save').disabled = false;
   $('#res-coach').hidden = !r.focus;
+  $('#res-instrument').hidden = !r.focus;
   if (r.focus) {
+    $('#res-instrument').onclick=()=>{
+      $('#result-dialog').close();
+      practice._setMode('listen');
+      $('#role-open').click();
+      $('#role-a').value=r.focus.start.toFixed(2);
+      $('#role-b').value=r.focus.end.toFixed(2);
+      $('#role-error').textContent='Revisa los tiempos. Pulsa Excluir instrumental y luego Aplicar para omitirlo en futuros intentos. Puedes restaurarlo en Voces.';
+    };
     $('#res-coach').textContent = 'Practicar en Vocalia · ' + fmtTime(r.focus.start) + ' – ' + fmtTime(r.focus.end);
     $('#res-coach').onclick = () => {
       $('#result-dialog').close();
@@ -594,6 +603,7 @@ async function openSettings() {
   $('#set-chorus').checked = settings.suggestChorus;
   $('#set-coach').checked = settings.recommendPhrase;
   $('#set-song-report').checked = settings.songReport;
+  $('#set-warm').checked = settings.warmReminder;
   $('#set-notation').value = settings.notation;
   $('#set-theme').value = getThemePref();
   $('#set-latency').value = settings.latencyMs;
@@ -711,6 +721,7 @@ $('#set-chorus').onchange = e => {
 };
 $('#set-coach').onchange = e => { settings.recommendPhrase = e.target.checked; };
 $('#set-song-report').onchange = e => { settings.songReport = e.target.checked; };
+$('#set-warm').onchange = e => { settings.warmReminder = e.target.checked; settings.warmSkip = ''; };
 $('#set-wasm').onchange = e => {
   settings.wasmPitch = e.target.checked;
   practice.restartMic();

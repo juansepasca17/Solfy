@@ -1,6 +1,7 @@
 // Vista de práctica: une reproductor, piano roll, micrófono, puntaje y editor.
 
 import { bindRoles, cleanRoles, selectVoice, otherVoice } from './roles.js';
+import { beforeSinging } from './routines.js';
 import { Player } from './player.js';
 import { PianoRoll } from './pianoroll.js';
 import { Mic } from './mic.js';
@@ -154,7 +155,7 @@ export class Practice {
   }
 
   _visibleLyrics() {
-    const words=this.roles.mode==='all'?this.words:this.words?.filter(w=>!otherVoice(this.roles,(w.start+w.end)/2));
+    const words=this.words?.filter(w=>!otherVoice(this.roles,(w.start+w.end)/2));
     return letraPorNota(this.notes,words,settings.lyricsBy !== 'syllable');
   }
 
@@ -165,7 +166,7 @@ export class Practice {
       this.activeNotes=this.allNotes;
       this.toast('En este modo no había notas para esa voz. Se muestran ambas.');
     }
-    const filtered=this.roles.mode!=='all';
+    const filtered=this.roles.mode!=='all' || !!this.roles.excluded?.length;
     $('#role-open').textContent=({lead:'Voz principal',chorus:'Coro',all:'Voces'})[this.roles.mode];
     $('#btn-edit').disabled=filtered;
     this.roll.curve=filtered?null:this.data.pitchCurve;
@@ -508,7 +509,7 @@ export class Practice {
       mix: this._mix,
       voiceRole:this.roles.mode,
       report: r.report,
-      partial: this.roles.mode!=='all' || this.sessionLoop || r.coverage < 0.9,
+      partial: this.roles.mode!=='all' || !!this.roles.excluded?.length || this.sessionLoop || r.coverage < 0.9,
       level: r.level,
     };
     try {
@@ -635,7 +636,7 @@ export class Practice {
   }
 
   _toggleEdit(on = !this.editor.active) {
-    if (on && this.roles.mode!=='all') return;
+    if (on && (this.roles.mode!=='all'||this.roles.excluded?.length)) return;
     if (on) {
       this.player.pause();
       this._finishSession('edit', true);
@@ -657,7 +658,7 @@ export class Practice {
   }
 
   async _save() {
-    if(this.roles.mode!=='all') return;
+    if(this.roles.mode!=='all'||this.roles.excluded?.length) return;
     try {
       const saved = await window.solfy.notes.save(this.id, this.diff, serializeNotes(this.notes));
       this.notes = parseNotes(saved);
@@ -702,7 +703,16 @@ export class Practice {
     });
     seek.addEventListener('change', () => (this._seeking = false));
 
-    document.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => this._setMode(b.dataset.play)));
+    document.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => {
+      const mode = b.dataset.play;
+      if (mode !== 'sing' || this.mode === mode) return this._setMode(mode);
+      const wasPlaying=this.player.playing;
+      beforeSinging(async () => {
+        await this._setMode(mode);
+        if(wasPlaying && this.visible && this.mode==='sing' && !this.player.playing)
+          await this.togglePlay();
+      }, () => this.player.pause());
+    }));
     document.querySelectorAll('[data-diff]').forEach((b) => b.addEventListener('click', () => this._setDiff(b.dataset.diff)));
 
     const mix = $('#mix');

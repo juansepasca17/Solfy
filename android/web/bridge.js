@@ -41,6 +41,7 @@
   }
 
   window.solfy = {
+    lessonVideo: function (number) { return sync('abrirClase',number); },
     platform: { name: 'android', canProcess: false, canTrain: true, canExportPackage: true, mediaAsBlob: true },
     mediaUrl: function (id, file) { return 'https://appassets.androidplatform.net/media/' + encodeURIComponent(id) + '/' + encodeURIComponent(file); },
     library: {
@@ -143,6 +144,41 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', practicaLimpia);
   else practicaLimpia();
+
+  // La gráfica es estática. Algunos WebView no componen la capa del canvas
+  // dentro del diálogo. Publicar una imagen local al terminar cada medición.
+  function mostrarComparacion(dialogo) {
+    var canvas = dialogo.querySelector('canvas');
+    var estado = dialogo.querySelector('#ab-state');
+    if (!canvas || !estado) return;
+    var copia = new Image();
+    copia.alt = canvas.getAttribute('aria-label');
+    copia.className = 'curvas-vocales';
+    copia.hidden = true;
+    canvas.after(copia);
+    function actualizar() {
+      copia.src = canvas.toDataURL('image/png');
+    }
+    copia.onload = function () {
+      canvas.hidden = true;
+      copia.hidden = false;
+    };
+    var cambios = new MutationObserver(actualizar);
+    cambios.observe(estado, {childList:true});
+    dialogo.addEventListener('close', function () { cambios.disconnect(); }, {once:true});
+    actualizar();
+  }
+  function observarDialogos() {
+    new MutationObserver(function (cambios) {
+      cambios.forEach(function (cambio) {
+        cambio.addedNodes.forEach(function (nodo) {
+          if (nodo.id === 'compare-take') mostrarComparacion(nodo);
+        });
+      });
+    }).observe(document.body, {childList:true});
+  }
+  if (document.body) observarDialogos();
+  else document.addEventListener('DOMContentLoaded', observarDialogos, {once:true});
 
   // pantalla encendida mientras suena la canción; barras del sistema con el color del tema
   var encendida = false;

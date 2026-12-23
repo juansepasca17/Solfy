@@ -2,6 +2,8 @@
 
 El procesamiento de audio, el canto y la sincronización de letras funcionan localmente.
 
+En Solfy y Vocalia, las rutinas funcionan sin micrófono y guardan los días marcados en este dispositivo. Al elegir una clase de Natalia Bliss se abre su enlace público de YouTube en una aplicación externa. Se aplican las políticas de esa aplicación. No se envían grabaciones, progreso ni datos de canciones al abrir la clase. No hay carga previa de vídeos.
+
 - **Sin conexión por defecto.** La interfaz bloquea las conexiones de red (`http`, `https`, `ws`, `wss`, `ftp`). Los modelos vienen en el instalador y el motor corre en modo offline (`HF_HUB_OFFLINE=1`).
 - **Búsqueda externa opcional en PC.** «Buscar en Google» abre el navegador predeterminado con el texto visible y la palabra «letra». Revisa el título antes de enviarlo. Se aplican las políticas de Google y del navegador, que podría guardar el historial. No se adjunta audio, ninguna ruta local ni el texto de la letra. Solfy solo recibe el texto que pegues o el archivo que elijas. No supervisa el portapapeles.
 - **Sin telemetría, sin reportes de fallos, sin actualizaciones automáticas.** Las versiones nuevas se descargan a mano desde GitHub Releases.

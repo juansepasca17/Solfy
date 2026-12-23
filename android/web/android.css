@@ -61,3 +61,4 @@ input[type="range"] { min-height: 28px; }
 .stats { grid-template-columns: repeat(2, 1fr); }
 .dialog { width: calc(100vw - 16px); max-height: 92vh; overflow-y: auto; padding: 16px; }
 .dialog-actions .btn { flex: 1; padding: 12px; }
+#compare-take .curvas-vocales { width:100%; height:auto; border-radius:10px; background:#14171f; }

@@ -41,8 +41,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Mismo número que la versión de PC. versionCode: X.Y.Z -> X*10000 + Y*100 + Z (1.0.0 -> 10000)
-        versionName = "1.0.0"
-        versionCode = 10000
+        versionName = "1.2.0"
+        versionCode = 10200
     }
 
     signingConfigs {

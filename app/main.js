@@ -232,6 +232,11 @@ function registerIpc() {
   handle('lyrics:save', (id, words) => library.saveLyrics(id, words));
   handle('lyrics:draft', (id, text) => library.saveLyricDraft(id, text));
   handle('lyrics:search', (query) => shell.openExternal(lyricsSearchUrl(query)));
+  handle('lesson:open', (number) => {
+    const videos = ['Jp4vZ7mY0bs','XKV2PgZfZKg','65HqPwttEEQ','UJNCYH8Ac0c','phnJpGkoGkc','Vcg-EQdJN7g','J7iP0r4uvpk'];
+    if (!Number.isInteger(number) || !videos[number-1]) throw Error('Clase desconocida');
+    return shell.openExternal('https://www.youtube.com/watch?v='+videos[number-1]);
+  });
   ipcMain.on('lyrics:paste', (event) => {
     if (win?.isFocused() && event.sender === win.webContents &&
         event.senderFrame === win.webContents.mainFrame && security.isAppUrl(event.senderFrame.url))

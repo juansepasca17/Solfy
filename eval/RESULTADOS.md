@@ -1,5 +1,13 @@
 # Resultados de la Fase D
 
+## Rutinas y entrega local 1.2.0
+
+Pasaron 105 pruebas de aplicación, análisis sintáctico de 48 archivos, 37 pruebas de motor y nueve pruebas Android por variante. Se verificaron las duraciones sumando todos los pasos, los límites de días, el recordatorio local y los intervalos instrumentales en los tres papeles. Se inspeccionaron capturas del temporizador en Windows y Android. El temporizador acepta pausa, navegación, finalización manual y descanso. Las comprobaciones no equivalen a completar un programa real de treinta días.
+
+El ejecutable de Windows instalado coincide con la compilación por hash de app.asar. Acceso directo comprobado. En perfiles independientes pasaron la variante a 80 ppm (100/100, tres entradas, una pausa) y el recorrido con copia de Gitana, reproducción, partituras, comparación, historial, exportación y borrado de toma de prueba. Mayor retraso registrado del proceso principal instalado fuera de capturas, 117 ms. No atribuirlo a latencia física. El banco de Gitana usa 440 Hz y una introducción instrumental como control negativo, no valida el tono del cantante.
+
+En Android se vio que el canvas tenía píxeles de ambas curvas mientras la captura seguía vacía. La interfaz Android muestra ahora una imagen local al actualizar la comparación. El primer recorrido con el emulador sufrió una espera agotada al consultar armónicos. La prueba separa con una pausa el juego y el laboratorio. No se usaron micrófonos reales. Antes del ajuste visual pasó el recorrido completo con señal simulada. Después, el emulador perdió la conexión durante el laboratorio en dos intentos. Se validó por separado la gráfica actualizada con una toma sintética de 440 Hz de cuatro segundos y la curva de Gitana. La captura final muestra la referencia roja, la toma verde y ambos ejes. El APK firmado 10200 se instaló y abrió en el emulador. Queda repetir el recorrido integral en hardware físico.
+
 Estado: **Whisper large-v3-turbo adoptado en la 1.0** (2026-12-13). Referencia: la letra real de Gitana (551 palabras), dada por el usuario y guardada solo en `eval/casos/` (no se sube).
 
 ### Letra — Gitana (6:54), contra la letra real
@@ -245,3 +253,6 @@ En el emulador Android, la misma variante a 64 ppm obtuvo 100/100 con tres entra
 En Windows se instaló la edición local 1.2.0-dev.7, con motor reducido y acceso directo de escritorio verificado contra el ejecutable instalado. Desde ese ejecutable se repitieron la variante de Cuatro pulsos a 80 ppm y la prueba de Gitana, ambas con perfil y entrada simulados. La variante obtuvo 100/100. Gitana completó práctica, partitura, comparación, exportación y borrado de tomas. El mayor retraso registrado en el proceso principal fue 55 ms, excluidas las capturas.
 
 Instalador local sin firma en `app/dist/windows-vocalia/Solfy-y-Vocalia-1.2.0-dev.7.exe`, SHA-256 `5E127E555592E9DD3DA6A3723711899A7744F4A145573D55139E315233AA0537`.
+## Revisión independiente de dev.7
+
+En 938f55c pasaron 101 pruebas de app, 37 de motor y el chequeo de 46 archivos. Escucha local de tres canciones y revisión de capturas en docs/REVISION-ASTRA.md. Las ocho respuestas grupales de A fuego lento son plausibles por frase. Gitana 30,41–33,85 s constituye un contraejemplo para la selección automática de repaso. No inferir precisión general de estas muestras.
