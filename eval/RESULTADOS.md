@@ -231,3 +231,17 @@ El lienzo del piano roll tuvo píxeles dibujados comprobables y la captura nativ
 El recorrido de emulador verificó que abrir Más controles pausa la canción, Atrás cierra el panel y reanuda al venir de Escucha, y detener explícitamente conserva la pausa al cerrar el panel. Al hacer una pasada junto con el empaquetado de Windows, la prueba de nota simulada dio 89/100 frente al intervalo esperado de 98–100. Al repetir después de la actualización y el empaquetado, dio 100/100 para La4 y pasó el recorrido completo, con canción e informe preservados al reinstalar. Se conserva el umbral.
 
 APK verificado en `eval/cache/android-controles/Solfy-Vista-Previa-Android.apk` y SHA-256 `6416F37796C8C7B3C4D4B1F8C56234AB70C936DF27604BF4DC6FCBDAD19E4B96`.
+
+### Vocalia · Transferencia de pulso y pausas
+
+Las lecciones Cuatro pulsos, Deja un espacio y La entrada ahora demuestran un patrón a 64 u 80 pulsos por minuto. La nota grave mantiene el pulso durante la demostración y en la respuesta. El patrón se ilumina con el reloj de audio. Las variantes desplazan o incorporan silencios. El resultado indica las entradas a tiempo, el sentido del desvío en milisegundos y las pausas respetadas. El centro de la nota no cambia el puntaje de ritmo.
+
+El marcador es el inicio de voz con tono claro. Cada nota corta requiere al menos 65 ms de voz. El margen es ±200, ±150 o ±100 ms según el nivel. La captura incompleta y la falta de voz se indican sin guardar un puntaje. La ruta exige una nueva variante de pulso para esas tres lecciones porque los resultados anteriores medían afinación dentro del pulso. El historial conserva los intentos y usa tempo, nivel y tipo de ejercicio al ofrecer una comparación.
+
+Las pruebas sintéticas cubren las seis secuencias a los dos tempos, entradas antes y después, voz durante una pausa, nota sostenida, falta de voz y cortes de captura. En Electron, la variante de Cuatro pulsos se completó con un oscilador de 220 Hz, con tres entradas a tiempo y una pausa respetada. Revisar con voz real el margen de detección y la claridad pedagógica según [la lista para Astra](../docs/REVISION-ASTRA.md).
+
+En el emulador Android, la misma variante a 64 ppm obtuvo 100/100 con tres entradas y una pausa correctas, y La4 sostenida obtuvo 100/100. El recorrido completo también abrió y comparó una toma simulada sobre Gitana. La reinstalación conservó la canción y sus informes. APK de prueba en `eval/cache/android-pulso/Solfy-Vista-Previa-Android.apk`, SHA-256 `C94D8733B1ED75FDBF496D90B8CD7AAEE6B444350588DCF8001DDF8954B38B46`.
+
+En Windows se instaló la edición local 1.2.0-dev.7, con motor reducido y acceso directo de escritorio verificado contra el ejecutable instalado. Desde ese ejecutable se repitieron la variante de Cuatro pulsos a 80 ppm y la prueba de Gitana, ambas con perfil y entrada simulados. La variante obtuvo 100/100. Gitana completó práctica, partitura, comparación, exportación y borrado de tomas. El mayor retraso registrado en el proceso principal fue 55 ms, excluidas las capturas.
+
+Instalador local sin firma en `app/dist/windows-vocalia/Solfy-y-Vocalia-1.2.0-dev.7.exe`, SHA-256 `5E127E555592E9DD3DA6A3723711899A7744F4A145573D55139E315233AA0537`.

@@ -5,6 +5,7 @@ import { midiName } from './notation.js';
 import { evaluarNota } from './nota-sostenida.js';
 import { LEVELS } from './scoring.js';
 import { acousticReport, harmonicPeaks } from './acoustics.js';
+import { scorePulse } from './pulse.js';
 
 // La captura se limita al ejercicio. Solo se conservan mediciones durante el intento.
 export function bindNoteCheck(practice) {
@@ -34,6 +35,12 @@ export function bindNoteCheck(practice) {
     $('detail').textContent = $('live').textContent = '';
     $('harmonics').hidden = true;
     $('harmonics').replaceChildren();
+    $('pattern').replaceChildren(...(task?.notes || []).map(n => {
+      const cell = document.createElement('span');
+      cell.textContent = n.pitch == null ? 'Pausa' : task.rhythm ? 'Ta' : task.freePitch ? 'Canta' : midiName(n.pitch);
+      if (task.rhythm && n.pitch != null) cell.dataset.pulseVoice = '';
+      return cell;
+    }));
   }
   let notify, task, inspectSpectrum;
   function open(pitch, onResult, exercise=null, options={}) {
@@ -50,15 +57,9 @@ export function bindNoteCheck(practice) {
     $('help').textContent = task ? task.help || 'Escucha el ejemplo y repítelo después de la pausa. Usa auriculares. No se guarda audio.' :
       'Usa auriculares. Escucha el piano y canta una vocal cómoda durante dos segundos. No se guarda audio.';
     $('progress').max = task?.notes.at(-1).end ?? 2;
+    $('progress').setAttribute('aria-label', task?.rhythm ? 'Avance del ejercicio de pulso' : 'Duración cantada');
+    dialog.classList.toggle('rhythm', !!task?.rhythm);
     target.closest('label').hidden = !!task;
-    $('pattern').replaceChildren();
-    if (task) {
-      for (const n of task.notes) {
-        const cell = document.createElement('span');
-        cell.textContent = n.pitch == null ? 'Pausa' : task.freePitch ? 'Canta' : midiName(n.pitch);
-        $('pattern').append(cell);
-      }
-    }
     dialog.showModal();
   };
   document.getElementById('btn-note-check').onclick = () => open();
@@ -101,7 +102,8 @@ export function bindNoteCheck(practice) {
       const duration = Number($('progress').max);
       const start = ctx.currentTime + (task ? duration+0.85 : 1.6);
       for (const note of task?.accompaniment || []) {
-        piano.play(note.pitch, start + note.start, note.end - note.start, { velocity: settings.volPiano * 0.004 });
+        const velocity = task.rhythm ? note.velocity : 0.4;
+        piano.play(note.pitch, start + note.start, note.end - note.start, { velocity: settings.volPiano / 100 * velocity });
       }
       const lag = task ? settings.latencyMs/1000 : 0;
       let index=-1;
@@ -123,11 +125,12 @@ export function bindNoteCheck(practice) {
               if (task.blind) el.textContent='•';
             });
             const pitch=task.notes[i].pitch;
-            $('state').textContent = pitch==null ? 'Silencio' : task.freePitch ? 'Improvisa' : task.blind ? 'Canta de memoria' : 'Canta '+midiName(pitch);
+            $('state').textContent = pitch==null ? 'Silencio' : task.rhythm ? 'Ta' : task.freePitch ? 'Improvisa' : task.blind ? 'Canta de memoria' : 'Canta '+midiName(pitch);
           }
         }
-        if (elapsed < 0 || elapsed > duration) return;
+        if (elapsed < (task?.rhythm ? -0.32 : 0) || elapsed > duration) return;
         frames.push({t:elapsed,midi,rms});
+        if (elapsed < 0) return;
         if (analyser && !snapshot && elapsed >= 1.2 && elapsed <= 1.65 && Number.isFinite(midi) && peak < 0.995) {
           const values = new Float32Array(analyser.frequencyBinCount);
           analyser.getFloatFrequencyData(values);
@@ -135,16 +138,17 @@ export function bindNoteCheck(practice) {
         }
         if (peak >= 0.995) loud++;
         const expected=task ? task.notes.find(n=>elapsed<n.end)?.pitch : goal;
-        pointer(task?.blind || task?.freePitch || midi == null || expected == null ? null : (midi-expected)*100);
+        pointer(task?.blind || task?.freePitch || task?.rhythm || midi == null || expected == null ? null : (midi-expected)*100);
         $('progress').value = elapsed;
         if (!task) $('state').textContent = 'Canta ' + midiName(goal) + ' ahora';
-        $('live').textContent = task?.blind || task?.freePitch || expected==null ? '' : midi == null ? 'Sin tono claro' :
+        $('live').textContent = task?.blind || task?.freePitch || task?.rhythm || expected==null ? '' : midi == null ? 'Sin tono claro' :
           midiName(midi) + ' · ' + Math.round((midi-expected)*100) + ' cents';
       };
       timer = setTimeout(() => {
         if (turn !== generation) return;
-        const result = task ? task.score(task.notes,frames,LEVELS[settings.scoreLevel].full)
-          : evaluarNota(frames,goal,0,2,settings.scoreLevel);
+        const result = task?.rhythm ? scorePulse(task.notes,frames,settings.scoreLevel)
+          : task ? task.score(task.notes,frames,LEVELS[settings.scoreLevel].full)
+            : evaluarNota(frames,goal,0,2,settings.scoreLevel);
         const backend = mic.backend === 'wasm' ? 'Rust / WASM' : 'JavaScript';
         stop();
         $('level').value = 0;
@@ -163,6 +167,19 @@ export function bindNoteCheck(practice) {
           return;
         }
         notify?.(goal, result);
+        if (task?.rhythm) {
+          $('state').textContent = Math.round(result.puntos)+'/100 · '+result.hits+' de '+result.count+' entradas a tiempo';
+          if (result.rests) $('state').textContent += ' · '+result.quiet+'/'+result.rests+' pausas respetadas';
+          const labels = result.feedback.map(({rest,ok,ms}) => rest ? (ok ? 'Pausa respetada' : 'Canto en la pausa')
+            : ms === null ? 'Sin entrada clara' : ok ? 'A tiempo' : Math.abs(ms)+' ms '+(ms < 0 ? 'antes' : 'tarde'));
+          [...$('pattern').children].forEach((cell,i) => {
+            cell.classList.toggle('current',false);
+            cell.classList.add(result.feedback[i].ok ? 'pulse-good' : 'pulse-retry');
+            cell.textContent = (i+1)+' · '+labels[i];
+          });
+          $('detail').textContent = 'Margen ±'+result.marginMs+' ms · Latencia configurada '+Math.round(lag*1000)+' ms';
+          return;
+        }
         if (task) {
           if (task.freePitch) {
             $('state').textContent = result.hits + ' de ' + result.count + ' pulsos con voz';

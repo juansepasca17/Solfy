@@ -4,10 +4,10 @@ Rama codex/solfy-motor. Vista previa conjunta de Solfy y Vocalia para Windows y 
 
 ## Qué se puede probar
 
-1. Abrir la vista previa con `eval/cache/Probar-Solfy.cmd` en Windows o instalar `eval/cache/android-controles/Solfy-Vista-Previa-Android.apk` e importar una copia .solfy. La práctica abre en Solfy.
+1. Abrir **Solfy y Vocalia** desde su acceso directo de Windows o instalar `eval/cache/android-pulso/Solfy-Vista-Previa-Android.apk` e importar una copia .solfy. La práctica abre en Solfy.
 2. Activar Tu turno, cantar varias frases con auriculares y detener la sesión. Revisar afinación, cobertura, estabilidad, entradas aproximadas y posible vibrato en el informe. Ajustes permite desactivarlo.
 3. Usar Comparar con el cantante desde el resultado para alternar ambos audios y estudiar las curvas de tono. La toma está en memoria hasta que se guarda. Para repasar, abrir el fragmento que propone Vocalia y volver a la canción.
-4. En Vocalia, abrir Mi ruta para una sesión de 5 o 12 minutos, Juegos para probar El impostor o Laboratorio para probar nota sostenida y armónicos.
+4. En Vocalia, abrir Mi ruta para una sesión de 5 o 12 minutos, Juegos para probar El impostor o Laboratorio para probar nota sostenida y armónicos. En Explorar → Cuatro pulsos, escuchar la demo, cantar «ta» y probar la variante con una pausa.
 
 ## Trabajo y evidencia
 
@@ -24,6 +24,7 @@ Completar las pruebas físicas y revisar los casos de escucha agrupados para Ast
 
 ## Entrega local de Windows y Android
 
+- **Solfy y Vocalia 1.2.0-dev.7** quedó instalada para el usuario con acceso directo en el escritorio y perfil propio. El instalador local de Windows está en `app/dist/windows-vocalia/Solfy-y-Vocalia-1.2.0-dev.7.exe`. Se probaron Gitana y Cuatro pulsos desde el ejecutable instalado con perfiles separados. Esta edición cierra el trabajo de la semana.
 - Windows dev.5 se instaló y actualizó a dev.6 con una identidad separada y una ruta corta. La copia de la biblioteca y el historial conservó los archivos comprobados. El programa instalado completó el recorrido de Gitana con informe, comparación, edición y tomas. El desinstalador de la compilación anterior falló con la carpeta profunda de la primera prueba. El nuevo empaquetado del motor elimina herramientas de ONNX Runtime ajenas a la inferencia y reduce la ruta máxima en esa carpeta de 264 a 259 caracteres.
 - El APK de depuración de Android conserva el perfil en la reinstalación y mantiene el permiso de micrófono. La identidad de la edición de prueba es `io.github.juansepasca17.solfy.preview`. El emulador comprobó Gitana, reproducción, cierre de Más controles con Atrás, ruta, juego, laboratorio con una señal de 440 Hz, almacenamiento del informe y acceso a la comparación. Quedan el micrófono físico y el consumo.
 - El informe se calcula localmente contra la guía. Da prioridad a las lecturas claras, omite entradas si hubo saltos y oculta la dinámica si la ganancia automática impide interpretarla. La oscilación detectada se presenta como posible vibrato. Las mediciones individuales entran al Historial y al CSV como resúmenes.

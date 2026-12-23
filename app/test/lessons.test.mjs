@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {lessons,pattern,recommended,scorePattern,impostorRound,chorusExercise,soneroExercise,scoreResponse} from '../renderer/js/lessons.js';
+import {PULSE_METRIC} from '../renderer/js/pulse.js';
 const sing=(seq, fn)=>Array.from({length:Math.ceil(seq.at(-1).end*44)},(_,i)=>{
   const t=i/44;
   const n=seq.find(x=>t<x.end);
@@ -59,9 +60,13 @@ test('una pausa cantada pierde el punto y las desconexiones invalidan la prueba'
   assert.equal(scorePattern(two,sing(two,()=>69),75).puntos,50);
 });
 test('la ruta distingue la práctica y la variante, respeta la exigencia y permite completar',()=>{
-  const h=lessons.map(l=>({lesson:l.id,transfer:true,points:80,level:'normal'}));
+  const h=lessons.map(l=>({lesson:l.id,transfer:true,points:80,level:'normal',
+    ...(l.rhythm ? {metric:PULSE_METRIC} : {})}));
   assert.equal(recommended(h,'normal'),-1);
   assert.equal(recommended(h,'strict'),0);
+  const firstRhythm = lessons.findIndex(l=>l.rhythm);
+  delete h[firstRhythm].metric;
+  assert.equal(recommended(h,'normal'),firstRhythm);
   h[2].transfer=false;
   assert.equal(recommended(h,'normal'),2);
   h[1].points=79;

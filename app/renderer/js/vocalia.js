@@ -5,6 +5,7 @@ import { midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
 import { Piano } from './piano.js';
 import { GuidedPractice } from './guided-practice.js';
+import { PULSE_METRIC, pulseExercise } from './pulse.js';
 
 // Se crea únicamente al abrir Vocalia. Comparte el contexto de audio de Solfy.
 export function createVocalia(root, practice, checkNote, back) {
@@ -13,16 +14,18 @@ export function createVocalia(root, practice, checkNote, back) {
   let turn = 0, focus, selected = null, section = 'route';
   let quizRound = 0;
   let game = 'impostor';
-  let guide, guideTimer;
+  let guide, guideTimer, pulseTempo = 64;
   const key = 'vocalia.intentos.v1';
   let log = [];
   try {
     const old = JSON.parse(localStorage.getItem(key) || '[]');
     if (Array.isArray(old)) log = old.filter(x => Number.isFinite(x?.points) && Number.isInteger(x.goal));
   } catch {}
-  let preview, previewTimer;
+  let preview, previewTimer, clearCue;
   const stop = () => {
     turn++; piano.stopAll();clearTimeout(previewTimer);
+    clearCue?.();
+    clearCue = null;
     if(preview){preview.pause();preview.removeAttribute('src');preview.load();preview=null;}
   };
   function el(tag, text, cls) {
@@ -36,7 +39,7 @@ export function createVocalia(root, practice, checkNote, back) {
     b.onclick = fn;
     return b;
   }
-  async function play(notes, status) {
+  async function play(notes, status, onStart) {
     stop();
     const id = turn;
     try {
@@ -45,6 +48,7 @@ export function createVocalia(root, practice, checkNote, back) {
       if (turn !== id) return false;
       const t = ctx.currentTime + 0.06;
       for (const n of notes) piano.play(n.pitch,t+n.start,n.end-n.start,{velocity:settings.volPiano/100*(n.velocity ?? 1)});
+      onStart?.(t);
       return true;
     } catch {
       status.textContent = 'No se pudo preparar el piano.';
@@ -175,19 +179,25 @@ export function createVocalia(root, practice, checkNote, back) {
     for (let n=36;n<=84;n++) picker.add(new Option(midiName(n),n));
     picker.value=base;
     picker.onchange=()=>{settings.vocalBase=Number(picker.value);render();};
-    const msg = (goal,r,lesson=null,transfer=false,drill='') => {
+    const msg = (goal,r,lesson=null,transfer=false,drill='',rhythm=null) => {
       const song = related ? focus.id : '';
       const start = related ? focus.start : null;
       const level = settings.scoreLevel;
-      const prev = log.findLast(x => x.goal===goal && x.song===song && x.start===start && x.level===level && (x.drill||'')===drill && (x.lesson??null)===lesson && !!x.transfer===transfer);
+      const prev = log.findLast(x => x.goal===goal && x.song===song && x.start===start && x.level===level &&
+        (x.drill||'')===drill && (x.lesson??null)===lesson && !!x.transfer===transfer &&
+        x.metric===rhythm?.metric && x.tempo===rhythm?.tempo);
       const points = Math.round(r.puntos);
-      log.push({goal,points,song,start,level,lesson,transfer,drill,date:new Date().toISOString(),center:Math.round(r.centro),spread:Math.round(r.dispersion)});
+      log.push({goal,points,song,start,level,lesson,transfer,drill,date:new Date().toISOString(),
+        ...(Number.isFinite(r.centro) ? {center:Math.round(r.centro),spread:Math.round(r.dispersion)} : {}),
+        ...rhythm});
       log=log.slice(-300);
       try { localStorage.setItem(key,JSON.stringify(log)); } catch {}
-      status.textContent = (points>=80?'¡Muy bien! ':'')+midiName(goal)+' · '+points+'/100' + (prev ? ' · Cambio frente al intento anterior: '+(points-prev.points)+' puntos.' : ' · Primer intento con estos ajustes.');
+      const reference = rhythm ? rhythm.tempo+' ppm' : midiName(goal);
+      status.textContent = (points>=80?'¡Muy bien! ':'')+reference+' · '+points+'/100' + (prev ? ' · Cambio frente al intento anterior: '+(points-prev.points)+' puntos.' : ' · Primer intento con estos ajustes.');
     };
     const exercise = button('Cantar dos segundos',()=>{stop();checkNote(base,msg,null,{spectrum:section==='lab'});},true);
     const actions = el('div',null,'voc-actions');
+    let explanation;
     if (related) {
       card.append(el('small','REPASO OPCIONAL · '+fmtTime(focus.start)+' – '+fmtTime(focus.end)),
         el('h2','Vuelve a '+midiName(base)),
@@ -353,7 +363,26 @@ export function createVocalia(root, practice, checkNote, back) {
       card.append(el('small',lesson.unit.toUpperCase()+' · '+lesson.id+' / '+lessons.length),
         el('h2',lesson.title),el('p',lesson.action),el('p',lesson.theory,'muted'),el('label','Nota inicial '));
       card.lastChild.append(picker);
-      const seq=pattern(lesson.demo,base);
+      const rhythm = lesson.rhythm ? { metric: PULSE_METRIC, tempo: pulseTempo } : null;
+      const demo = rhythm ? pulseExercise(lesson.demo,base,pulseTempo) : null;
+      const seq = demo?.notes ?? pattern(lesson.demo,base);
+      if (rhythm) {
+        const tempo = el('select');
+        tempo.id = 'voc-tempo';
+        for (const bpm of [64,80]) tempo.add(new Option(bpm+' ppm', bpm));
+        tempo.value = pulseTempo;
+        tempo.onchange = () => { pulseTempo = Number(tempo.value); selected = idx; render(); };
+        const label = el('label','Tempo ');
+        label.append(tempo);
+        const pitch = card.lastChild;
+        const choices = el('div',null,'voc-actions voc-rhythm-settings');
+        choices.append(pitch,label);
+        card.append(choices);
+        explanation = [
+          'Cada pulso tiene un inicio. El sonido grave te marca ese instante, incluso cuando tu voz descansa. Reduce el tempo para dejar más espacio entre entradas.',
+          'La prueba mide el comienzo de la voz con tono claro, no la consonante. Usa la latencia de Ajustes. En la variante cambia el patrón de pausas y puedes mantener el mismo tempo.',
+        ];
+      }
       if(settings.vocalRange){
         const suggestion=suggestBase(settings.vocalRange,[...lesson.demo,...lesson.transfer]);
         if(suggestion==null) card.append(el('p','Este ejercicio abarca más que el rango guardado. Puedes elegir otro o conservar el reto.','muted'));
@@ -364,28 +393,57 @@ export function createVocalia(root, practice, checkNote, back) {
       const sing=transfer=>{
         stop();
         const steps=transfer ? lesson.transfer : lesson.demo;
+        if (rhythm) {
+          const pulse = pulseExercise(steps,base,pulseTempo);
+          checkNote(base,(goal,r)=>msg(goal,r,lesson.id,transfer,'',rhythm),{
+            ...pulse, title:lesson.title+(transfer?' · Variante':''),
+            help:'Usa auriculares. Escucha el ejemplo y después canta un «ta» corto en los pulsos indicados. Puedes usar cualquier altura.',
+            rhythm:true,
+          });
+          return;
+        }
         const notes=pattern(steps,base);
         const callback=(goal,r)=>msg(goal,r,lesson.id,transfer);
         if (steps.length===1) checkNote(notes[0].pitch,callback);
         else checkNote(base,callback,{title:lesson.title,notes,score:scorePattern,blind:lesson.blind});
       };
       const line=el('div',null,'voc-motif');
-      seq.forEach(n=>line.append(el('span',n.pitch==null?'Pausa':midiName(n.pitch))));
+      const cues=seq.map((n,i)=>el('span',n.pitch==null?'Pausa':rhythm?'Ta '+(i+1):midiName(n.pitch)));
+      line.append(...cues);
       card.append(line);
-      actions.append(button('▶ Escuchar',()=>play(seq.filter(n=>n.pitch!=null),status)),
-        button('Practicar',()=>sing(false),true),button('Probar variante',()=>sing(true)));
+      const listen = button('▶ Escuchar',()=>play(demo?.demo ?? seq.filter(n=>n.pitch!=null),status,demo ? start => {
+        let frame;
+        const update = () => {
+          const time = ctx.currentTime - start;
+          cues.forEach((cue,i)=>cue.classList.toggle('current',time>=seq[i].start && time<seq[i].end));
+          if (time < seq.at(-1).end) frame = requestAnimationFrame(update);
+        };
+        clearCue = () => {
+          cancelAnimationFrame(frame);
+          cues.forEach(cue=>cue.classList.remove('current'));
+        };
+        update();
+      } : null));
+      actions.append(listen,button('Practicar',()=>sing(false),true),button('Probar variante',()=>sing(true)));
       if (section==='route') {
         card.append(el('p',upcoming===-1?'Has completado todas las variantes. Puedes repasar cualquier lección.':
           'La ruta sugiere la primera variante pendiente de alcanzar 80 puntos. Puedes avanzar cuando quieras.','muted small'));
         actions.append(button('Siguiente →',()=>{selected=(idx+1)%lessons.length;render();}));
       }
-      const recent=log.findLast(x=>x.lesson===lesson.id && x.level===settings.scoreLevel);
+      const recent=log.findLast(x=>x.lesson===lesson.id && x.level===settings.scoreLevel &&
+        x.metric===rhythm?.metric && x.tempo===rhythm?.tempo && (!rhythm || x.goal===base));
       if (recent) status.textContent='Última '+(recent.transfer?'variante':'práctica')+' · '+recent.points+'/100';
     }
     const science=el('details');
-    science.append(el('summary','Profundiza · ¿Qué mide la prueba?'),
-      el('p','Un semitono se divide en 100 cents. El centro es la mediana de las diferencias con el objetivo. La dispersión es la mediana de las distancias a ese centro. Una nota puede ser estable y quedar alta o baja.'),
-      el('p','Canta una segunda vez con otra vocal. Si el centro cambia, escucha la referencia antes de corregir. El ejercicio descarta las capturas incompletas.'));
+    science.append(el('summary','Profundiza · ¿Qué mide la prueba?'));
+    if (section==='games' && game==='sonero') explanation = [
+      'El juego comprueba si hay voz clara durante los pulsos de respuesta y si dejas espacio en la pausa. Puedes improvisar la altura.',
+    ];
+    explanation ??= [
+      'Un semitono se divide en 100 cents. El centro es la mediana de las diferencias con el objetivo. La dispersión es la mediana de las distancias a ese centro. Una nota puede ser estable y quedar alta o baja.',
+      'Canta una segunda vez con otra vocal. Si el centro cambia, escucha la referencia antes de corregir. El ejercicio descarta las capturas incompletas.',
+    ];
+    science.append(...explanation.map(text=>el('p',text)));
     card.append(actions,status,science);
     wrap.append(card);
     if(section==='free'){

@@ -42,6 +42,72 @@ module.exports = async function smoke({ win, library, runner, packager }) {
   try {
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     await sleep(800);
+    if (process.env.SOLFY_SMOKE_PULSE === '1') {
+      const assert = require('node:assert/strict');
+      const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+      const waitFor = async expression => {
+        for (let i=0;i<120;i++) {
+          if (await js(expression)) return;
+          await sleep(120);
+        }
+        throw Error('No se cumplió '+expression);
+      };
+      await click('#home-vocalia');
+      await waitFor("!!document.querySelector('.voc-nav button:nth-child(2)')");
+      await click('.voc-nav button:nth-child(2)');
+      await click('.voc-grid button:nth-child(7)');
+      await js(`const tempo=document.querySelector('#voc-tempo');
+        tempo.value='80'; tempo.dispatchEvent(new Event('change')); true`);
+      await click('.voc-card > .voc-actions button:first-child');
+      await waitFor("!!document.querySelector('.voc-motif .current')");
+      await shot('pulso-demostracion.png');
+
+      await js(`(async()=>{
+        const context = new AudioContext();
+        await context.resume();
+        const sink = context.createMediaStreamDestination();
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        tone.frequency.value=220; gain.gain.value=0;
+        tone.connect(gain).connect(sink);
+        tone.start();
+        let seen;
+        const observer = new MutationObserver(() => {
+          const cue=document.querySelector('#note-pattern .current[data-pulse-voice]');
+          if(!cue || cue===seen) return;
+          seen=cue;
+          const time=context.currentTime+0.015;
+          gain.gain.setValueAtTime(0.2,time);
+          gain.gain.setValueAtTime(0,time+0.3);
+        });
+        observer.observe(document.querySelector('#note-pattern'),{attributes:true,subtree:true});
+        Object.defineProperty(navigator.mediaDevices,'getUserMedia',{
+          configurable:true,value:async()=>sink.stream.clone(),
+        });
+        window.stopPulseTest = () => {
+          observer.disconnect();
+          delete navigator.mediaDevices.getUserMedia;
+          return context.close();
+        };
+        return true;
+      })()`);
+      try {
+        await js("Array.from(document.querySelectorAll('.voc-card button')).find(b=>b.textContent==='Probar variante').click(); true");
+        await click('#note-start');
+        await waitFor("document.querySelector('#note-state').textContent.includes('entradas a tiempo')");
+        const result=await js("document.querySelector('#note-state').textContent");
+        assert.match(result,/100\/100 · 3 de 3 entradas a tiempo · 1\/1 pausas respetadas/);
+        assert.equal(await js("document.querySelectorAll('#note-pattern .pulse-good').length"),4);
+        const entry=await js("JSON.parse(localStorage.getItem('vocalia.intentos.v1')).at(-1)");
+        assert.deepEqual([entry.lesson,entry.transfer,entry.metric,entry.tempo,entry.points],[7,true,'pulse-onset-v1',80,100]);
+        await shot('pulso-variante.png');
+        await click('#note-close');
+        log('OK ejercicio de pulso',result);
+      } finally {
+        await js('window.stopPulseTest()');
+      }
+      return;
+    }
     if (process.env.SOLFY_SMOKE_CURRICULUM === '1') {
       const assert = require('node:assert/strict');
       const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click(); true`);

@@ -2,6 +2,10 @@
 
 Agrupar las escuchas y revisiones visuales cuando se cambie a Astra. Sol sigue con implementación, pruebas y métricas. Usar los archivos de prueba locales y anotar segundos, diferencias percibidas, decisión recomendada e incertidumbre. Probar un extracto breve por caso.
 
+Para una sesión corta, comenzar por el pulso (caso 9), el informe y la comparación (caso 7) y los límites entre solista y coro (caso 2). En Windows se puede abrir Solfy y Vocalia desde el escritorio. El recorrido se puede hacer con una copia .solfy y auriculares. Las capturas simuladas sirven para revisar la interfaz. La precisión en voz real requiere la escucha indicada.
+
+Para preparar el futuro bloque de respiración, el usuario prioriza *El super poder pulmonar*. Consultar las notas de materiales locales en el plan maestro privado y contrastar las páginas de preparación y progresión con la rutina personal. Anotar qué merece una revisión docente para adaptarlo al canto.
+
 | Prioridad | Muestra local | Qué revisar | Decisión |
 |---|---|---|---|
 | 1 | `eval/cache/gitana-motor-02/vocals.ogg`, 30–40 s | Distinguir voz, filtración instrumental y silencios. Marcar el primer ataque y los intervalos donde una nota detectada parece venir de la banda. | Separar errores de Demucs de errores de tono y fijar ejemplos para el banco. |
@@ -12,6 +16,7 @@ Agrupar las escuchas y revisiones visuales cuando se cambie a Astra. Sol sigue c
 | 6 | `eval/cache/curriculo-a061f4de-ca2a-497e-93a4-43b433daca6d` | Revisar la lectura de armónicos, la miniatura y el tamaño de la partitura en las capturas. Escuchar la miniatura seleccionada en Explorar con y sin la línea de bajo durante el turno. | Confirmar que la guía se distingue y que la visualización se entiende junto con sus límites. |
 | 7 | `eval/cache/informe-vocal-40a89d88-eb97-4ff7-ac3e-a3b32b3e1c8a`, capturas 07 y 08 | Ver si queda clara la referencia de cada valor y el salto a Comparar. Las capturas usan 440 Hz simulado. Escuchar después una toma autorizada con entradas tras pausas, glissando y posible vibrato. | Contrastar las entradas y el tramo de oscilación con marcas hechas de oído antes de usar el informe para recomendar cambios. |
 | 8 | `eval/cache/android-preview-validado`, capturas de práctica, ruta, juegos, laboratorio, informe y comparación | Comparar la pantalla de resultados de Android con Windows. En celular, probar con una toma autorizada usando auriculares y repetir el mismo fragmento para comprobar si las métricas y el audio alternado ayudan a decidir qué corregir. | Anotar la claridad de los valores y registrar qué cambia en equipo físico antes de rediseñar esta pantalla. |
+| 9 | Vocalia → Explorar → Cuatro pulsos, Deja un espacio y La entrada | Cantar «ta» corto con auriculares a 64 y 80 ppm. Hacer una variante correcta y otra con un pulso adelantado, uno tardío y una pausa cantada. Marcar a oído los comienzos de la vocal antes de mirar los resultados. | Comparar lo oído con el orden de errores que muestra la app. Probar si la persona mantiene los silencios en una frase nueva. |
 
 Para cada sesión apuntar los hallazgos en esta nota. Si aparece un caso visual que dependa de una revisión perceptiva, incluir la captura o video local y el comportamiento que se quiere decidir. Volver a Sol con los cambios concretos priorizados.
 

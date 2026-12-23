@@ -1,3 +1,5 @@
+import { PULSE_METRIC } from './pulse.js';
+
 // Ejercicios y motivos originales de Solfy. Intervalos relativos en semitonos.
 // Cada fila define el ejemplo y una segunda prueba para transferir la habilidad.
 const rows = [
@@ -7,9 +9,9 @@ const rows = [
   ['Afinación','El puente','Sostén una vocal cómoda en el centro del indicador. Repite con otra vocal.','La dispersión mide las variaciones alrededor de tu centro tonal.',[0],[1]],
   ['Afinación','Vecinos cercanos','Pronuncia «mi» y mueve solo un semitono. Evita pasar de largo.','El semitono equivale a 100 cents.',[0,1,0],[0,-1,0]],
   ['Afinación','Salto de tercera','Imagina la segunda nota antes del salto. Repite el patrón con «na».','La tercera mayor tiene cuatro semitonos y la menor tres.',[0,4,0],[0,3,0]],
-  ['Pulso','Cuatro pulsos','Ataca cada «ta» junto al cambio del indicador. Sin adelantarte.','El pulso es una referencia regular. El ejercicio mide afinación dentro de cada pulso.',[0,2,0,2],[2,0,2,0]],
-  ['Pulso','Deja un espacio','Canta «pa», guarda silencio un pulso y responde con dos notas.','Un silencio tiene duración. Conserva la cuenta al dejar de cantar.',[0,null,2,0],[2,null,0,2]],
-  ['Pulso','La entrada','Cuenta el primer pulso en silencio. Entra en el segundo y termina con dos pasos.','La preparación silenciosa permite anticipar la entrada.',[null,0,2,4],[null,4,2,0]],
+  ['Pulso','Cuatro pulsos','Canta un «ta» corto en cada pulso y deja espacio antes del siguiente.','El pulso es la referencia regular. Tu entrada puede coincidir con él, adelantarse o retrasarse.',[0,0,0,0],[0,0,null,0]],
+  ['Pulso','Deja un espacio','Canta un «ta», deja pasar un pulso en silencio y responde con dos «ta» cortos.','La cuenta sigue durante el silencio. En la variante cambia el lugar de la pausa.',[0,null,0,0],[0,0,0,null]],
+  ['Pulso','La entrada','Cuenta en silencio hasta que llegue tu turno. Entra con un «ta» corto.','La preparación silenciosa permite anticipar la entrada. En la variante esperas un pulso más.',[null,0,0,0],[null,null,0,0]],
   ['Fraseo','Eco musical','Escucha el arco completo. Repite de memoria sobre «la» y comprueba el regreso.','El intervalo es la distancia entre dos alturas. Mantén esas distancias al transportar.',[0,2,4,2,0],[2,4,5,4,2]],
   ['Fraseo','Una frase, dos vocales','Canta el primer motivo con «a» y el segundo con «o». Compara el centro.','El timbre puede variar aunque la frecuencia fundamental permanezca igual.',[0,3,5,3],[0,4,5,4]],
   ['Fraseo','El director','Escucha una vez y responde sin nombres de nota durante el canto.','Retirar la guía permite probar el recuerdo del contorno.',[0,4,7,4,2,0],[0,3,7,5,3,0]],
@@ -21,7 +23,7 @@ const rows = [
   ['Armonía','Oye la tercera','Recuerda la primera nota mientras cantas la tercera y vuelves. Repite con la otra tercera.','El cambio de un semitono distingue una tercera mayor de una menor.',[0,4,0],[0,3,0]],
 ];
 export const lessons = rows.map(([unit,title,action,theory,demo,transfer],i)=>({
-  id:i+1,unit,title,action,theory,demo,transfer,blind:i===11
+  id:i+1,unit,title,action,theory,demo,transfer,blind:i===11,rhythm:unit==='Pulso'
 }));
 
 export function pattern(steps, root, beat=0.85) {
@@ -64,7 +66,8 @@ export function scoreResponse(seq, readings) {
 }
 
 export function recommended(history,level) {
-  return lessons.findIndex(l=>!history.some(h=>h.lesson===l.id && h.transfer && h.level===level && h.points>=80));
+  return lessons.findIndex(l=>!history.some(h=>h.lesson===l.id && h.transfer && h.level===level && h.points>=80 &&
+    (!l.rhythm || h.metric===PULSE_METRIC)));
 }
 
 // Los silencios no cuentan como oportunidades de afinar. Una captura rota

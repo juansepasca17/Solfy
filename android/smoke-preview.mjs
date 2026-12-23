@@ -126,7 +126,7 @@ try {
       oscillator.frequency.value=440; gain.gain.value=0.25;
       oscillator.connect(gain).connect(sink);
       oscillator.start();
-      window.__solfyTestSource={context,sink};
+      window.__solfyTestSource={context,sink,gain};
       Object.defineProperty(navigator.mediaDevices,'getUserMedia',{
         value:async()=>sink.stream.clone(),configurable:true
       });
@@ -141,6 +141,33 @@ try {
     assert.match(score,/^(98|99|100)\/100/);
     assert.match(await js("document.querySelector('#note-harmonics').textContent"),/H1 · 4[34]\d Hz/);
     await capture('laboratorio-android');
+    await click('#note-close');
+    await click('.voc-nav button:nth-child(2)');
+    await click('.voc-grid button:nth-child(7)');
+    await js(`const source=window.__solfyTestSource;
+      source.gain.gain.value=0;
+      let last;
+      source.pulseObserver=new MutationObserver(()=>{
+        const cue=document.querySelector('#note-pattern .current[data-pulse-voice]');
+        if(!cue || cue===last) return;
+        last=cue;
+        const time=source.context.currentTime+0.015;
+        source.gain.gain.setValueAtTime(0.25,time);
+        source.gain.gain.setValueAtTime(0,time+0.3);
+      });
+      source.pulseObserver.observe(document.querySelector('#note-pattern'),{attributes:true,subtree:true});
+      Array.from(document.querySelectorAll('.voc-card button')).find(b=>b.textContent==='Probar variante').click();
+      true`);
+    await click('#note-start');
+    await until("document.querySelector('#note-state').textContent.includes('entradas a tiempo')");
+    const rhythm=await js("document.querySelector('#note-state').textContent");
+    assert.match(rhythm,/100\/100 · 3 de 3 entradas a tiempo · 1\/1 pausas respetadas/);
+    await capture('pulso-android');
+    await js(`const tone=window.__solfyTestSource;
+      tone.pulseObserver.disconnect();
+      tone.gain.gain.cancelScheduledValues(tone.context.currentTime);
+      tone.gain.gain.setValueAtTime(0.25,tone.context.currentTime);
+      true`);
     await click('#note-close');
     assert.ok(await js("window.__solfyBack() && document.querySelector('#view-practice').classList.contains('active')"));
     await click('#btn-opciones');
@@ -169,10 +196,11 @@ try {
     assert.ok(await js("window.__solfyBack() && document.querySelector('#result-dialog').open"));
     await until("!document.querySelector('#compare-take')");
     await click('#res-close');
-    console.log('OK Android reproducción, ruta, juego, 440 Hz simulado, informe y comparación',score);
+    console.log('OK Android reproducción, ruta, juego, nota, pulso, informe y comparación',score,rhythm);
   }
 } finally {
   if (action === 'verify') await js(`window.__solfyPause?.(); delete navigator.mediaDevices.getUserMedia;
+    window.__solfyTestSource?.pulseObserver?.disconnect();
     window.__solfyTestSource?.context.close(); true`).catch(() => {});
   socket.close();
 }

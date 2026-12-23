@@ -236,6 +236,7 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
 #note-check progress { width:100%; accent-color:var(--accent); height:8px; }
 #note-state { font-weight: 650; min-height: 2.4em; }
 #note-live { font-variant-numeric: tabular-nums; min-height: 1.3em; }
+#note-check.rhythm :is(.note-scale,.note-axis,#note-live) { display:none; }
 .note-level, .note-scale { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13px; }
 .note-level meter { flex:1; }
 .note-axis { position:relative; margin:12px 0; height:8px; border-radius:5px;
@@ -288,7 +289,10 @@ output { min-width: 2.6em; text-align: center; color: var(--text); font-variant-
 .voc-grid [aria-pressed=true] { border-color:var(--accent); }
 #note-pattern,.voc-motif { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0; }
 #note-pattern span,.voc-motif span { border-radius:8px; padding:7px 9px; background:var(--surface-2); border:1px solid var(--border); font-weight:600; }
-#note-pattern .current { background:var(--accent);color:var(--accent-text); }
+#note-pattern .current,.voc-motif .current { background:var(--accent);color:var(--accent-text); }
+#note-pattern .pulse-good { border-color:var(--note-hit); }
+#note-pattern .pulse-retry { border-color:var(--accent); }
+.voc-rhythm-settings { align-items:center; }
 #compare-take { width:min(800px,95vw); }
 #compare-take fieldset { padding:0; border:none; min-width:0; }
 #compare-take canvas { width:100%; border-radius:10px; background:#14171f; }
