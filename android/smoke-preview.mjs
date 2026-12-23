@@ -82,8 +82,30 @@ try {
     await until("document.querySelector('#view-practice').classList.contains('active') && window.__solfyStatus().hasVoice");
     await click('#btn-play');
     await until('window.__solfyStatus().time > 0.25');
-    await click('#btn-play');
+    await until(`(() => {
+      const canvas = document.querySelector('#roll');
+      if (canvas.width < 200 || canvas.height < 200) return false;
+      const {width, height} = canvas;
+      const pixels = canvas.getContext('2d').getImageData(
+        Math.round(width / 2) - 4, Math.round(height / 2) - 16, 8, 32
+      ).data;
+      const colors = new Set();
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] === 255) colors.add(pixels[i] | pixels[i + 1] << 8 | pixels[i + 2] << 16);
+      }
+      return colors.size >= 2;
+    })()`);
     await capture('practica-android');
+    await click('#btn-opciones');
+    await until("document.querySelector('#btn-opciones').getAttribute('aria-expanded') === 'true' && !window.__solfyStatus().playing");
+    await capture('controles-android');
+    assert.ok(await js("window.__solfyBack() && document.querySelector('#view-practice').classList.contains('active')"));
+    await until("window.__solfyStatus().playing && document.querySelector('#btn-opciones').getAttribute('aria-expanded') === 'false'");
+    await click('#btn-opciones');
+    await click('#btn-stop');
+    assert.ok(await js('window.__solfyBack()'));
+    assert.equal(await js('window.__solfyStatus().playing'), false);
+    assert.equal(await js("document.querySelector('#btn-opciones').getAttribute('aria-expanded')"), 'false');
     await click('#home-vocalia');
     await until("!!document.querySelector('.voc-guide')");
     await js("Array.from(document.querySelectorAll('.voc-guide button')).find(b=>b.textContent==='5 minutos').click(); true");
@@ -121,6 +143,7 @@ try {
     await capture('laboratorio-android');
     await click('#note-close');
     assert.ok(await js("window.__solfyBack() && document.querySelector('#view-practice').classList.contains('active')"));
+    await click('#btn-opciones');
     await js(`(async()=>{
       const [song]=await window.solfy.library.list();
       const seek=document.querySelector('#seek');
@@ -131,8 +154,10 @@ try {
     })()`);
     await click('[data-play=sing]');
     await until("document.querySelector('#hud-label').textContent === 'Tu turno'");
+    await click('#btn-opciones');
     await click('#btn-play');
     await until('window.__solfyStatus().playing && window.__solfyStatus().time > 34');
+    await click('#btn-opciones');
     await click('#btn-stop');
     await until("document.querySelector('#result-dialog').open && document.querySelector('#res-report').open");
     assert.match(await js("document.querySelector('#res-report-values').textContent"),/Voz clara/);

@@ -97,6 +97,10 @@
     b.id = 'btn-opciones';
     b.className = 'btn round';
     b.title = 'Más controles';
+    b.setAttribute('aria-label', 'Más controles');
+    b.setAttribute('aria-expanded', 'false');
+    controles.id = 'controles-practica';
+    b.setAttribute('aria-controls', controles.id);
     // ícono "ajustes" dibujado (tres líneas con perillas): se ve igual en todos los celulares
     b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' +
       '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/>' +
@@ -109,25 +113,31 @@
     // abrir el panel pausa la canción; cerrarlo (tocar las notas o deslizar hacia abajo) la retoma
     function abrir() {
       raiz.classList.add('opciones-abiertas');
+      b.setAttribute('aria-expanded', 'true');
       controles.scrollTop = 0;
       pausadoPorPanel = sonando();
       if (pausadoPorPanel) play.click();
     }
-    function cerrar() {
-      if (!raiz.classList.contains('opciones-abiertas')) return;
+    function cerrar(reanudar) {
+      if (!raiz.classList.contains('opciones-abiertas')) return false;
       raiz.classList.remove('opciones-abiertas');
-      if (pausadoPorPanel && !sonando()) play.click();
+      b.setAttribute('aria-expanded', 'false');
+      var retomar = reanudar && pausadoPorPanel && !sonando();
       pausadoPorPanel = false;
+      if (retomar) play.click();
+      return true;
     }
-    b.addEventListener('click', function () { if (raiz.classList.contains('opciones-abiertas')) cerrar(); else abrir(); });
+    window.__solfyClosePracticeControls = cerrar;
+    b.addEventListener('click', function () { if (!cerrar(true)) abrir(); });
     // si tocas ▶/❚❚ con el panel abierto, decides tú: ya no se retoma sola al cerrar
     play.addEventListener('click', function (e) { if (e.isTrusted) pausadoPorPanel = false; });
-    document.getElementById('stage').addEventListener('pointerdown', cerrar, true);
+    document.getElementById('btn-stop').addEventListener('click', function () { pausadoPorPanel = false; });
+    document.getElementById('stage').addEventListener('pointerdown', function () { cerrar(true); }, true);
     // deslizar el panel hacia abajo (estando arriba del todo) lo cierra
     var y0 = null;
     controles.addEventListener('touchstart', function (e) { y0 = controles.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
     controles.addEventListener('touchend', function (e) {
-      if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) cerrar();
+      if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) cerrar(true);
       y0 = null;
     }, { passive: true });
   }

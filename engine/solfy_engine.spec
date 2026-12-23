@@ -3,12 +3,15 @@
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 datas, binaries, hiddenimports = [], [], []
-for pkg in ("demucs", "torchcrepe", "librosa", "soundfile", "soxr", "faster_whisper", "ctranslate2", "julius", "openunmix", "dora", "onnxruntime"):
+for pkg in ("demucs", "torchcrepe", "librosa", "soundfile", "soxr", "faster_whisper", "ctranslate2", "julius", "openunmix", "dora"):
     d, b, h = collect_all(pkg)
     datas += d
     binaries += b
     hiddenimports += h
 datas += collect_data_files("lazy_loader")
+# El hook de ONNX Runtime incorpora las DLL del proveedor. La inferencia
+# no usa los conversores, ejemplos ni herramientas de entrenamiento.
+datas += collect_data_files("onnxruntime", includes=["LICENSE", "Privacy.md", "ThirdPartyNotices.txt"])
 
 a = Analysis(
     ["entry.py"],

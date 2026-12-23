@@ -53,6 +53,7 @@ if (!platform.canProcess) {
 let current = 'library';
 let vocalia, previousView = 'library';
 function showView(name) {
+  if (name !== 'practice') window.__solfyClosePracticeControls?.(false);
   if (name !== 'vocalia') {
     previousView = name;
     vocalia?.leave();
@@ -746,6 +747,7 @@ window.__solfyImported = (results) => {
   showView('library');
 };
 window.__solfyPause = () => {
+  window.__solfyClosePracticeControls?.(false);
   vocalia?.stop();
   stopTakePlayer();
   $('#compare-take')?.close();
@@ -761,6 +763,7 @@ window.__solfyBack = () => {
     open.close();
     return true;
   }
+  if (current === 'practice' && window.__solfyClosePracticeControls?.(true)) return true;
   if (current === 'vocalia') {
     showView(previousView);
     return true;

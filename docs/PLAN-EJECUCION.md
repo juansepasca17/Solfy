@@ -10,12 +10,12 @@ Solfy abre en la biblioteca. Vocalia se carga al entrar en su pestaña. Esta tab
 |---|---|
 | 0 y 1 | Entorno y banco local. YIN en Rust/WASM opcional, probado dentro de Electron con alternativa JS. Quedan latencia física y consumo de batería. |
 | 1B y 1C | Motor evaluado, formatos adicionales, cola recuperable y controles separados de CPU/GPU. Se conserva el decodificador porque las variantes no alcanzaron el umbral. Quedan referencias anotadas en español y pruebas extensas de concurrencia. |
-| 2 y 3 | Pestañas Solfy y Vocalia, rango opcional y recomendación voluntaria de una frase. El repaso permite volver al mismo punto en Solfy. |
+| 2 y 3 | Pestañas Solfy y Vocalia, rango opcional y recomendación voluntaria de una frase. El botón de regreso del repaso lleva al comienzo del fragmento en Solfy. |
 | 4 y 7 | Diez unidades, 18 ejercicios, tres juegos en su pestaña, tres juegos dentro de los ejercicios y tres miniaturas originales. Sesiones guiadas de 5 y 12 minutos. Queda la revisión didáctica y la ampliación estilística. |
 | 5 y 6 | Informe vocal automático con opción de desactivarlo. Comparación de un fragmento con el cantante desde el resultado o desde una toma guardada. Laboratorio con estabilidad, nivel relativo, oscilación y lectura de armónicos. Quedan detectar portamentos y finales de frase con referencias y ampliar las visualizaciones. |
-| 8 | Instalación limpia de dev.5 verificada con identidad de vista previa. El ejecutable dev.6 leyó el perfil previo. La actualización mediante NSIS de esa instalación falló al retirar los archivos antiguos. Quedan pruebas prolongadas. |
+| 8 | Instalación limpia y actualización de dev.5 a dev.6 verificadas con identidad de prueba y ruta corta. El desinstalador anterior falló en una carpeta con rutas de más de 259 caracteres. Quedan pruebas prolongadas. |
 | 9 | APK de vista previa probado con Gitana en el emulador y con una señal de 440 Hz. La reinstalación conservó datos. El procesamiento de archivos se realiza en PC. Quedan micrófono, batería, temperatura y latencia en celular físico. |
-| 10 | Rediseño general después de las pruebas de Android. |
+| 10 | Referencia visual y recuento de acciones de los recorridos actuales. Rediseño general después de las pruebas de Android. |
 
 Electron, Kotlin, Web Audio, JavaScript, Python y ONNX sostienen la entrega actual. Rust sigue reservado a cálculos con beneficio medido. TypeScript, Svelte y Bun quedan como opciones sujetas a una prueba concreta.
 
@@ -56,6 +56,19 @@ Una canción con letra reconocida no constituye una partitura validada. Los frag
 ### Turnos del cantante y del coro
 
 En PC, detectar respuestas repetidas y ofrecerlas solo como sugerencia. Mantener ambas voces por defecto, con opción de cantar la principal, cantar el coro o corregir las marcas manualmente. Evitar puntuar los descansos. Distinguir una respuesta del coro de una segunda voz simultánea. La separación polifónica requiere otra evaluación. Para la siguiente validación, reservar grabaciones independientes con coros alternados, dúos, solistas, unísonos y metales. Anotar entradas y salidas a oído antes de mirar las predicciones. Contar falsos avisos por canción, respuestas omitidas, error temporal y segundos del solista silenciados por error. Mantener la confirmación manual.
+
+### Referencia para el rediseño
+
+Contar acciones desde la misma pantalla, con una canción ya importada y permiso de micrófono concedido. Contar una selección de menú como una acción. Registrar por separado el tiempo de elección de archivo, procesamiento y cuenta atrás. Estos recuentos provienen de los controles existentes y sirven para repetir las rutas con usuarios.
+
+| Recorrido | Windows | Android |
+|---|---:|---:|
+| Abrir una canción desde Biblioteca y escuchar | 2 | 2 |
+| Pasar de Escucha a Tu turno y empezar con la reproducción detenida | 2 | 3 |
+| Cambiar el papel de canto con un tramo de coro ya marcado | 2 | 3 |
+| Abrir el repaso recomendado y volver a la canción | 2 | 2 |
+
+En Android, el paso adicional es abrir Más controles. La captura de pantalla del emulador en `eval/cache/android-controles/practica-captura-nativa.png` sirve como referencia para el piano roll. La captura del depurador muestra la interfaz pero puede omitir el lienzo acelerado. Comparar ambos tamaños de pantalla en claro y oscuro. Evaluar si Tu turno y el regreso a la canción se encuentran con facilidad, si la acción principal se mantiene al alcance y si tocar Atrás respeta el panel o diálogo que esté abierto. Las mediciones de tiempo y errores con personas quedan para la fase 10.
 
 ## Fase 1C · Formatos y cola después de validar el motor
 

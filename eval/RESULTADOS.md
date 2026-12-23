@@ -213,3 +213,21 @@ Artefactos locales. El instalador Windows de vista previa está sin firma y el A
 |---|---|
 | `app/dist/windows-report/Solfy-Vista-Previa-1.2.0-dev.6.exe` | `5A51C6FE80C7A18D4B7D391202358961E8F7A764CB544146BDB42992BA96E767` |
 | `eval/cache/Solfy-Vista-Previa-Android.apk` | `135131C0399B2C09FEADBED500BC9DF5DA9A17BC5DB9BBDA9689A20FF4DB8673` |
+
+### Rutas de actualización y carga de ONNX Runtime
+
+El desinstalador NSIS 3.04 de dev.5 mueve primero los archivos para poder restaurarlos si falla. Su manifiesto no declara rutas largas. Una prueba con archivos de texto y la misma versión de NSIS confirmó que puede mover desde y hacia rutas de 259 caracteres, y falla a partir de 260 en cualquiera de los extremos. El archivo más largo de la instalación anterior medía 264 caracteres. El ajuste de rutas largas de Windows estaba activo durante la prueba.
+
+Se excluyeron las herramientas de ONNX Runtime ajenas a la inferencia. El paquete congelado de ONNX Runtime pasó de 317 a 7 archivos y de 70 164 600 a 66 433 647 bytes. Conserva las bibliotecas de inferencia y avisos de licencia. La ruta más larga proyectada para la misma carpeta de prueba pasó de 264 a 259 caracteres. Una ubicación de instalación corta deja margen para otros nombres de carpeta. Los desinstaladores ya generados conservan sus propias limitaciones.
+
+El ejecutable congelado detectó DirectML y encontró los modelos locales. Procesó un clip Opus en GPU silenciosa y otro AAC en CPU con transcripción y dos hilos. En los dos casos, separación y tono usaron el dispositivo solicitado y se produjeron nueve notas. Esta prueba comprueba el empaquetado y las rutas de ejecución.
+
+Se reempaquetaron dev.5 y dev.6 con una identidad independiente de la vista previa habitual. La primera instalación y la actualización pasaron por NSIS con una carpeta de instalación corta. El archivo de aplicación coincidió con cada compilación. Las huellas de la voz y el historial del perfil de prueba coincidieron antes y después. La instalación actualizada completó el recorrido de Gitana con entrada simulada, partitura, cambios de tono, edición y tomas. El mayor retraso observado en el proceso principal fue 15 ms, con las capturas excluidas. El motor reducido se comprobó por separado, en el ejecutable congelado.
+
+### Controles de Android y captura de referencia
+
+El lienzo del piano roll tuvo píxeles dibujados comprobables y la captura nativa del emulador mostró barras, cuadrícula y línea central. La captura del depurador de WebView dejó el lienzo en gris en el mismo tramo. Quedaron las tres capturas en `eval/cache/android-controles`.
+
+El recorrido de emulador verificó que abrir Más controles pausa la canción, Atrás cierra el panel y reanuda al venir de Escucha, y detener explícitamente conserva la pausa al cerrar el panel. Al hacer una pasada junto con el empaquetado de Windows, la prueba de nota simulada dio 89/100 frente al intervalo esperado de 98–100. Al repetir después de la actualización y el empaquetado, dio 100/100 para La4 y pasó el recorrido completo, con canción e informe preservados al reinstalar. Se conserva el umbral.
+
+APK verificado en `eval/cache/android-controles/Solfy-Vista-Previa-Android.apk` y SHA-256 `6416F37796C8C7B3C4D4B1F8C56234AB70C936DF27604BF4DC6FCBDAD19E4B96`.
