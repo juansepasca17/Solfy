@@ -1,13 +1,13 @@
 # Estado de Solfy y Vocalia · 22 de diciembre de 2026
 
-Rama codex/solfy-motor, base 7bf0721. Primer candidato de Solfy para Windows, previo a integrar Vocalia. El plan maestro privado sigue en docs/PLAN-MAESTRO-Solfy-Vocalia.md. Ver mediciones y limitaciones en [RESULTADOS](../eval/RESULTADOS.md).
+Rama codex/solfy-motor. Vista previa conjunta de Solfy y Vocalia para Windows y Android. El plan maestro privado sigue en docs/PLAN-MAESTRO-Solfy-Vocalia.md. Consultar el [orden de fases](PLAN-EJECUCION.md) y las [mediciones](../eval/RESULTADOS.md). Las secciones fechadas conservan el recorrido histórico.
 
 ## Qué se puede probar
 
-1. En Práctica, abrir Buscar letra. Revisar y editar el título antes de abrir Google en el navegador del sistema. El buscador recibe la consulta al pulsar el botón. También se puede usar la aplicación sin red.
-2. Volver, pulsar Pegar del portapapeles o usar Ctrl+V. Alternativamente abrir TXT o LRC. Revisar el resultado de Acomodar letra y probar deshacer antes de cambiar de canción. Para comparar conservar una copia de la canción original.
-3. Reproducir con voz original y después con guía. Probar el cambio entre palabras y sílabas. Revisar especialmente la introducción y las notas cortas.
-4. Con auriculares probar Tu turno y una toma corta, escucharla en Historial y comprobar la latencia percibida. Esta comprobación física sigue pendiente.
+1. Abrir la vista previa con `eval/cache/Probar-Solfy.cmd` en Windows o instalar `eval/cache/Solfy-Vista-Previa-Android.apk` e importar una copia .solfy. La práctica abre en Solfy.
+2. Activar Tu turno, cantar varias frases con auriculares y detener la sesión. Revisar afinación, cobertura, estabilidad, entradas aproximadas y posible vibrato en el informe. Ajustes permite desactivarlo.
+3. Usar Comparar con el cantante desde el resultado para alternar ambos audios y estudiar las curvas de tono. La toma está en memoria hasta que se guarda. Para repasar, abrir el fragmento que propone Vocalia y volver a la canción.
+4. En Vocalia, abrir Mi ruta para una sesión de 5 o 12 minutos, Juegos para probar El impostor o Laboratorio para probar nota sostenida y armónicos.
 
 ## Trabajo y evidencia
 
@@ -20,7 +20,13 @@ Rama codex/solfy-motor, base 7bf0721. Primer candidato de Solfy para Windows, pr
 
 ## Siguiente trabajo
 
-Validar la instalación en un perfil limpio y el micrófono físico. Evaluar filtración instrumental con ejemplos de canto etiquetados y comparar el nuevo decodificador antes de adoptarlo. Repetir las escuchas con fragmentos breves cuando aporten evidencia. Proteger el audio original, las letras y las tomas. Conservar las dos pestañas previstas, Solfy como inicio y Vocalia para aprendizaje y laboratorio. La integración educativa y Android quedan para fases posteriores. Sin publicación ni cambios en la instalación personal.
+Completar las pruebas físicas y revisar los casos de escucha agrupados para Astra. Resolver la actualización de la vista previa de Windows y tomar capturas de referencia antes del rediseño general. Mantener la instalación personal y los archivos privados aparte.
+
+## Entrega local de Windows y Android
+
+- Windows dev.5 se instaló en una carpeta de prueba con identidad de vista previa. El candidato dev.6 incluye el informe después de cantar, comparación directa y sesiones guiadas. Se comprobó el ejecutable empaquetado con la copia del perfil de dev.5, incluida la restauración previa de una biblioteca de prueba. Pasaron reproducción, resultado, comparación directa, exportación y eliminación de una toma. El instalador NSIS devolvió un error al desinstalar los archivos de la vista previa anterior. La actualización mediante instalador sigue pendiente.
+- El APK de depuración de Android conserva el perfil en la reinstalación y mantiene el permiso de micrófono. La identidad de la edición de prueba es `io.github.juansepasca17.solfy.preview`. El emulador comprobó importación de Gitana, reproducción, ruta, juego, laboratorio con una señal de 440 Hz, almacenamiento del informe y acceso a la comparación. Quedan el micrófono físico y el consumo.
+- El informe se calcula localmente contra la guía. Da prioridad a las lecturas claras, omite entradas si hubo saltos y oculta la dinámica si la ganancia automática impide interpretarla. La oscilación detectada se presenta como posible vibrato. Las mediciones individuales entran al Historial y al CSV como resúmenes.
 
 ## Comprobación de la compilación local
 

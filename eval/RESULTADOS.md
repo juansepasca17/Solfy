@@ -198,3 +198,18 @@ Control de lote DirectML sobre el mismo archivo vocal, mismos dos hilos y semill
 El perfil Ahorro de la sección anterior corresponde a la configuración anterior. La versión nueva permite elegir por separado hilos de CPU y pausas entre llamadas a DirectML. En un perfil de prueba se seleccionó Silencioso en ambos controles. Opus completó separación y tono por DirectML con `quiet` y dos hilos. M4A completó el proceso en CPU con dos hilos. Pasaron apertura, exportación y recuperación del fallo de un archivo dañado.
 
 Mismo fragmento vocal de 16 s, misma semilla y dos hilos en las tres corridas de tono. Se observó 5,94 s en GPU Máximo, 5,94 s en Medio y 7,88 s en Silencioso. Frecuencia y periodicidad coincidieron lectura por lectura. El tiempo de preparación en CPU puede cubrir parte de la pausa. Estas medidas son tiempos de procesamiento de un solo fragmento. Temperatura, consumo y ruido del ventilador quedan pendientes de comprobación física.
+
+### Informe vocal, comparación y vista previa
+
+Tres notas sintéticas de dos segundos con una desviación central de +30 cents, oscilación de 5,5 Hz y entradas 100 ms tarde tras descansos. Las tres entradas coincidieron con 100 ms de retraso, el centro se mantuvo dentro de 2 cents del objetivo y la oscilación medida fue de 5,5 Hz. La entrada desapareció si se simulaba un salto, el nivel desapareció al activar ganancia automática y el silencio produjo únicamente 0 % de voz clara. La estabilidad se calcula dentro de notas con suficiente señal sostenida. Estas pruebas comprueban el cálculo de las métricas en casos controlados.
+
+- En Windows, instalación limpia de la vista previa dev.5 en una carpeta de prueba y recorrido de sesión guiada, partitura y armónicos con el ejecutable instalado. El ejecutable empaquetado dev.6 completó Gitana sobre el perfil aislado previo, con informe, comparación antes de guardar, escucha, exportación y borrado de una toma. Mayor retraso observado del proceso principal de 79 ms, excluyendo capturas. La actualización con NSIS se detuvo con código 2 al retirar los archivos previos.
+- En Android, el emulador importó Gitana por el selector del sistema. Reinstalar la última compilación conservó canción e informe. La prueba recorrió reproducción, ruta guiada, El impostor y laboratorio. Una señal simulada de 440 Hz dio 100/100 para La4. Se abrió el informe, se comparó una toma en memoria con la original y se comprobó que Atrás cerrara primero la comparación. Véanse las capturas en `eval/cache/android-preview-validado`. El manifiesto combinado permite grabación y ajustes de audio, sin permiso de Internet.
+- 98 pruebas de la app, revisión de 45 archivos, 37 pruebas del motor y 9 pruebas JVM de Android. Quedan pruebas de canto real, batería, latencia física, mediciones de portamentos y finales de frase, y revisión auditiva del alineamiento.
+
+Artefactos locales. El instalador Windows de vista previa está sin firma y el APK de vista previa está firmado para depuración.
+
+| Archivo | SHA-256 |
+|---|---|
+| `app/dist/windows-report/Solfy-Vista-Previa-1.2.0-dev.6.exe` | `5A51C6FE80C7A18D4B7D391202358961E8F7A764CB544146BDB42992BA96E767` |
+| `eval/cache/Solfy-Vista-Previa-Android.apk` | `135131C0399B2C09FEADBED500BC9DF5DA9A17BC5DB9BBDA9689A20FF4DB8673` |

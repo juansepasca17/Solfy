@@ -100,6 +100,15 @@ export class Mic {
     this._hist = [];
   }
 
+  spectrumAnalyser() {
+    if (!this.src) return null;
+    const analyser = this.ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    analyser.smoothingTimeConstant = 0.15;
+    this.src.connect(analyser);
+    return analyser;
+  }
+
   _handle({ f, clarity, rms, t, peak }) {
     let midi = null;
     if (f > 0 && clarity > 0.8) {

@@ -58,6 +58,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            resValue("string", "app_name", "Solfy Vista Previa")
+        }
         release {
             isMinifyEnabled = false
             val firma = signingConfigs.getByName("solfy")

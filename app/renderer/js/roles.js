@@ -49,7 +49,7 @@ export function bindRoles(p) {
   $('dialog').onclose=stop;
   function hear(a,b){
     stop();
-    const audio=preview=new Audio(window.solfy.mediaUrl(p.id,'vocals.ogg'));
+    const audio=preview=new Audio(p.player.voiceSource);
     audio.volume=p.previewVolume();
     audio.currentTime=a;
     audio.ontimeupdate=()=>{if(preview===audio && audio.currentTime>=b) stop();};

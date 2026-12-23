@@ -33,3 +33,23 @@ export function acousticReport(frames) {
   if(best>=0.65) report.oscillation={hz,width};
   return report;
 }
+
+export function harmonicPeaks(spectrum, binHz, fundamentalHz) {
+  if (!Number.isFinite(fundamentalHz) || fundamentalHz <= 0 || binHz <= 0) return [];
+  const peaks = [];
+  for (let number = 1; number <= 6; number++) {
+    const expected = fundamentalHz * number;
+    if (expected >= spectrum.length * binHz) break;
+    const center = Math.round(expected / binHz);
+    const radius = Math.max(1, Math.ceil(expected * 0.018 / binHz));
+    const start = Math.max(1, center - radius);
+    const end = Math.min(spectrum.length - 1, center + radius);
+    let peak = start;
+    for (let bin = start + 1; bin <= end; bin++) if (spectrum[bin] > spectrum[peak]) peak = bin;
+    if (Number.isFinite(spectrum[peak])) peaks.push({ number, hz: peak * binHz, db: spectrum[peak] });
+  }
+  if (!peaks.length) return [];
+  const reference = Math.max(...peaks.map(peak => peak.db));
+  return peaks.filter(peak => reference - peak.db <= 45)
+    .map(peak => ({ number: peak.number, hz: Math.round(peak.hz), relativeDb: Math.round(peak.db - reference) }));
+}

@@ -101,10 +101,19 @@ export function scorePattern(seq, readings, tolerance) {
 
 // Tres miniaturas originales para la aplicación. No requieren importar canciones.
 export const pieces = [
-  {title:'Luz de patio',steps:[0,2,4,null,4,2,5,4,2,null,2,0]},
-  {title:'Brisa en la plaza',steps:[0,3,5,7,null,5,3,5,2,3,2,0]},
-  {title:'Ronda del río',steps:[4,2,0,2,null,4,7,5,4,2,null,0]},
+  {title:'Luz de patio', skill:'Respuesta después de la pausa', beat:0.6, bass:[0,5,0], steps:[0,2,4,null,4,2,5,4,2,null,2,0]},
+  {title:'Brisa en la plaza', skill:'Frase en modo menor', beat:0.82, bass:[0,5,0], steps:[0,3,5,7,null,5,3,5,2,3,2,0]},
+  {title:'Ronda del río', skill:'Anticipar el salto y volver', beat:0.68, bass:[0,5,0], steps:[4,2,0,2,null,4,7,5,4,2,null,0]},
 ];
+
+export function arrangePiece(piece, root) {
+  const notes = pattern(piece.steps, root, piece.beat);
+  const accompaniment = piece.bass.flatMap((pitch, bar) => [0, 2].map(beat => {
+    const start = (bar * 4 + beat) * piece.beat;
+    return { pitch: root + pitch - 12, start, end: start + piece.beat * 0.85, velocity: 0.45 };
+  }));
+  return { notes, accompaniment };
+}
 
 // Orienta sin alterar el objetivo elegido. Considera también la variante.
 export function suggestBase(profile,steps) {

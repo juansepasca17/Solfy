@@ -5,6 +5,7 @@ import { Player } from './player.js';
 import { PianoRoll } from './pianoroll.js';
 import { Mic } from './mic.js';
 import { ScoreSession, tiempoLectura } from './scoring.js';
+import { SongReport } from './song-report.js';
 import { NoteEditor } from './editor.js';
 import { parseNotes, serializeNotes, midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
@@ -348,13 +349,14 @@ export class Practice {
   }
 
   // ---------- micrófono ----------
-  _reading({ midi, ctxTime }) {
+  _reading({ midi, ctxTime, rms, peak }) {
     const tuning = (this.player.detuneCents || 0) / 100;
     const rate = this.player.rate || 1;
     const songT = tiempoLectura(this.player.time, rate, this.ctx.currentTime, ctxTime, settings.latencyMs);
     let shown = midi == null ? null : midi - tuning;
 
     const res = this.session && this.player.playing ? this.session.frame(songT, midi) : null;
+    if (this.player.playing) this.session?.diagnostics?.add(songT, ctxTime, midi, rms, peak, res);
     if (shown != null && settings.octaveFree && res) {
       // con octava libre, dibujar la voz en la octava de la nota objetivo
       const target = this.notes[res.idx].pitch + this.transpose;
@@ -411,6 +413,13 @@ export class Practice {
       tuningCents: this.player.detuneCents,
       level: settings.scoreLevel,
     });
+    if (settings.songReport) {
+      this.session.diagnostics = new SongReport(this.notes, {
+        rate: this.player.rate || 1,
+        tolerance: this.session.rule.full,
+        automaticGain: this.mic.stream?.getAudioTracks()[0]?.getSettings?.().autoGainControl,
+      });
+    }
     this.sessionLoop = !!this.player.loop;
     this._startTake();
   }
@@ -470,7 +479,9 @@ export class Practice {
       localStorage.setItem(RANGO_KEY, JSON.stringify(this.rangoHist));
     } catch {}
     if (silent || r.count < 3) return;
-    if (settings.recommendPhrase && window.solfy.platform?.canProcess)
+    r.report = s.diagnostics?.summary();
+    const capabilities = window.solfy.platform;
+    if (settings.recommendPhrase && (capabilities?.canTrain ?? capabilities?.canProcess))
       r.focus = recomendarFrase(this.phrases, s);
     if (this.id) {
       sumarIntento(this.calor, this.notes, r.detalle);
@@ -496,6 +507,7 @@ export class Practice {
       detector: this.mic.backend,
       mix: this._mix,
       voiceRole:this.roles.mode,
+      report: r.report,
       partial: this.roles.mode!=='all' || this.sessionLoop || r.coverage < 0.9,
       level: r.level,
     };

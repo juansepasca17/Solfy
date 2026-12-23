@@ -8,6 +8,7 @@ const DEFAULTS = {
   micId: '',
   wasmPitch: false,
   recommendPhrase: true,
+  songReport: true,
   suggestChorus: true,
   volPiano: 80,
   volInst: 80,

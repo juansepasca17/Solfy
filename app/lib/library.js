@@ -12,6 +12,21 @@ const MEDIA_FILES = new Set(['instrumental.ogg', 'vocals.ogg']);
 const MODES = { normal: 'notes.json', learning: 'notes_learning.json' };
 const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'opus', 'ogg', 'wav', 'flac'];
 const LARGE_AUDIO = new Set(['wav', 'flac']);
+const REPORT_LIMITS = {
+  voicedPct:[0,100], inTunePct:[0,100], centerCents:[-12000,12000], errorCents:[0,12000],
+  stabilityCents:[0,12000], dynamicsDb:[0,140], vibratoHz:[3,9], vibratoCents:[0,220],
+  vibratoAt:[0,3600], entryMs:[-250,250], entryCount:[2,20000],
+};
+
+function cleanReport(report) {
+  if (!report || typeof report !== 'object') return null;
+  const clean = {};
+  for (const [name,[min,max]] of Object.entries(REPORT_LIMITS)) {
+    const value = report[name];
+    if (Number.isFinite(value) && value >= min && value <= max) clean[name] = value;
+  }
+  return Object.keys(clean).length ? clean : null;
+}
 
 function readJson(file, fallback = null) {
   try {
@@ -268,6 +283,7 @@ class Library {
     } catch {
       song = null;
     }
+    const report = cleanReport(entry.report);
     return {
       songId: entry.songId,
       title: song ? song.title : String(fallbackTitle || '').slice(0, 120),
@@ -287,6 +303,7 @@ class Library {
       ...(entry.mix && ['both','piano','inst','pianoSoft','original','originalPiano'].includes(entry.mix)
         ? { mix:entry.mix } : {}),
       ...(['all','lead','chorus'].includes(entry.voiceRole)?{voiceRole:entry.voiceRole}:{}),
+      ...(report ? { report } : {}),
       partial: !!entry.partial,
       level: ['relaxed', 'normal', 'strict'].includes(entry.level) ? entry.level : 'strict',
     };

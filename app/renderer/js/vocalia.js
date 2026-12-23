@@ -1,9 +1,10 @@
 import { lessons, pattern, recommended, scorePattern, pieces, suggestBase,
-  impostorRound, chorusExercise, soneroExercise, scoreResponse } from './lessons.js';
+  impostorRound, chorusExercise, soneroExercise, scoreResponse, arrangePiece } from './lessons.js';
 import { rangoDe } from './rango.js';
 import { midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
 import { Piano } from './piano.js';
+import { GuidedPractice } from './guided-practice.js';
 
 // Se crea únicamente al abrir Vocalia. Comparte el contexto de audio de Solfy.
 export function createVocalia(root, practice, checkNote, back) {
@@ -12,6 +13,7 @@ export function createVocalia(root, practice, checkNote, back) {
   let turn = 0, focus, selected = null, section = 'route';
   let quizRound = 0;
   let game = 'impostor';
+  let guide, guideTimer;
   const key = 'vocalia.intentos.v1';
   let log = [];
   try {
@@ -42,15 +44,107 @@ export function createVocalia(root, practice, checkNote, back) {
       await piano.load();
       if (turn !== id) return false;
       const t = ctx.currentTime + 0.06;
-      for (const n of notes) piano.play(n.pitch,t+n.start,n.end-n.start,{velocity:settings.volPiano/100});
+      for (const n of notes) piano.play(n.pitch,t+n.start,n.end-n.start,{velocity:settings.volPiano/100*(n.velocity ?? 1)});
       return true;
     } catch {
       status.textContent = 'No se pudo preparar el piano.';
       return false;
     }
   }
+
+  let pieceDialog, pieceScore;
+  async function showPieceScore(piece, sequence, status) {
+    stop();
+    try {
+      if (!pieceDialog) {
+        const { ScoreView } = await import('./score-view.js');
+        if (!pieceDialog) {
+          pieceDialog = el('dialog', null, 'dialog voc-piece-dialog');
+          pieceDialog.id = 'vocalia-score';
+          const heading = el('h2');
+          heading.id = 'vocalia-score-title';
+          const sheet = el('div',null,'voc-piece-sheet');
+          pieceDialog.append(heading, sheet, button('Cerrar', () => pieceDialog.close()));
+          pieceDialog.setAttribute('aria-labelledby', heading.id);
+          document.body.append(pieceDialog);
+          pieceScore = new ScoreView(sheet, () => {});
+        }
+      }
+      if (!root.isConnected || !root.childElementCount || pieceDialog.open) return;
+      pieceDialog.firstChild.textContent = piece.title;
+      pieceDialog.showModal();
+      const css = getComputedStyle(document.documentElement);
+      await pieceScore.render({
+        notes: sequence.filter(note => note.pitch !== null),
+        duration: sequence.at(-1).end, tempo: 60 / piece.beat, transpose: 0,
+        title: piece.title, version: piece.title, solfege: true, notation: settings.notation,
+        colors: { text: css.getPropertyValue('--text').trim(), cursor: css.getPropertyValue('--accent').trim() },
+      });
+    } catch {
+      pieceDialog?.close();
+      status.textContent = 'No se pudo abrir la partitura.';
+    }
+  }
+
+  function renderGuide(parent) {
+    const panel = el('section', null, 'voc-card voc-guide');
+    panel.append(el('h2', 'Sesión guiada'));
+    if (!guide) {
+      const options = el('div', null, 'voc-actions');
+      for (const minutes of [5, 12]) options.append(button(minutes+' minutos', () => {
+        guide = new GuidedPractice(minutes);
+        guide.resume(performance.now());
+        render();
+      }));
+      panel.append(options);
+    } else if (guide.step) {
+      const step = guide.step;
+      const clock = el('output');
+      clock.setAttribute('aria-label', 'Tiempo restante del paso');
+      const options = el('div', null, 'voc-actions');
+      const toggle = button('', () => {
+        if (guide.started === null) guide.resume(performance.now());
+        else guide.pause(performance.now());
+        update();
+      });
+      const update = () => {
+        const left = Math.ceil(guide.remaining(performance.now()));
+        if (!left && guide.started !== null) guide.pause(performance.now());
+        clock.textContent = left ? fmtTime(left) : 'Tiempo cumplido';
+        toggle.textContent = guide.started === null ? 'Reanudar tiempo' : 'Pausar tiempo';
+        toggle.disabled = !left;
+      };
+      options.append(toggle);
+      if (step.view !== section) options.append(button('Abrir '+{
+        route:'Mi ruta',free:'Explorar',games:'Juegos',lab:'Laboratorio',
+      }[step.view], () => {
+        focus = null;
+        section = step.view;
+        selected = null;
+        render();
+      }));
+      options.append(button(guide.index+1===guide.plan.length ? 'Completar sesión' : 'Siguiente paso', () => {
+        guide.next();
+        guide.resume(performance.now());
+        render();
+      }), button('Cerrar sesión guiada', () => { guide = null; render(); }));
+      panel.append(el('h3', step.title), el('p', step.instruction), clock, options);
+      update();
+      guideTimer = setInterval(update, 250);
+    } else {
+      panel.append(el('p','Sesión terminada. Puedes volver a cualquier ejercicio.'),
+        button('Elegir otra duración', () => { guide = null; render(); }));
+    }
+    parent.append(panel);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) guide?.pause(performance.now());
+  });
+
   function render() {
     stop();
+    clearInterval(guideTimer);
     const wrap = el('section',null,'voc-wrap');
     const nav = el('nav',null,'voc-nav');
     for (const [value,label] of [['route','Mi ruta'],['free','Explorar'],['lab','Laboratorio'],['games','Juegos']]) {
@@ -59,6 +153,7 @@ export function createVocalia(root, practice, checkNote, back) {
       nav.append(b);
     }
     wrap.append(el('h1','Vocalia'),nav);
+    if ((section==='route' && !focus) || guide) renderGuide(wrap);
     if (section === 'games') {
       const menu = el('nav', null, 'voc-nav voc-actions');
       menu.setAttribute('aria-label', 'Elige un juego');
@@ -91,7 +186,7 @@ export function createVocalia(root, practice, checkNote, back) {
       try { localStorage.setItem(key,JSON.stringify(log)); } catch {}
       status.textContent = (points>=80?'¡Muy bien! ':'')+midiName(goal)+' · '+points+'/100' + (prev ? ' · Cambio frente al intento anterior: '+(points-prev.points)+' puntos.' : ' · Primer intento con estos ajustes.');
     };
-    const exercise = button('Cantar dos segundos',()=>{stop();checkNote(base,msg);},true);
+    const exercise = button('Cantar dos segundos',()=>{stop();checkNote(base,msg,null,{spectrum:section==='lab'});},true);
     const actions = el('div',null,'voc-actions');
     if (related) {
       card.append(el('small','REPASO OPCIONAL · '+fmtTime(focus.start)+' – '+fmtTime(focus.end)),
@@ -120,7 +215,7 @@ export function createVocalia(root, practice, checkNote, back) {
         card.append(progress);
         actions.append(button('▶ Cantante original',async()=>{
           stop();
-          const audio=preview=new Audio(window.solfy.mediaUrl(focus.id,'vocals.ogg'));
+          const audio=preview=new Audio(practice.player.voiceSource);
           audio.currentTime=focus.start;
           audio.volume=settings.volVoice/100;
           audio.ontimeupdate=()=>{
@@ -297,18 +392,24 @@ export function createVocalia(root, practice, checkNote, back) {
       const songs=el('section',null,'voc-card');
       songs.append(el('small','MÚSICA ORIGINAL'),el('h2','Canta una miniatura'));
       pieces.forEach((piece,i)=>{
+        const section = el('section');
         const line=el('div',null,'voc-actions');
-        const notes=pattern(piece.steps,base,0.65);
-        const response=el('span');
-        line.append(button('▶ '+piece.title,()=>play(notes.filter(n=>n.pitch!=null),response)),
+        const { notes, accompaniment }=arrangePiece(piece,base);
+        const response=el('span',null,'muted');
+        response.setAttribute('role','status');
+        section.append(el('h3',piece.title), el('p',piece.skill,'muted'));
+        line.append(button('▶ Escuchar',()=>play([...notes.filter(n=>n.pitch!=null),...accompaniment],response)),
+          button('Partitura',()=>showPieceScore(piece,notes,response)),
           button('Cantar',()=>{
             stop();
             checkNote(base,(goal,r)=>{
               msg(goal,r,101+i);
               response.textContent=Math.round(r.puntos)+'/100';
-            },{title:piece.title,notes,score:scorePattern});
+            },{title:piece.title,notes,accompaniment,score:scorePattern,
+              help:'Escucha la melodía. Después de la pausa, canta con el acompañamiento. Usa auriculares.'});
           }),response);
-        songs.append(line);
+        section.append(line);
+        songs.append(section);
       });
       wrap.append(songs);
     }
@@ -333,6 +434,6 @@ export function createVocalia(root, practice, checkNote, back) {
     wrap.append(clear);
     root.replaceChildren(wrap);
   }
-  return {stop,leave(){stop();root.replaceChildren();focus=null;},
+  return {stop,leave(){stop();pieceDialog?.close();clearInterval(guideTimer);guide?.pause(performance.now());root.replaceChildren();focus=null;},
     show(next){focus=next;selected=null;section='route';render();}};
 }

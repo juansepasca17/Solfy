@@ -42,6 +42,37 @@ module.exports = async function smoke({ win, library, runner, packager }) {
   try {
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     await sleep(800);
+    if (process.env.SOLFY_SMOKE_CURRICULUM === '1') {
+      const assert = require('node:assert/strict');
+      const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+      const byText = (scope, label) => js(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' button')})).find(
+        button => button.textContent === ${JSON.stringify(label)}).click(); true`);
+      await click('#home-vocalia');
+      for (let i=0;i<40 && !(await js("!!document.querySelector('.voc-guide')"));i++) await sleep(100);
+      await byText('.voc-guide','5 minutos');
+      await byText('.voc-guide','Pausar tiempo');
+      assert.equal(await js("document.querySelector('.voc-guide output').textContent"), '1:00');
+      await byText('.voc-guide','Siguiente paso');
+      await byText('.voc-guide','Siguiente paso');
+      await shot('sesion-guiada.png');
+      await byText('.voc-guide','Abrir Explorar');
+      await byText('.voc-card','Partitura');
+      for (let i=0;i<40 && !(await js("!!document.querySelector('#vocalia-score svg')"));i++) await sleep(100);
+      assert.ok(await js("document.querySelector('#vocalia-score').open && !!document.querySelector('#vocalia-score svg')"));
+      await shot('miniatura-partitura.png');
+      await byText('#vocalia-score','Cerrar');
+      await byText('.voc-guide','Cerrar sesión guiada');
+      await click('.voc-nav button:nth-child(3)');
+      await js("const pick=document.querySelector('.voc-card select'); pick.value='69'; pick.dispatchEvent(new Event('change')); true");
+      await byText('.voc-card','Cantar dos segundos');
+      await click('#note-start');
+      for (let i=0;i<52 && await js("document.querySelector('#note-harmonics').hidden");i++) await sleep(120);
+      assert.match(await js("document.querySelector('#note-harmonics').textContent"), /H1 · 4[34]\d Hz/);
+      await shot('laboratorio-armonicos.png');
+      await click('#note-close');
+      log('OK sesión de 5 minutos, partitura y análisis de armónicos');
+      return;
+    }
     if (process.env.SOLFY_SMOKE_IMPOSTOR === '1') {
       const assert = require('node:assert/strict');
       await js("document.querySelector('#home-vocalia').click(); true");
@@ -591,6 +622,19 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await js(`document.querySelector('#btn-stop').click()`);
     await sleep(800);
     await shot('07-resultado.png');
+    if (process.env.SOLFY_SMOKE_COMPARE) {
+      const assert = require('node:assert/strict');
+      assert.ok(await js("document.querySelector('#res-report').open && !document.querySelector('#res-report').hidden"));
+      assert.match(await js("document.querySelector('#res-report-values').textContent"), /Voz clara/);
+      assert.ok(library.scores().some(s => typeof s.report?.voicedPct === 'number'));
+      assert.ok(await js("!document.querySelector('#res-take-compare').hidden"));
+      await js("document.querySelector('#res-take-compare').click(); true");
+      for (let i=0;i<50 && !(await js("!!document.querySelector('#compare-take fieldset:not([disabled])')"));i++) await sleep(120);
+      assert.ok(await js("!!document.querySelector('#compare-take fieldset:not([disabled])')"));
+      assert.equal(await js('window.solfy.takes.list().then(t => t.length)'), 0);
+      await shot('07-comparacion-directa.png');
+      await js("document.querySelector('#ab-close').click(); true");
+    }
     log('toma grabada disponible:', await js(`!document.querySelector('#res-take-row').hidden`));
     {
       // 💾 Guardar toma -> Historial → Mis tomas (escuchar, exportar con diálogo simulado y borrar)

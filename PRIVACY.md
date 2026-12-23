@@ -36,3 +36,5 @@ Vocalia conserva hasta 300 resultados de ejercicios en el almacenamiento local d
 Al guardar una toma, Solfy puede guardar junto al audio un archivo JSON con el segundo inicial y la velocidad para facilitar la comparación. Se elimina junto con la toma. Ni las tomas ni esos datos se incluyen en los paquetes de canciones o copias de la biblioteca. La comparación procesa localmente el audio seleccionado.
 
 La búsqueda de respuestas del coro se ejecuta en el equipo. Se conserva por canción la lista local de intervalos en segundos, el modo elegido y la preferencia de escucha. La selección de voz acompaña al puntaje y al CSV. Los repasos de Vocalia pueden incluir el identificador local de la canción, el inicio del fragmento y las notas repetidas. No se envían a ningún servicio.
+
+El informe vocal guarda valores resumidos junto con el intento en el historial local. Puedes desactivarlo en Ajustes. La comparación desde el resultado usa la toma temporal en memoria. «Guardar toma» conserva el archivo de audio por separado.

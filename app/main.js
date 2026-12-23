@@ -17,7 +17,12 @@ app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-domain-reliability');
 app.commandLine.appendSwitch('no-pings');
 
-if (!app.isPackaged && process.env.SOLFY_USERDATA) app.setPath('userData', process.env.SOLFY_USERDATA);
+// El instalador local de vista previa permite el banco en un perfil explícito.
+// Las compilaciones de distribución ignoran el interruptor y las variables de prueba.
+const packagedPreviewSmoke = app.isPackaged && require('./package.json').localPreview === true &&
+  app.commandLine.hasSwitch('solfy-smoke-local') && path.isAbsolute(process.env.SOLFY_USERDATA || '');
+const allowSmoke = !app.isPackaged || packagedPreviewSmoke;
+if (allowSmoke && process.env.SOLFY_USERDATA) app.setPath('userData', process.env.SOLFY_USERDATA);
 
 appProtocol.registerPrivileged();
 security.install();
@@ -344,7 +349,7 @@ app.whenReady().then(() => {
   appProtocol.install(library);
   registerIpc();
   createWindow();
-  if (!app.isPackaged && process.env.SOLFY_SMOKE) require('./scripts/smoke')({ win, library, runner, packager });
+  if (allowSmoke && process.env.SOLFY_SMOKE) require('./scripts/smoke')({ win, library, runner, packager });
 });
 
 app.on('before-quit', () => runner && runner.shutdown());

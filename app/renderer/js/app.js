@@ -38,10 +38,12 @@ setNotation(settings.notation);
 // ---------- plataforma (PC o celular) ----------
 // El PC procesa MP3; el celular solo abre paquetes .solfy y MIDI (ver android/bridge.js).
 const platform = window.solfy.platform || { name: 'pc', canProcess: true, canExportPackage: true };
+const canTrain = platform.canTrain ?? platform.canProcess;
 document.documentElement.dataset.platform = platform.name;
 document.querySelectorAll('[data-platform="process"]').forEach((el) => (el.hidden = !platform.canProcess));
 document.querySelectorAll('[data-platform="noprocess"]').forEach((el) => (el.hidden = platform.canProcess));
 document.querySelectorAll('[data-platform="export"]').forEach((el) => (el.hidden = !platform.canExportPackage));
+document.querySelectorAll('[data-platform="vocalia"]').forEach((el) => (el.hidden = !canTrain));
 if (!platform.canProcess) {
   $('#set-device').closest('label').hidden = true;
   $('#gpu-info').hidden = true;
@@ -72,7 +74,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 const practice = new Practice({ toast, onResult: showResult });
 const checkNote = bindNoteCheck(practice);
 async function enterVocalia(focus = null) {
-  if (!platform.canProcess) return;
+  if (!canTrain) return;
   showView('vocalia');
   try {
     const { createVocalia } = await import('./vocalia.js');
@@ -466,17 +468,76 @@ $('#takes-body').addEventListener('click', async (e) => {
 });
 
 // ---------- resultado ----------
+function renderSongReport(report, entry) {
+  const panel = $('#res-report');
+  panel.hidden = false;
+  panel.open = false;
+  $('#res-report-values').replaceChildren();
+  if (!report) {
+    panel.hidden = true;
+    return;
+  }
+  const describe = (value, above, below, unit, centered) =>
+    value === 0 ? centered : `${Math.abs(value)} ${unit} ${value > 0 ? above : below}`;
+  const values = [
+    ['Voz clara en la guía', `${report.voicedPct} %`],
+    ['Lecturas afinadas', report.inTunePct != null && `${report.inTunePct} %`],
+    ['Centro de afinación', report.centerCents != null && describe(report.centerCents, 'por encima', 'por debajo', 'cents', 'En el centro')],
+    ['Desviación típica', report.errorCents != null && `${report.errorCents} cents`],
+    ['Variación dentro de la nota', report.stabilityCents != null && `${report.stabilityCents} cents`],
+    ['Entrada de voz clara', report.entryCount != null && `${describe(report.entryMs, 'tarde', 'antes', 'ms', 'En el tiempo')} · ${report.entryCount} entradas`],
+    ['Variación de nivel', report.dynamicsDb != null && `${report.dynamicsDb} dB relativos`],
+    ['Posible vibrato', report.vibratoHz != null && `${report.vibratoHz.toLocaleString()} Hz · ${report.vibratoCents} cents · ${fmtTime(report.vibratoAt)}`],
+  ];
+  for (const [label,value] of values) {
+    if (value === false) continue;
+    const term = document.createElement('dt');
+    const definition = document.createElement('dd');
+    term.textContent = label;
+    definition.textContent = value;
+    $('#res-report-values').append(term,definition);
+  }
+  const context = report.errorCents == null ? 'Faltó voz clara para estimar la afinación con suficiente señal.' :
+    [
+      'La afinación se mide contra las notas guía.',
+      entry.octaveFree && 'El cálculo permite otra octava.',
+      report.entryCount && `La entrada estimada usa tu ajuste de latencia de ${entry.latencyMs} ms.`,
+    ].filter(Boolean).join(' ');
+  $('#res-report-context').textContent = context;
+  panel.open = true;
+}
+
 async function showResult(r, entry) {
   $('#res-grade').textContent = r.grade;
   $('#res-score').textContent = r.score.toFixed(1);
   $('#res-detail').textContent = `${r.hits} de ${r.count} notas acertadas (${r.hitPct.toFixed(0)} %)${entry.partial ? ' · intento parcial' : ''}${r.peores && r.peores.length ? ' · Más falladas: ' + r.peores.join(', ') : ''}`;
   $('#res-map').innerHTML = r.map.map((m) => `<span class="${m}"></span>`).join('');
+  renderSongReport(r.report, entry);
   const all = (await window.solfy.scores.list()).filter((s) => s.songId === entry.songId);
   const prevScores = all.slice(0, -1).map((s) => s.score);
   $('#res-compare').textContent = prevScores.length
     ? `Tu promedio en esta canción: ${(prevScores.reduce((a, b) => a + b, 0) / prevScores.length).toFixed(1)} · mejor: ${Math.max(...prevScores).toFixed(1)}`
     : 'Primer intento en esta canción.';
   $('#res-take-row').hidden = !practice.lastTake;
+  const compare = $('#res-take-compare');
+  const takeBlob = practice.lastTakeBlob;
+  const voiceSource = practice.player.voiceSource;
+  compare.hidden = !takeBlob || !voiceSource || !practice.data?.pitchCurve?.midi?.length;
+  compare.onclick = compare.hidden ? null : async () => {
+    takeAudio?.pause();
+    $('#res-take').textContent = '▶ Escuchar tu toma';
+    try {
+      const { compareTake } = await import('./compare-take.js');
+      await compareTake(entry.songId, null, {
+        blob: takeBlob,
+        position: practice.lastTakePosition,
+        originalSource: voiceSource,
+        focusStart: r.focus?.start,
+      });
+    } catch (error) {
+      toast(error.message);
+    }
+  };
   $('#res-take').textContent = '▶ Escuchar tu toma';
   $('#res-take-save').disabled = false;
   $('#res-coach').hidden = !r.focus;
@@ -531,6 +592,7 @@ async function openSettings() {
   vocalia?.stop();
   $('#set-chorus').checked = settings.suggestChorus;
   $('#set-coach').checked = settings.recommendPhrase;
+  $('#set-song-report').checked = settings.songReport;
   $('#set-notation').value = settings.notation;
   $('#set-theme').value = getThemePref();
   $('#set-latency').value = settings.latencyMs;
@@ -647,6 +709,7 @@ $('#set-chorus').onchange = e => {
   if(!e.target.checked) practice.cancelHints();
 };
 $('#set-coach').onchange = e => { settings.recommendPhrase = e.target.checked; };
+$('#set-song-report').onchange = e => { settings.songReport = e.target.checked; };
 $('#set-wasm').onchange = e => {
   settings.wasmPitch = e.target.checked;
   practice.restartMic();
@@ -693,9 +756,13 @@ window.__solfyPause = () => {
   if (practice.mode === 'sing') practice._setMode('listen'); // suelta el micrófono y deja la vista coherente
 };
 window.__solfyBack = () => {
-  const open = $('#note-check').open ? $('#note-check') : $('#review-dialog').open ? $('#review-dialog') : document.querySelector('dialog[open]');
+  const open = $('#compare-take[open]') || $('#note-check[open]') || $('#review-dialog[open]') || document.querySelector('dialog[open]');
   if (open) {
     open.close();
+    return true;
+  }
+  if (current === 'vocalia') {
+    showView(previousView);
     return true;
   }
   if (current !== 'library') {

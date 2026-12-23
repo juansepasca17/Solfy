@@ -66,7 +66,7 @@ async function extract(buffer,offset,duration) {
   return frames;
 }
 
-export async function compareTake(id,file) {
+export async function compareTake(id,file,{ blob=null, position, originalSource, focusStart }={}) {
   if(document.getElementById('compare-take')) return;
   const dlg=document.createElement('dialog');
   dlg.id='compare-take';dlg.className='dialog';
@@ -110,16 +110,25 @@ export async function compareTake(id,file) {
   try {
     const data=await window.solfy.library.load(id);
     if(!data.media.vocals||!data.pitchCurve?.midi?.length) throw Error('Esta canción necesita la voz original y su curva de tono para poder comparar.');
-    const take=await window.solfy.takes.read(id,file);
+    if (!blob) {
+      const take=await window.solfy.takes.read(id,file);
+      const bytes=Uint8Array.from(atob(take.b64),c=>c.charCodeAt(0));
+      blob=new Blob([bytes],{type:take.mime});
+      position=take.position;
+    }
     if(!dlg.open) return;
-    const bytes=Uint8Array.from(atob(take.b64),c=>c.charCodeAt(0));
-    const decoded=await new OfflineAudioContext(1,128,22050).decodeAudioData(bytes.buffer.slice(0));
+    const decoded=await new OfflineAudioContext(1,128,22050).decodeAudioData(await blob.arrayBuffer());
     if(!dlg.open) return;
-    objectUrl=URL.createObjectURL(new Blob([bytes],{type:take.mime}));
+    objectUrl=URL.createObjectURL(blob);
     mine.src=objectUrl;
-    original.src=window.solfy.mediaUrl(id,'vocals.ogg');
-    $('#ab-song').value=(take.position?.start??0).toFixed(2);
-    $('#ab-rate').value=Math.round((take.position?.rate??1)*100);
+    original.src=originalSource || window.solfy.mediaUrl(id,'vocals.ogg');
+    const start=position?.start??0;
+    const rate=position?.rate??1;
+    const offset=(focusStart-start)/rate;
+    const useFocus=position && offset>=0 && offset+0.3<decoded.duration;
+    $('#ab-song').value=(useFocus?focusStart:start).toFixed(2);
+    $('#ab-mine').value=(useFocus?offset:0).toFixed(2);
+    $('#ab-rate').value=Math.round(rate*100);
     $('fieldset').disabled=false;
     $('#ab-stop').onclick=stop;
     let points=[],length=0;

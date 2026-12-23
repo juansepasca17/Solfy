@@ -4,7 +4,7 @@ import { settings } from './settings.js';
 import { midiName } from './notation.js';
 import { evaluarNota } from './nota-sostenida.js';
 import { LEVELS } from './scoring.js';
-import { acousticReport } from './acoustics.js';
+import { acousticReport, harmonicPeaks } from './acoustics.js';
 
 // La captura se limita al ejercicio. Solo se conservan mediciones durante el intento.
 export function bindNoteCheck(practice) {
@@ -32,11 +32,14 @@ export function bindNoteCheck(practice) {
     $('level').value = 0;
     pointer(null);
     $('detail').textContent = $('live').textContent = '';
+    $('harmonics').hidden = true;
+    $('harmonics').replaceChildren();
   }
-  let notify, task;
-  function open(pitch, onResult, exercise=null) {
+  let notify, task, inspectSpectrum;
+  function open(pitch, onResult, exercise=null, options={}) {
     task = exercise;
     notify = onResult;
+    inspectSpectrum = !!options.spectrum && !task;
     practice.player.pause();
     reset();
     const prev = pitch ?? (Number(target.value) || 60);
@@ -105,6 +108,8 @@ export function bindNoteCheck(practice) {
       const frames = [];
       let loud = 0;
       const automatic=mic.stream.getAudioTracks()[0]?.getSettings?.().autoGainControl;
+      const analyser = inspectSpectrum ? mic.spectrumAnalyser() : null;
+      let snapshot;
       mic.onReading = ({ctxTime:t,midi,peak,rms}) => {
         $('level').value = peak;
         const cue = t-start;
@@ -123,6 +128,11 @@ export function bindNoteCheck(practice) {
         }
         if (elapsed < 0 || elapsed > duration) return;
         frames.push({t:elapsed,midi,rms});
+        if (analyser && !snapshot && elapsed >= 1.2 && elapsed <= 1.65 && Number.isFinite(midi) && peak < 0.995) {
+          const values = new Float32Array(analyser.frequencyBinCount);
+          analyser.getFloatFrequencyData(values);
+          snapshot = harmonicPeaks(values, ctx.sampleRate / analyser.fftSize, 440 * 2 ** ((midi - 69) / 12));
+        }
         if (peak >= 0.995) loud++;
         const expected=task ? task.notes.find(n=>elapsed<n.end)?.pitch : goal;
         pointer(task?.blind || task?.freePitch || midi == null || expected == null ? null : (midi-expected)*100);
@@ -182,6 +192,26 @@ export function bindNoteCheck(practice) {
         if(report?.oscillation)
           $('detail').textContent+=' · Oscilación estimada '+report.oscillation.hz.toFixed(1)+' Hz ('+
             Math.round(report.oscillation.width)+' cents de recorrido)';
+        if (inspectSpectrum && snapshot?.length && result.dispersion <= 40 && result.cobertura >= 0.6) {
+          const panel = $('harmonics');
+          const caption = document.createElement('p');
+          caption.textContent = 'Armónicos durante la nota · nivel relativo al más fuerte';
+          const list = document.createElement('ul');
+          for (const {number,hz,relativeDb} of snapshot) {
+            const item = document.createElement('li');
+            const label = document.createElement('span');
+            label.textContent = `H${number} · ${hz} Hz · ${relativeDb} dB`;
+            const bar = document.createElement('meter');
+            bar.min = -45;
+            bar.max = 0;
+            bar.value = relativeDb;
+            bar.setAttribute('aria-label', label.textContent);
+            item.append(label, bar);
+            list.append(item);
+          }
+          panel.append(caption, list);
+          panel.hidden = false;
+        }
         pointer(c);
         $('state').textContent = Math.round(result.puntos) + '/100 · ' + midiName(goal);
         $('live').textContent = (c === 0 ? 'En el centro' : Math.abs(c) + ' cents por ' +

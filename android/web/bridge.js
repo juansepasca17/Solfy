@@ -41,7 +41,7 @@
   }
 
   window.solfy = {
-    platform: { name: 'android', canProcess: false, canExportPackage: true, mediaAsBlob: true },
+    platform: { name: 'android', canProcess: false, canTrain: true, canExportPackage: true, mediaAsBlob: true },
     mediaUrl: function (id, file) { return 'https://appassets.androidplatform.net/media/' + encodeURIComponent(id) + '/' + encodeURIComponent(file); },
     library: {
       list: function () { return sync('lista'); },

@@ -107,6 +107,10 @@ export class Player extends EventTarget {
     return this._vOffset + (this.ctx.currentTime - this._vStart) * this._rate;
   }
 
+  get voiceSource() {
+    return this.hasVoice ? this.voice.currentSrc || this.voice.src : '';
+  }
+
   get playing() {
     return this.hasAudio ? !this.audio.paused : this._vPlaying;
   }

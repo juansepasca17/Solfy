@@ -4,7 +4,20 @@ Esta guía de ejecución acompaña al plan maestro local. [Estado técnico](ESTA
 
 ## Punto actual
 
-Windows dispone de una compilación independiente de Solfy y una vista previa integrada con elementos de las fases 2 a 6. La fase 1B dejó mediciones del motor y conservó el detector tras el banco anotado inicial. La vista previa 1.2.0-dev.4 incorpora los formatos y controles de cola de la fase 1C. Quedan la comparación de consumo y concurrencia, las voces anotadas en español, las pruebas físicas, la ampliación del currículo y la entrega de Windows y Android.
+Solfy abre en la biblioteca. Vocalia se carga al entrar en su pestaña. Esta tabla sustituye los estados iniciales del plan maestro. Las métricas propuestas allí siguen siendo objetivos de investigación.
+
+| Fase | Implementación y validación actual |
+|---|---|
+| 0 y 1 | Entorno y banco local. YIN en Rust/WASM opcional, probado dentro de Electron con alternativa JS. Quedan latencia física y consumo de batería. |
+| 1B y 1C | Motor evaluado, formatos adicionales, cola recuperable y controles separados de CPU/GPU. Se conserva el decodificador porque las variantes no alcanzaron el umbral. Quedan referencias anotadas en español y pruebas extensas de concurrencia. |
+| 2 y 3 | Pestañas Solfy y Vocalia, rango opcional y recomendación voluntaria de una frase. El repaso permite volver al mismo punto en Solfy. |
+| 4 y 7 | Diez unidades, 18 ejercicios, tres juegos en su pestaña, tres juegos dentro de los ejercicios y tres miniaturas originales. Sesiones guiadas de 5 y 12 minutos. Queda la revisión didáctica y la ampliación estilística. |
+| 5 y 6 | Informe vocal automático con opción de desactivarlo. Comparación de un fragmento con el cantante desde el resultado o desde una toma guardada. Laboratorio con estabilidad, nivel relativo, oscilación y lectura de armónicos. Quedan detectar portamentos y finales de frase con referencias y ampliar las visualizaciones. |
+| 8 | Instalación limpia de dev.5 verificada con identidad de vista previa. El ejecutable dev.6 leyó el perfil previo. La actualización mediante NSIS de esa instalación falló al retirar los archivos antiguos. Quedan pruebas prolongadas. |
+| 9 | APK de vista previa probado con Gitana en el emulador y con una señal de 440 Hz. La reinstalación conservó datos. El procesamiento de archivos se realiza en PC. Quedan micrófono, batería, temperatura y latencia en celular físico. |
+| 10 | Rediseño general después de las pruebas de Android. |
+
+Electron, Kotlin, Web Audio, JavaScript, Python y ONNX sostienen la entrega actual. Rust sigue reservado a cálculos con beneficio medido. TypeScript, Svelte y Bun quedan como opciones sujetas a una prueba concreta.
 
 ## Qué verá quien canta
 

@@ -10,7 +10,7 @@
   <header class="topbar">
     <nav class="brand" aria-label="Aplicaciones">
       <button id="home-solfy" aria-pressed="true"><img src="assets/icon.png" alt="" width="24" height="24">Solfy</button>
-      <button id="home-vocalia" data-platform="process" aria-pressed="false">Vocalia</button>
+      <button id="home-vocalia" data-platform="vocalia" aria-pressed="false">Vocalia</button>
     </nav>
     <nav class="tabs" role="tablist">
       <button role="tab" data-view="library" class="active">Biblioteca</button>
@@ -140,7 +140,7 @@
         <label class="check"><input type="checkbox" id="show-curve"> Voz original</label>
         <label class="check" title="Pinta de rojo las notas que más fallas en esta canción, sumando todos tus intentos"><input type="checkbox" id="show-heat"> Mapa de fallos</label>
         <span class="lyrics-wrap" id="lyrics-toggle-wrap"><label class="check"><input type="checkbox" id="show-lyrics" checked> Letra</label> <select id="lyrics-by" aria-label="Cómo se muestra la letra" title="Cómo se reparte la letra en las notas"><option value="word">por palabras</option><option value="syllable">por sílabas</option></select></span>
-        <button class="btn" id="role-open" data-platform="process">Voces</button>
+        <button class="btn" id="role-open">Voces</button>
         <button class="btn" id="btn-edit">Editar notas</button>
         <button class="btn" id="btn-paste-lyrics" title="Pega la letra real y Solfy la acomoda en las notas">📝 Pegar letra</button>
         <button class="btn" id="btn-find-lyrics" data-platform="process">Buscar letra ↗</button>
@@ -188,7 +188,13 @@
     <p id="res-detail" class="muted"></p>
     <div id="res-map" class="res-map" aria-label="Mapa de notas"></div>
     <p id="res-compare" class="muted"></p>
+    <details id="res-report" hidden>
+      <summary>Informe vocal</summary>
+      <dl id="res-report-values"></dl>
+      <p id="res-report-context" class="small muted"></p>
+    </details>
     <button id="res-coach" class="btn" hidden></button>
+    <button id="res-take-compare" class="btn" hidden>Comparar con el cantante</button>
     <p id="res-take-row" hidden><button class="btn" id="res-take">▶ Escuchar tu toma</button> <button class="btn" id="res-take-save">💾 Guardar toma</button><br><span class="muted small">Si la guardas, queda en Historial → Mis tomas.</span></p>
     <div class="dialog-actions">
       <button class="btn" id="res-history">Ver historial</button>
@@ -283,6 +289,7 @@
     <p id="note-live"></p>
     <label class="note-level">Entrada <meter id="note-level" min="0" max="1" value="0" high="0.98" optimum="0.35"></meter></label>
     <p id="note-detail" class="small muted"></p>
+    <section id="note-harmonics" class="small" hidden></section>
     <div class="dialog-actions"><button class="btn" id="note-close">Cerrar</button></div>
   </dialog>
   <dialog id="settings-dialog" class="dialog">
@@ -344,7 +351,8 @@
     </label>
     <label class="check block" data-platform="process"><input type="checkbox" id="set-wasm"> Detector experimental Rust / WASM</label>
     <button class="btn" id="btn-note-check">Probar micrófono y sostener una nota</button>
-    <label class="check block" data-platform="process"><input type="checkbox" id="set-coach"> Sugerir un fragmento al terminar de cantar</label>
+    <label class="check block" data-platform="vocalia"><input type="checkbox" id="set-coach"> Sugerir un fragmento al terminar de cantar</label>
+    <label class="check block"><input type="checkbox" id="set-song-report"> Mostrar el informe vocal al terminar de cantar</label>
     <label class="check block" data-platform="process"><input type="checkbox" id="set-chorus"> Buscar posibles coros al abrir una canción por primera vez</label>
     <label class="field block">Latencia del micrófono: <output id="set-latency-out">100 ms</output>
       <input type="range" id="set-latency" min="0" max="300" step="5" value="100">

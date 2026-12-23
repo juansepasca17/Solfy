@@ -227,7 +227,7 @@ class Biblioteca(base: File) {
             return v
         }
         val titulo = runCatching { cancion(id)?.optString("title") }.getOrNull() ?: tituloAlterno.take(120)
-        return JSONObject()
+        val limpio = JSONObject()
             .put("songId", id).put("title", titulo).put("date", fecha)
             .put("mode", if (e.optString("mode") == "learning") "learning" else "normal")
             .put("speed", num("speed", 0.25, 2.0))
@@ -239,6 +239,22 @@ class Biblioteca(base: File) {
             .put("notes", num("notes", 0.0, 100000.0).roundToInt())
             .put("partial", e.optBoolean("partial"))
             .put("level", e.optString("level").takeIf { it in setOf("relaxed", "normal", "strict") } ?: "strict")
+        e.optJSONObject("report")?.let { resumen ->
+            val limites = mapOf(
+                "voicedPct" to 0.0..100.0, "inTunePct" to 0.0..100.0,
+                "centerCents" to -12000.0..12000.0, "errorCents" to 0.0..12000.0,
+                "stabilityCents" to 0.0..12000.0, "dynamicsDb" to 0.0..140.0,
+                "vibratoHz" to 3.0..9.0, "vibratoCents" to 0.0..220.0, "vibratoAt" to 0.0..3600.0,
+                "entryMs" to -250.0..250.0, "entryCount" to 2.0..20000.0,
+            )
+            val valores = JSONObject()
+            for ((clave, rango) in limites) {
+                val valor = (resumen.opt(clave) as? Number)?.toDouble()
+                if (valor != null && valor.isFinite() && valor in rango) valores.put(clave, valor)
+            }
+            if (valores.length() > 0) limpio.put("report", valores)
+        }
+        return limpio
     }
 
     fun agregarPuntaje(e: JSONObject): JSONObject {
