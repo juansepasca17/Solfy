@@ -54,6 +54,13 @@ function handle(channel, fn) {
 }
 
 function registerIpc() {
+  let pendingAudio=null;
+  handle('library:confirmAudio', async (ticket,opts)=>{
+    if(!pendingAudio || pendingAudio.ticket!==ticket) throw Error('Vuelve a elegir el audio.');
+    const {file}=pendingAudio;
+    pendingAudio=null;
+    return opts ? importOne(file,opts) : null;
+  });
   handle('library:list', () => library.list());
   handle('library:load', (id) => library.load(id));
 
@@ -69,6 +76,11 @@ function registerIpc() {
       ],
     });
     if (r.canceled) return [];
+    if(opts.ask && r.filePaths.length===1 && AUDIO_EXTENSIONS.includes(path.extname(r.filePaths[0]).slice(1).toLowerCase())) {
+      const file=r.filePaths[0], ticket=require('node:crypto').randomUUID();
+      pendingAudio={file,ticket};
+      return [{kind:'pending',ticket,title:path.parse(file).name}];
+    }
     const added = [];
     for (const p of r.filePaths) {
       try {
@@ -296,7 +308,7 @@ async function importOne(p, opts) {
     const res = await packager.importBackup(await readLimited(p, 4 * 1024 ** 3));
     return { kind: 'backup', ...res };
   }
-  const song = await library.importAudio(p, { lyrics: !!(opts && opts.lyrics) });
+  const song = await library.importAudio(p, { lyrics: !!opts?.lyrics, reference:opts?.reference });
   runner.enqueue(song.id);
   return { ...song, kind: 'audio' };
 }

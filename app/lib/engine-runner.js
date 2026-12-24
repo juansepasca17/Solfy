@@ -270,6 +270,14 @@ class EngineRunner {
       } else if (job.done) {
         const meta = JSON.parse(await fs.promises.readFile(path.join(dir, 'meta.json'), 'utf8'));
         let warning = null;
+        if(this.library.song(id)?.referenceLyrics) {
+          try {
+            warning=await this.library.alignReference(id,meta.duration);
+            meta.lyrics=!!this.library.song(id)?.hasLyrics || meta.lyrics;
+          } catch {
+            warning='No se pudo sincronizar. Recupera el borrador en Pegar letra.';
+          }
+        }
         try {
           await this.library.writeMidis(id);
         } catch (e) {

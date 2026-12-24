@@ -67,7 +67,8 @@ function unirSilabas(ws) {
   const out = [];
   for (const w of ws) {
     const prev = out[out.length - 1];
-    if (prev && /-$/.test(prev.word)) out[out.length - 1] = { ...prev, word: prev.word.slice(0, -1) + w.word, end: Math.max(prev.end, w.end) };
+    if (prev && /-$/.test(prev.word)) out[out.length - 1] = { ...prev, word: prev.word.slice(0, -1) + w.word, end: Math.max(prev.end, w.end),
+      ...(prev.parts ? {parts:prev.parts.concat(w.parts)} : {}) };
     else out.push({ ...w });
   }
   return out;
@@ -79,10 +80,11 @@ function unirSilabas(ws) {
  * ('' si la nota no lleva sílaba, por ejemplo una nota sostenida de un melisma).
  * Con porPalabra = true no se divide: cada palabra entera va en su primera nota.
  */
-export function letraPorNota(notes, words, porPalabra = false) {
+export function letraPorNota(notes, words, porPalabra = false, owners = null) {
   const out = new Array(notes.length).fill('');
   if (!words || !words.length || !notes.length) return out;
   let ws = [...words].sort((a, b) => a.start - b.start);
+  if (owners) ws = ws.map(w=>({...w,parts:[w]}));
   if (porPalabra) ws = unirSilabas(ws);
   let ni = 0;
   for (let k = 0; k < ws.length; k++) {
@@ -105,13 +107,17 @@ export function letraPorNota(notes, words, porPalabra = false) {
         const d = Math.abs(n.start - w.start);
         if (d < bd) { bd = d; best = j; }
       });
-      if (best >= 0) out[best] = out[best] ? `${out[best]} ${w.word}` : w.word;
+      if (best >= 0) {
+        out[best] = out[best] ? `${out[best]} ${w.word}` : w.word;
+        if (owners) owners[best].push(...w.parts);
+      }
       continue;
     }
     const libres = idx.filter((j) => !out[j]);
     // por palabra (como antes): la palabra entera en su primera nota
     const destino = porPalabra ? [libres.length ? libres[0] : idx[0]] : libres.length ? libres : [idx[0]];
     const sil = destino.length > 1 ? silabas(w.word) : [w.word];
+    if (owners) for (const j of destino.slice(0,sil.length)) owners[j].push(...w.parts);
     if (sil.length <= destino.length) {
       sil.forEach((s, q) => {
         const j = destino[q];
@@ -127,4 +133,31 @@ export function letraPorNota(notes, words, porPalabra = false) {
     }
   }
   return out;
+}
+
+// Solo sustituir las palabras afectadas y sus sílabas hermanas.
+export function corregirLetra(notes, words, byWord, labels) {
+  const owners=notes.map(()=>[]);
+  const before=letraPorNota(notes,words,byWord,owners);
+  const touched=new Set(), replaced=new Set();
+  labels.forEach((label,i)=>{ if(label!==before[i]) touched.add(i); });
+  if(!touched.size) return null;
+  const siblings=new Map();
+  owners.forEach((group,i)=>group.forEach(w=>{
+    if(!siblings.has(w)) siblings.set(w,[]);
+    siblings.get(w).push(i);
+  }));
+  for(const i of touched) for(const w of owners[i]) {
+    replaced.add(w);
+    for(const j of siblings.get(w)) touched.add(j);
+  }
+  const result=(words||[]).filter(w=>!replaced.has(w));
+  const lines=new Set();
+  for(const i of [...touched].sort((a,b)=>a-b)) {
+    if(!labels[i]) continue;
+    const starts=owners[i].filter(w=>w.lineStart && !lines.has(w));
+    starts.forEach(w=>lines.add(w));
+    result.push({word:labels[i],start:notes[i].start,end:notes[i].end,...(starts.length?{lineStart:true}:{})});
+  }
+  return result.sort((a,b)=>a.start-b.start);
 }

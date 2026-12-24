@@ -46,6 +46,20 @@ export function selectVoice(notes,roles) {
   return out;
 }
 
+// Un tramo sin palabras puede contener una vocal sostenida o improvisación.
+// Ofrecer solo huecos largos con notas y dejar la decisión al cantante.
+export function lyricGaps(words,notes,duration) {
+  if(!words?.length) return [];
+  const gaps=[];
+  let end=0;
+  for(const w of [...words].sort((x,y)=>x.start-y.start).concat({start:duration,end:duration})) {
+    const a=end===0?0:end+1.5, b=w.start===duration?duration:w.start-.75;
+    if(b-a>=6 && notes.some(n=>n.start>=a && n.end<=b)) gaps.push({a,b});
+    end=Math.max(end,w.end);
+  }
+  return gaps;
+}
+
 export function bindRoles(p) {
   const $=id=>document.getElementById('role-'+id);
   const key=()=> 'solfy.roles.'+p.id;
@@ -104,8 +118,34 @@ export function bindRoles(p) {
       worker.postMessage({samples},[samples.buffer]);
     } catch { if(current===epoch) p.cancelHints(); }
   };
+  let gaps=[];
+  $('gaps').onclick=()=>{
+    gaps=lyricGaps(p.words,p.allNotes,p.player.duration);
+    list();
+    $('error').textContent=gaps.length?'Escucha antes de excluir. También puede haber una vocal larga o improvisación.':'No encontramos tramos largos sin letra con notas.';
+  };
   function list(){
     $('list').replaceChildren();
+    for(const {a,b} of gaps) {
+      if(draft.excluded?.some(s=>s.a<=a && s.b>=b)) continue;
+      const line=document.createElement('div');
+      line.textContent='Sin letra · '+fmtTime(a)+' – '+fmtTime(b)+' ';
+      if(p.player.hasVoice){
+        const play=document.createElement('button');
+        play.className='btn mini';play.textContent='▶ Oír';
+        play.onclick=()=>hear(a,b);
+        line.append(play);
+      }
+      const hide=document.createElement('button');
+      hide.className='btn mini';hide.textContent='Excluir';
+      hide.onclick=()=>{
+        stop();
+        draft.excluded=cleanRoles({spans:[...(draft.excluded||[]),{a,b}]},p.player.duration).spans;
+        list();
+      };
+      line.append(hide);
+      $('list').append(line);
+    }
     draft.excluded?.forEach(({a,b},i)=>{
       const line=document.createElement('div');
       line.textContent='Instrumental · '+fmtTime(a)+' – '+fmtTime(b)+' ';
@@ -147,6 +187,8 @@ export function bindRoles(p) {
     editing=null;
     p.player.pause();
     draft=cleanRoles(p.roles,p.player.duration);
+    gaps=[];
+    $('gaps').hidden=!p.words?.length;
     const suggested=!draft.spans.length && p.hints?.length>=2;
     $('choices').hidden=$('hint').hidden=!suggested;
     if(suggested){

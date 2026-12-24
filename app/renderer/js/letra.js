@@ -45,7 +45,8 @@ export function normalizar(palabra) {
 /** Palabras de un texto pegado (respeta tildes y signos para mostrarlas tal cual). */
 export function palabrasDe(texto) {
   return String(texto || '')
-    .replace(/\[[^\]]*\]|\([^)]*\)/g, ' ') // [Coro], (x2)…
+    .replace(/\[[^\]]*\]|\(\s*(?:x\s*\d+|\d+\s*x|coro|estribillo|verse|chorus|intro|instrumental)\s*\)/gi, ' ')
+    .replace(/[()\\]/g, ' ') // conservar las respuestas cantadas entre paréntesis
     .split(/\s+/)
     .map((w) => w.trim())
     .filter((w) => normalizar(w));
@@ -77,7 +78,7 @@ function parecido(a, b, fila) {
  * Las palabras que coinciden (o se parecen ≥ 0.6) toman los tiempos reconocidos; las demás se
  * reparten entre las vecinas. Devuelve [{word, start, end}] con el texto del usuario.
  */
-export function alinearLetra(texto, reconocidas, duracion = 0, informe = null) {
+export function alinearLetra(texto, reconocidas, duracion = 0, informe = null, notas = []) {
   const ref = palabrasDe(texto);
   const rec = (reconocidas || []).filter((w) => normalizar(w.word)).sort((a, b) => a.start - b.start);
   if (!ref.length) return [];
@@ -115,15 +116,15 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null) {
   for (let i = m, j = n; i > 0 || j > 0; ) {
     const b = back[i][j];
     if (i > 0 && j > 0 && b === 0) {
-      // también se usa un emparejamiento "malo" como ancla de tiempo si las vecinas también son malas
-      match[i - 1] = j - 1;
+      if (parecido(R[i-1],H[j-1],fila)>=0.6 && rec[j-1].end>rec[j-1].start)
+        match[i - 1] = j - 1;
       i--; j--;
     } else if (i > 0 && (j === 0 || b === 1)) i--;
     else j--;
   }
 
   const out = ref.map((word, i) => ({ word, start: NaN, end: NaN }));
-  const filas = texto.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').split(/\r?\n/);
+  const filas = texto.split(/\r?\n/);
   let offset = 0;
   filas.forEach((line, index) => {
     const len = palabrasDe(line).length;
@@ -146,9 +147,33 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null) {
     if (Number.isFinite(out[i].start)) { i++; continue; }
     let k = i;
     while (k < m && !Number.isFinite(out[k].start)) k++;
-    const desde = i > 0 ? out[i - 1].end : Math.max(0, (k < m ? out[k].start : rec[0].start) - 0.4 * (k - i));
-    const hasta = k < m ? out[k].start : Math.min(fin, desde + 0.4 * (k - i));
-    const paso = Math.max(0.05, (hasta - desde) / (k - i));
+    let desde = i > 0 ? out[i - 1].end : Math.max(0, (k < m ? out[k].start : rec[0].start) - 0.4 * (k - i));
+    let hasta = k < m ? out[k].start : Math.min(fin, desde + 0.4 * (k - i));
+    // Si el reconocedor juntó palabras, compartir el intervalo contiguo.
+    if (hasta-desde < .05*(k-i)) {
+      if (i>0 && hasta>out[i-1].start) {
+        desde=out[i-1].end=out[i-1].start+(hasta-out[i-1].start)/(k-i+1);
+      } else if(k<m && out[k].end>desde) {
+        hasta=out[k].start=out[k].end-(out[k].end-desde)/(k-i+1);
+      }
+    }
+    // Usar los ataques dentro del hueco para no extender el texto sobre un silencio.
+    const ataques = notas.filter(n=>n.start>=desde && n.start<hasta && n.end>n.start);
+    if (ataques.length >= k-i && hasta-desde > 0.8) {
+      const pesos = ref.slice(i,k).map(w=>Math.max(1,silabas(w).length));
+      let extra = ataques.length-pesos.length, total = pesos.reduce((a,b)=>a+b,0), pos=0;
+      for (let q=i; q<k; q++) {
+        const peso=pesos[q-i], mas=Math.round(extra*peso/total);
+        out[q].start=ataques[pos].start;
+        pos+=1+mas;
+        out[q].end=Math.min(hasta,ataques[pos-1].end);
+        extra-=mas;
+        total-=peso;
+      }
+      i=k;
+      continue;
+    }
+    const paso = (hasta - desde) / (k - i);
     for (let q = i; q < k; q++) {
       out[q].start = desde + paso * (q - i);
       out[q].end = out[q].start + paso;
@@ -159,6 +184,46 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null) {
   for (let q = 1; q < m; q++) if (out[q].start < out[q - 1].start) out[q].start = out[q - 1].start;
   for (const w of out) if (!(w.end > w.start)) w.end = w.start + 0.1;
   return out;
+}
+
+// Solo proponer una reducción si varias líneas idénticas se repiten seguidas.
+// Contar frases distintivas en la voz, descontando las copias en otras estrofas.
+export function revisarRepeticiones(texto, rec) {
+  const lines=texto.split(/\r?\n/);
+  const rows=lines.map((s,i)=>({i,key:palabrasDe(s).map(normalizar).join(' ')})).filter(r=>r.key);
+  if(rows.length<4 || rows.length>4000) return null;
+  function triples(ws) {
+    const counts=new Map();
+    for(let i=2;i<ws.length;i++) {
+      const key=ws.slice(i-2,i+1).join(' ');
+      counts.set(key,(counts.get(key)||0)+1);
+    }
+    return counts;
+  }
+  const actual=triples(rec.map(w=>normalizar(w.word)).filter(Boolean));
+  const expected=triples(rows.flatMap(r=>r.key.split(' ')));
+  for(let i=0;i<rows.length;i++) for(let size=2;size<=12 && i+size*2<=rows.length;size++) {
+    if(rows[i].key!==rows[i+size].key) continue;
+    const block=rows.slice(i,i+size);
+    let copies=1;
+    while(block.every((r,j)=>r.key===rows[i+copies*size+j]?.key)) copies++;
+    if(copies<2) continue;
+    const words=block.flatMap(r=>r.key.split(' '));
+    if(words.length<8) continue;
+    const votes=[];
+    for(const [key,count] of triples(words)) {
+      if(count!==1) continue;
+      const matches=(actual.get(key)||0)-(expected.get(key)-copies);
+      if(matches>0) votes.push(matches);
+    }
+    if(votes.length<2) continue;
+    const keep=Math.max(...votes);
+    if(keep>=copies) continue;
+    const first=rows[i+keep*size].i, last=rows[i+copies*size-1].i;
+    return {first:first+1,last:last+1,copies,keep,
+      text:lines.slice(0,first).concat(lines.slice(last+1)).join('\n')};
+  }
+  return null;
 }
 
 /**

@@ -144,6 +144,7 @@ class Biblioteca(base: File) {
             .put("notesLearning", leerJson(File(d, "notes_learning.json")) ?: JSONArray())
             .put("pitchCurve", leerJson(File(d, "pitch_curve.json")) ?: JSONObject.NULL)
             .put("lyrics", leerJson(File(d, "lyrics.json")) ?: JSONObject.NULL)
+            .put("originalLyrics", leerJson(File(d, "lyrics.orig.json")) ?: JSONObject.NULL)
             .put("media", JSONObject().put("instrumental", File(d, "instrumental.ogg").isFile).put("vocals", File(d, "vocals.ogg").isFile))
             .put("edited", JSONObject().put("normal", File(d, "notes.orig.json").isFile).put("learning", File(d, "notes_learning.orig.json").isFile))
     }

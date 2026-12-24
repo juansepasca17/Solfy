@@ -98,8 +98,14 @@ export class NoteEditor {
     const inp = this.h.lyricInput;
     if (inp.hidden) return;
     const idx = Number(inp.dataset.idx);
+    this.changeText(idx, inp.value);
+    this._closeLyric();
+  }
+
+  changeText(idx, value) {
+    if (!this.active || !Number.isInteger(idx) || idx<0 || idx>=this.h.getNotes().length) return;
     const lyrics = this.h.getLyrics();
-    const text = inp.value.trim();
+    const text = value.trim();
     if ((lyrics[idx] || '') !== text) {
       this._snapshot();
       const next = [...lyrics];
@@ -107,7 +113,6 @@ export class NoteEditor {
       this.h.setLyrics(next);
       this._changed();
     }
-    this._closeLyric();
   }
 
   _closeLyric() {

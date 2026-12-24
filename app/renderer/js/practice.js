@@ -12,8 +12,8 @@ import { parseNotes, serializeNotes, midiName, fmtTime } from './notation.js';
 import { settings } from './settings.js';
 import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
-import { letraPorNota } from './silabas.js';
-import { alinearLetra, letraSobreNotas, coincidencias, leerLrc, revisarEntradas, palabrasDe } from './letra.js';
+import { letraPorNota, corregirLetra } from './silabas.js';
+import { alinearLetra, letraSobreNotas, coincidencias, leerLrc, revisarEntradas, palabrasDe, revisarRepeticiones } from './letra.js';
 import { detectarFrases, fraseEn, recomendarFrase } from './frases.js';
 import { rangoDe, sumarLectura, tonoSugerido } from './rango.js';
 import { sumarIntento, fallo, peores } from './calor.js';
@@ -137,6 +137,9 @@ export class Practice {
     this.player.beats = (data.meta.beats || []).map(Number).filter(Number.isFinite);
     this.transpose = 0;
     this.editor.reset();
+    this.editor.enable(false);
+    $('#editor-bar').hidden=true;
+    $('#btn-edit').classList.remove('on');
     $('#tr-out').value = '0';
     $('#hud-title').textContent = data.song.title;
     $('#lyrics-toggle-wrap').hidden = !this.words;
@@ -155,12 +158,12 @@ export class Practice {
   }
 
   _visibleLyrics() {
-    const words=this.words?.filter(w=>!otherVoice(this.roles,(w.start+w.end)/2));
+    const words=this.editor.active ? this.words : this.words?.filter(w=>!otherVoice(this.roles,(w.start+w.end)/2));
     return letraPorNota(this.notes,words,settings.lyricsBy !== 'syllable');
   }
 
   _applyNotes() {
-    this.activeNotes=selectVoice(this.allNotes,this.roles);
+    this.activeNotes=this.editor.active ? this.allNotes : selectVoice(this.allNotes,this.roles);
     if(!this.activeNotes.length && this.allNotes.length){
       this.roles.mode='all';
       this.activeNotes=this.allNotes;
@@ -168,7 +171,7 @@ export class Practice {
     }
     const filtered=this.roles.mode!=='all' || !!this.roles.excluded?.length;
     $('#role-open').textContent=({lead:'Voz principal',chorus:'Coro',all:'Voces'})[this.roles.mode];
-    $('#btn-edit').disabled=filtered;
+    $('#btn-edit').textContent=this.editor.active?'Cerrar editor':'Editar notas';
     this.roll.curve=filtered?null:this.data.pitchCurve;
     this.noteLyrics = this._visibleLyrics(); // por palabra (predeterminado) o por sílaba
     this.roll.noteLyrics = this.noteLyrics;
@@ -573,7 +576,7 @@ export class Practice {
       this.player.pause();
       return;
     }
-    if (this.editor.active) this._toggleEdit(false);
+    if (this.editor.active && !this._toggleEdit(false)) return;
     try {
       await this.player.play();
       if (this.mode === 'sing') this._startSession();
@@ -625,8 +628,10 @@ export class Practice {
   async _setDiff(diff) {
     if (diff === this.diff) return;
     if (this.editor.dirty && !(await this._confirmDiscard())) return;
+    if (this.editor.dirty) this.notes=this.editBaseline;
     this.editor.reset();
     this.diff = diff;
+    if (this.editor.active) this.editBaseline=this.allNotes;
     document.querySelectorAll('[data-diff]').forEach((b) => b.classList.toggle('active', b.dataset.diff === diff));
     if (this.data) {
       this._applyNotes();
@@ -636,15 +641,26 @@ export class Practice {
   }
 
   _toggleEdit(on = !this.editor.active) {
-    if (on && (this.roles.mode!=='all'||this.roles.excluded?.length)) return;
+    const filtered=this.roles.mode!=='all'||this.roles.excluded?.length;
+    if (!on && this.editor.dirty) {
+      if(!confirm('Hay cambios sin guardar. ¿Descartarlos? Pulsa Cancelar para volver al editor y guardarlos.')) return false;
+      this.notes=this.editBaseline;
+      this.editor.reset();
+    }
     if (on) {
+      this.editBaseline=this.allNotes;
       this.player.pause();
       this._finishSession('edit', true);
+      window.__solfyClosePracticeControls?.(false);
+      if (filtered) this.toast('Editas todas las notas. Al cerrar volverán tus filtros de voz.');
     }
     this.editor.enable(on);
+    if (filtered || !on) this._applyNotes();
+    $('#btn-edit').textContent=on?'Cerrar editor':'Editar notas';
     $('#btn-edit').classList.toggle('on', on);
     $('#editor-bar').hidden = !on;
     this._updateEditBar();
+    return true;
   }
 
   _updateEditBar() {
@@ -658,17 +674,19 @@ export class Practice {
   }
 
   async _save() {
-    if(this.roles.mode!=='all'||this.roles.excluded?.length) return;
+    if(!this.editor.active) return;
     try {
+      const words=corregirLetra(this.notes,this.words,settings.lyricsBy!=='syllable',this.noteLyrics);
       const saved = await window.solfy.notes.save(this.id, this.diff, serializeNotes(this.notes));
       this.notes = parseNotes(saved);
-      if (this.words || this.noteLyrics.some(Boolean)) {
-        const words = [];
-        this.notes.forEach((n, i) => this.noteLyrics[i] && words.push({ word: this.noteLyrics[i], start: n.start, end: n.end }));
+      if (words) {
+        const old=this.words||[];
         this.words = await window.solfy.lyrics.save(this.id, words);
+        this.previousLyrics={old,saved:this.words};
         $('#lyrics-toggle-wrap').hidden = false;
       }
       this.data.edited[this.diff] = true;
+      this.editBaseline=this.allNotes;
       this.editor.dirty = false;
       this._applyNotes();
       this._updateEditBar();
@@ -682,6 +700,7 @@ export class Practice {
     if (!window.confirm('¿Volver a las notas que generó el análisis automático? Se pierden tus ediciones de este modo.')) return;
     const restored = await window.solfy.notes.restore(this.id, this.diff);
     this.notes = parseNotes(restored);
+    this.editBaseline=this.allNotes;
     this.data.edited[this.diff] = false;
     this.editor.reset();
     this._applyNotes();
@@ -856,7 +875,13 @@ export class Practice {
     const porPal = $('#lyrics-by');
     porPal.value = settings.lyricsBy === 'syllable' ? 'syllable' : 'word';
     porPal.addEventListener('change', () => {
+      if (this.editor.dirty) {
+        porPal.value=settings.lyricsBy;
+        this.toast('Guarda la edición antes de cambiar entre palabras y sílabas.');
+        return;
+      }
       settings.lyricsBy = porPal.value;
+      this.editor.undo=[];
       if (!this.notes) return;
       this.noteLyrics = this._visibleLyrics();
       this.roll.noteLyrics = this.noteLyrics;
@@ -864,6 +889,24 @@ export class Practice {
       this.refreshScore();
     });
 
+    $('#ed-lyric').onclick=()=>{
+      const idx=this.roll.selected;
+      if(!this.notes[idx]) return this.toast('Selecciona primero una barra de nota.');
+      const dlg=$('#edit-text'), input=$('#edit-text-value');
+      $('#edit-text-title').textContent=settings.lyricsBy==='syllable'?'Editar sílaba':'Editar palabra';
+      input.value=this.noteLyrics[idx]||'';
+      dlg.returnValue='';
+      dlg.onclose=()=>{
+        if(dlg.returnValue==='apply') {
+          this.editor.changeText(idx,input.value);
+          this._notesVersion++;
+          this.refreshScore();
+        }
+      };
+      dlg.showModal();
+      input.focus();
+      input.select();
+    };
     $('#btn-edit').addEventListener('click', () => {
       if (!this.editor.active && this.view === 'score') this.setView('both'); // el editor trabaja sobre las barras
       this._toggleEdit();
@@ -899,6 +942,7 @@ export class Practice {
     let lyricsSong;
     let searching = false;
     const openLyrics = (search) => {
+      if(this.editor.dirty) return this.toast('Guarda la edición antes de reemplazar la letra.');
       if (!this.data) return;
       lyricsSong = this.id;
       avisos = revisarEntradas(this.words || [], this.data.notes || []);
@@ -980,6 +1024,7 @@ export class Practice {
         const saved = await window.solfy.lyrics.save(id, words);
         if (id !== this.id) return;
         this.words = saved;
+        this.editor.undo=[];
         this.previousLyrics = undo ? null : { old, saved };
         if (review.open) review.close();
         lyricsDialog.close();
@@ -1080,14 +1125,20 @@ export class Practice {
     });
     $('#lyrics-apply').addEventListener('click', () => {
       if (lyricsSong !== this.id) return lyricsDialog.close();
-      const text = $('#lyrics-text').value;
-      const rec = this.words || [];
+      let text = $('#lyrics-text').value;
+      const rec = this.data.originalLyrics?.length ? this.data.originalLyrics :
+        this.data.lyrics?.length ? this.data.lyrics : this.words || [];
       const lrc = /\[\d{1,3}:\d\d/.test(text);
       const informe = [];
       let words;
       try {
+        if(!lrc && rec.length) {
+          const r=revisarRepeticiones(text,rec);
+          if(r && confirm(`Hay ${r.copies} repeticiones seguidas. La transcripción respalda aproximadamente ${r.keep}. ¿Probar sin las líneas ${r.first}–${r.last}? Cancelar mantiene todas. El texto pegado queda intacto.`))
+            text=r.text;
+        }
         words = lrc ? leerLrc(text, this.data.meta.duration) :
-          rec.length ? alinearLetra(text, rec, this.data.meta.duration, informe) : letraSobreNotas(text, this.allNotes);
+          rec.length ? alinearLetra(text, rec, this.data.meta.duration, informe, this.notesNormal) : letraSobreNotas(text, this.allNotes);
       } catch (e) {
         msg.textContent = e.message;
         return;

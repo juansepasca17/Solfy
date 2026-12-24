@@ -1,5 +1,13 @@
 # Estado de Solfy y Vocalia · 23 de diciembre de 2026
 
+## Edición y letras 1.2.2
+
+Windows pregunta por la letra al elegir o arrastrar un solo audio. La pregunta se puede desactivar y las colas de varios archivos siguen sin interrupciones. Pegar texto activa la transcripción local y guarda un borrador. Al terminar el análisis, antes de guardar el MIDI, Solfy compara el texto con los tiempos de la voz. Si hay posibles repeticiones sobrantes o muy pocas coincidencias, conserva la transcripción y avisa. En Pegar letra se puede recuperar el borrador y revisar la propuesta antes de reemplazar la letra.
+
+En PC y Android, Voces → Revisar tramos sin letra propone intervalos con notas. Oír permite comprobarlos antes de Excluir → Aplicar. Restaurar recupera el tramo. Los candidatos no se eliminan del MIDI y pueden incluir improvisaciones. La referencia no cambia la extracción de tono.
+
+Elige palabras o sílabas antes de abrir Editar notas. Selecciona una barra, pulsa Editar letra o usa las flechas para el tono y guarda. El editor muestra todas las voces temporalmente para evitar sobrescribir las notas ocultas. Una corrección de tono conserva los tiempos de la letra.
+
 ## Entrega local 1.2.0
 
 La instalación de Windows pasó de dev.7 a 1.2.0. Se conservaron la identidad propia y el acceso directo. El código del instalador coincide con la configuración de app/electron-vocalia.cjs usando SOLFY_FROZEN_ENGINE=../eval/cache/nsis-engine-check/dist/solfy-engine. El APK de distribución tiene versión 10200 y firma verificada. La [guía de uso](ENTREGA-1.2.0.md) explica el calentamiento, las rutinas y cómo excluir un fragmento instrumental. Estas funciones sustituyen el estado de diseño descrito en la auditoría anterior. La entrega es local y no modifica las publicaciones del repositorio.

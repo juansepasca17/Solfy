@@ -42,6 +42,30 @@ module.exports = async function smoke({ win, library, runner, packager }) {
   try {
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     await sleep(800);
+    if (process.env.SOLFY_SMOKE_REFERENCE === '1') {
+      const assert=require('node:assert/strict');
+      const dialog=require('electron').dialog;
+      const pick=dialog.showOpenDialog;
+      const file=path.join(out,'ejemplo.wav');
+      fs.writeFileSync(file,'fixture');
+      runner.setPaused(true);
+      try {
+        dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
+        await js("document.querySelector('#btn-import').click()");
+        await sleep(450);
+        assert.equal(await js("document.querySelector('#reference-dialog').open"),true);
+        await shot('antes-de-procesar.png');
+        await js("document.querySelector('#reference-text').value='primera segunda';document.querySelector('#reference-dialog .primary').click()");
+        await sleep(600);
+        const id=runner.queue.at(-1);
+        assert.equal(library.song(id).lyricsRequested,true);
+        fs.writeFileSync(path.join(library.dir(id),'lyrics.json'),JSON.stringify([{word:'primera',start:1,end:2},{word:'segunda',start:2,end:3}]));
+        assert.equal(await library.alignReference(id,4),null);
+        assert.ok(fs.existsSync(path.join(library.dir(id),'lyrics.orig.json')));
+        log('referencia antes de procesar OK');
+      } finally { dialog.showOpenDialog=pick; }
+      return app.exit(0);
+    }
     if (process.env.SOLFY_SMOKE_PULSE === '1') {
       const assert = require('node:assert/strict');
       const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
@@ -321,7 +345,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await sleep(500);
       await click('#role-lead');
       await sleep(250);
-      assert.ok(await js("document.querySelector('#btn-edit').disabled"));
+      assert.ok(await js("!document.querySelector('#btn-edit').disabled"));
       const cue = await js("JSON.parse(localStorage.getItem('solfy.roles.'+"+JSON.stringify(song.id)+")).spans[0]");
       const seek = async t=>{
         const value=Math.round(1000*t/library.load(song.id).meta.duration);
@@ -340,7 +364,7 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await click('[data-view=library]');
       await click('.song [data-act=open]');
       await sleep(1500);
-      assert.ok(await js("!document.querySelector('#role-dialog').open && document.querySelector('#btn-edit').disabled"));
+      assert.ok(await js("!document.querySelector('#role-dialog').open && !document.querySelector('#btn-edit').disabled"));
       await click('#role-open');
       await js("document.querySelector('#role-mode').value='all'");
       await click('#role-save');
@@ -768,11 +792,18 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       edited = await js(`!document.querySelector('#ed-save').disabled`);
     }
     log('editor: nota editada =', edited);
+    if (edited) {
+      await js("document.querySelector('#ed-lyric').click()");
+      if(!await js("document.querySelector('#edit-text').open")) throw Error('No se abrió el editor de texto');
+      await js("document.querySelector('#edit-text-value').value='prueba'; document.querySelector('#edit-text .primary').click()");
+      await sleep(150);
+    }
     await shot('10-editor.png');
     if (edited) {
       await js(`document.querySelector('#ed-save').click()`);
       await sleep(800);
       const saved = library.load(song.id);
+      if(!saved.lyrics.some(w=>w.word==='prueba')) throw Error('No se guardó el texto editado');
       log('editor: guardado, notas =', saved.notes.length, 'backup =', saved.edited.normal, 'midi bytes =', fs.statSync(library.midiPath(song.id, 'normal')).size);
     }
     await js(`document.querySelector('#btn-edit').click()`);

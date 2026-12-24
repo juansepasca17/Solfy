@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('solfy', {
     list: invoke('library:list'),
     load: invoke('library:load'),
     pick: invoke('library:pick'),
+    confirmAudio: invoke('library:confirmAudio'),
     importFile: (file, opts) => {
       if (!(file instanceof File)) return Promise.reject(new Error('Archivo inválido'));
       return ipcRenderer.invoke('library:importPath', webUtils.getPathForFile(file), opts);

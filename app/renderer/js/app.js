@@ -256,10 +256,41 @@ function importedToast(r) {
   else toast('Canción agregada. Se está procesando…');
 }
 
+const askReference=$('#ask-reference');
+askReference.checked=settings.askReference!==false;
+askReference.onchange=()=>{settings.askReference=askReference.checked;};
+function referenceOptions(title,lyrics) {
+  const dialog=$('#reference-dialog'), field=$('#reference-text');
+  if(dialog.open) return Promise.reject(Error('Termina la importación anterior.'));
+  $('#reference-title').textContent=title;
+  $('#reference-info').textContent=lyrics?'Si lo dejas vacío, Solfy transcribirá la voz.':'Si lo dejas vacío, se procesará sin letra.';
+  $('#reference-search').onclick=async()=>{
+    try {await window.solfy.lyrics.search(title.replace(/_/g,' ').slice(0,150));}
+    catch(e){$('#reference-info').textContent=e.message;}
+  };
+  field.value='';
+  dialog.returnValue='';
+  return new Promise(resolve=>{
+    dialog.onclose=()=>{
+      resolve(dialog.returnValue==='start'?{lyrics,reference:field.value.trim()}:null);
+      field.value='';
+    };
+    dialog.showModal();
+    field.focus();
+  });
+}
+
 $('#btn-import').addEventListener('click', async () => {
   try {
-    const added = await window.solfy.library.pick({ lyrics: $('#opt-lyrics').checked });
-    added.forEach(importedToast);
+    const lyrics=$('#opt-lyrics').checked;
+    const added = await window.solfy.library.pick({ lyrics,ask:platform.canProcess && askReference.checked });
+    for(let item of added) {
+      if(item.kind==='pending') {
+        const opts=await referenceOptions(item.title,lyrics);
+        item=await window.solfy.library.confirmAudio(item.ticket,opts);
+      }
+      if(item) importedToast(item);
+    }
   } catch (e) {
     toast(e.message);
   }
@@ -321,9 +352,13 @@ const drop = $('#dropzone');
 ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('drag')));
 drop.addEventListener('drop', async (e) => {
   e.preventDefault();
-  for (const f of e.dataTransfer.files) {
+  const files=Array.from(e.dataTransfer.files);
+  for (const f of files) {
     try {
-      importedToast(await window.solfy.library.importFile(f, { lyrics: $('#opt-lyrics').checked }));
+      const lyrics=$('#opt-lyrics').checked;
+      const ask=platform.canProcess && files.length===1 && askReference.checked && /\.(mp3|m4a|opus|ogg|wav|flac)$/i.test(f.name);
+      const opts=ask?await referenceOptions(f.name.replace(/\.[^.]+$/,''),lyrics):{lyrics};
+      if(opts) importedToast(await window.solfy.library.importFile(f,opts));
     } catch (err) {
       toast(err.message);
     }

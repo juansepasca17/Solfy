@@ -1,5 +1,18 @@
 # Resultados de la Fase D
 
+## Letras y edición 1.2.2
+
+Comparación offline con dos paquetes en vivo y las letras aportadas por el usuario. Se cuentan palabras con parecido normalizado de al menos 0,6 y duración reconocida positiva. Es cobertura, no precisión temporal ni validación auditiva.
+
+| Grabación | Palabras transcritas | Texto aportado | Texto evaluado | Con tiempo reconocido | Solapes finales |
+|---|---:|---:|---:|---:|---:|
+| Hotel California | 342 | 342 | 342 | 319 | 0 |
+| Layla | 145 | 204 | 144 | 109 | 0 |
+
+En la copia de prueba de Layla se aceptó la sugerencia de una repetición final en vez de cuatro consecutivas. La última línea pasó de 44,1 a 3,4 segundos. La decisión requiere revisión de oído. Las copias se reimportaron con identificadores propios y ambos audios idénticos byte a byte. Los huecos largos con notas incluyen 130 y 90 notas interiores al principio y final de Hotel California y 4 y 144 en Layla. Estas cifras no miden falsos positivos. Cada exclusión requiere decisión del cantante.
+
+Pasaron 111 pruebas JS y 9 de Android. La prueba de escritorio con perfil temporal y micrófono simulado guardó una nota y su texto. La pregunta de importación se probó con cola pausada y tiempos de prueba, sin repetir la inferencia de IA.
+
 ## Rutinas y entrega local 1.2.0
 
 Pasaron 105 pruebas de aplicación, análisis sintáctico de 48 archivos, 37 pruebas de motor y nueve pruebas Android por variante. Se verificaron las duraciones sumando todos los pasos, los límites de días, el recordatorio local y los intervalos instrumentales en los tres papeles. Se inspeccionaron capturas del temporizador en Windows y Android. El temporizador acepta pausa, navegación, finalización manual y descanso. Las comprobaciones no equivalen a completar un programa real de treinta días.

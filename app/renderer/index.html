@@ -34,6 +34,7 @@
       </div>
       <div class="import-actions">
         <label class="check" data-platform="process"><input type="checkbox" id="opt-lyrics"> Transcribir letra (más lento)</label>
+        <label class="check" data-platform="process"><input type="checkbox" id="ask-reference" checked> Preguntar por la letra al subir un audio</label>
         <button class="btn primary" id="btn-import">Elegir archivo…</button>
         <button class="btn" id="btn-queue-pause" data-platform="process" hidden>Pausar cola</button>
       </div>
@@ -70,9 +71,10 @@
       </div>
       <div id="editor-bar" class="editor-bar" hidden>
         <strong>Editor</strong>
-        <span class="muted">Clic: seleccionar · Supr: borrar · ↑/↓: semitono · M: unir con la siguiente · Doble clic: letra · Ctrl+Z: deshacer · rueda/arrastre: moverse</span>
+        <span class="muted">Selecciona una barra · ↑/↓ semitono · Doble clic para editar letra</span>
         <span class="spacer"></span>
         <span class="ed-touch" role="group" aria-label="Editar la nota seleccionada">
+          <button class="btn mini" id="ed-lyric">Editar letra</button>
           <button class="btn mini" data-ed-key="ArrowUp" title="Subir un semitono (↑)">▲</button>
           <button class="btn mini" data-ed-key="ArrowDown" title="Bajar un semitono (↓)">▼</button>
           <button class="btn mini" data-ed-key="m" title="Unir con la siguiente (M)">Unir</button>
@@ -225,6 +227,28 @@
       <button class="btn primary" id="review-save">Guardar inicio</button>
     </div>
   </dialog>
+  <dialog id="edit-text" class="dialog" aria-labelledby="edit-text-title">
+    <form method="dialog">
+      <h2 id="edit-text-title">Editar letra</h2>
+      <label class="field">Texto de la nota <input id="edit-text-value" maxlength="60" autocomplete="off"></label>
+      <p class="muted small">Usa un guion final si la palabra continúa en la siguiente nota. Deja vacío para quitar el texto.</p>
+      <div class="dialog-actions"><button class="btn primary" value="apply">Aplicar</button><button class="btn" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+  <dialog id="reference-dialog" class="dialog">
+    <form method="dialog">
+      <h2>¿Tienes la letra?</h2>
+      <p id="reference-title"></p>
+      <p class="muted small">Opcional. Si pegas la letra, Solfy transcribirá la voz para sincronizarla y guardará el texto como borrador. Usa la versión que vas a cantar.</p>
+      <textarea id="reference-text" rows="8" maxlength="20000" placeholder="Pega la letra aquí (Ctrl+V), una línea por frase" aria-label="Letra de referencia"></textarea>
+      <p id="reference-info" class="muted small"></p>
+      <div class="row wrap">
+        <button class="btn primary" value="start">Procesar</button>
+        <button class="btn" type="button" id="reference-search">Buscar letra ↗</button>
+        <button class="btn" value="cancel">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="lyrics-dialog" class="dialog">
     <h2>Letra de la canción</h2>
     <div id="lyrics-search" data-platform="process">
@@ -267,13 +291,14 @@
       <label>Hasta <input type="number" id="role-b" min="0" step="0.01"></label>
       <button class="btn" id="role-add">Añadir coro</button>
       <button class="btn" id="role-exclude">Excluir instrumental</button>
+      <button class="btn" id="role-gaps">Revisar tramos sin letra</button>
     </div>
     <div id="role-list"></div>
     <label>Quiero cantar
       <select id="role-mode"><option value="all">Ambas voces</option><option value="lead">Principal</option><option value="chorus">Coro</option></select>
     </label>
     <label class="check block"><input type="checkbox" id="role-hear"> Oír al cantante en los turnos que descanso</label>
-    <p class="small muted">Solo ves y puntúas tu parte. La mezcla original conserva todas las voces. Si cantan a la vez, el audio sigue mezclado. Para editar las notas, vuelve a Ambas voces.</p>
+    <p class="small muted">Solo ves y puntúas tu parte. La mezcla original conserva todas las voces. El editor muestra todas las notas y mantiene tus filtros al cerrar.</p>
     <p role="status" id="role-error"></p>
     <div class="voc-actions"><button class="btn primary" id="role-save">Aplicar</button><button class="btn" id="role-cancel">Cancelar</button></div>
   </dialog>

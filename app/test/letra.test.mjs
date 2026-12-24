@@ -15,6 +15,53 @@ test('LRC sin marcas válidas no reemplaza la letra', () => {
 
 const w = (word, start, end) => ({ word, start, end });
 
+test('detecta huecos con notas y protege los límites del canto',async()=>{
+  const {lyricGaps}=await import('../renderer/js/roles.js');
+  const ns=[{start:2,end:3},{start:14,end:15},{start:29,end:30}];
+  assert.deepEqual(lyricGaps([w('a',10,12),w('b',24,29)],ns,38),[{a:0,b:9.25},{a:13.5,b:23.25}]);
+  assert.deepEqual(lyricGaps([],ns,38),[]);
+});
+
+test('propone revisar copias seguidas sin tocar estribillos respaldados',async()=>{
+  const {revisarRepeticiones}=await import('../renderer/js/letra.js');
+  const block='uno dos tres cuatro\ncinco seis siete ocho';
+  const text=[block,block,block].join('\n\n');
+  const rec=palabrasDe(block).map((word,i)=>w(word,i,i+1));
+  assert.equal(revisarRepeticiones(text,rec).text.trim(),block);
+  assert.equal(revisarRepeticiones(text,[...rec,...rec,...rec]),null);
+  assert.equal(revisarRepeticiones(text,[]),null);
+});
+
+test('una palabra omitida entre dos tiempos contiguos no solapa la siguiente',()=>{
+  const out=alinearLetra('uno dos tres',[w('uno',0,1),w('tres',1,2)]);
+  assert.ok(out.every((x,i)=>x.end>x.start && (!i||out[i-1].end<=x.start)));
+  assert.equal(out[2].start,1);
+});
+
+test('conserva respuestas cantadas y descarta indicaciones de repetición',()=>{
+  assert.deepEqual(palabrasDe('[Coro] Sol (otra vez) (x2)'),['Sol','otra','vez']);
+});
+
+test('ignora una palabra ajena en el silencio y usa el ataque cantado',()=>{
+  const out=alinearLetra('sol mi luz',[w('sol',0,1),w('aplausos',2,3),w('luz',9,10)],10,[],[{start:8,end:8.8}]);
+  assert.deepEqual(out[1],w('mi',8,8.8));
+});
+
+test('una corrección local conserva las demás palabras, sus líneas y tiempos',async()=>{
+  const {corregirLetra,letraPorNota}=await import('../renderer/js/silabas.js');
+  const ns=[0,1,2].map(start=>({start,end:start+1}));
+  const words=[w('casa',0,2),{...w('azul',2.05,2.9),lineStart:true}];
+  const labels=letraPorNota(ns,words,false);
+  assert.equal(corregirLetra(ns,words,false,labels),null);
+  labels[1]='ma';
+  const saved=corregirLetra(ns,words,false,labels);
+  assert.deepEqual(saved.at(-1),words[1]);
+  assert.deepEqual(letraPorNota(ns,saved,false),labels);
+  assert.equal(letraPorNota(ns,saved,true)[0],'cama');
+  const corrected=corregirLetra(ns,saved,true,['rama','','azul']);
+  assert.deepEqual(corrected.map(x=>x.word),['rama','azul']);
+});
+
 test('normaliza tildes, mayúsculas y puntuación', () => {
   assert.strictEqual(normalizar('¡Corazón,'), 'corazon');
   assert.deepStrictEqual(palabrasDe('Por si un día [Coro] me muero (x2)\nGitana'), ['Por', 'si', 'un', 'día', 'me', 'muero', 'Gitana']);

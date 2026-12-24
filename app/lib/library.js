@@ -126,7 +126,9 @@ class Library {
     return path.join(this.dir(id), 'source.' + (AUDIO_EXTENSIONS.includes(extension) ? extension : 'mp3'));
   }
 
-  async importAudio(src, { lyrics = false } = {}) {
+  async importAudio(src, { lyrics = false, reference='' } = {}) {
+    if(typeof reference!=='string' || reference.length>20000) throw Error('La letra supera los 20 000 caracteres.');
+    reference=reference.trim();
     const extension = typeof src === 'string' && path.extname(src).toLowerCase().slice(1);
     if (!AUDIO_EXTENSIONS.includes(extension)) throw new Error('Usa MP3, M4A, Opus, Ogg, WAV o FLAC');
     const stat = await fs.promises.stat(src);
@@ -142,6 +144,11 @@ class Library {
     const song = { id, title, status: 'queued', sourceExt: extension, lyricsRequested: !!lyrics, created: new Date().toISOString() };
     try {
       await fs.promises.copyFile(src, path.join(dir, 'source.' + extension));
+      if(reference) {
+        song.lyricsRequested=true;
+        song.referenceLyrics=true;
+        writeJson(path.join(dir,'lyrics-draft.json'),reference);
+      }
       writeJson(path.join(dir, 'song.json'), song);
     } catch (error) {
       this.delete(id);
@@ -167,6 +174,7 @@ class Library {
       notesLearning: readJson(path.join(dir, 'notes_learning.json'), []),
       pitchCurve: readJson(path.join(dir, 'pitch_curve.json'), null),
       lyrics: readJson(path.join(dir, 'lyrics.json'), null),
+      originalLyrics: readJson(path.join(dir, 'lyrics.orig.json'), null),
       lyricDraft: readJson(path.join(dir, 'lyrics-draft.json'), ''),
       // qué audios trae (un .mid importado no trae ninguno; un paquete puede venir sin voz)
       media: {
@@ -223,6 +231,24 @@ class Library {
   saveLyricDraft(id, text) {
     if (typeof text !== 'string' || text.length > 20000 || !this.song(id)) throw Error('Borrador inválido');
     writeJson(path.join(this.dir(id), 'lyrics-draft.json'), text);
+  }
+
+  async alignReference(id, duration) {
+    if(!this.song(id)?.referenceLyrics) return null;
+    const dir=this.dir(id);
+    const text=readJson(path.join(dir,'lyrics-draft.json'),'');
+    const rec=readJson(path.join(dir,'lyrics.json'),[]);
+    const notes=readJson(path.join(dir,'notes.json'),[]);
+    const {alinearLetra,leerLrc,revisarRepeticiones}=await import('../renderer/js/letra.js');
+    const review='Abre Pegar letra y recupera el borrador para revisarlo.';
+    const lrc=/\[\d{1,3}:\d\d/.test(text);
+    if(!lrc && revisarRepeticiones(text,rec)) return 'Posibles repeticiones de más. '+review;
+    const report=[];
+    const words=lrc?leerLrc(text,duration):alinearLetra(text,rec,duration,report,notes);
+    const count=report.reduce((n,r)=>n+r.anchors,0);
+    if(!words.length || (!lrc && count<words.length*.5)) return 'Faltan coincidencias con la voz. '+review;
+    this.saveLyrics(id,words);
+    return report.some(r=>r.anchors*2<r.words)?'Letra sincronizada con algunas líneas estimadas. Revisa en Pegar letra.':null;
   }
 
   saveLyrics(id, words) {
