@@ -1,5 +1,7 @@
 # Relevo de Solfy y Vocalia
 
+Siguiente trabajo previsto tras la 1.2.2 instalada: [Plan 1.3 y prueba de Layla](PLAN-1.3.md). No iniciar la implementación hasta nuevo encargo.
+
 ## Entrega local 1.2.0
 
 Consultar primero [ENTREGA-1.2.0.md](ENTREGA-1.2.0.md). En Windows se actualizó la edición conjunta, con perfiles de prueba separados. Los dos instaladores y las sumas están en app/dist/windows-120. Las rutinas son locales y el curso abre YouTube exclusivamente al elegir una clase. Las referencias a dev.7 de abajo describen la base anterior. Quedan las comprobaciones físicas y didácticas. No publicar sin encargo actual.
