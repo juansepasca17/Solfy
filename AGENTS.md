@@ -1,0 +1,7 @@
+# Solfy · trabajo con contexto reducido
+
+- Usa `./scripts/foco.ps1 inicio letra` con la rama adecuada. Reúne el relevo, estado y una fila de docs/CONTEXTO-REDUCIDO.md en una consulta. Si basta, omite otras lecturas.
+- Usa `./scripts/foco.ps1 zona archivo símbolo -Cantidad 15` para localizar y leer un símbolo en una sola consulta. Lee uno o dos rangos por paso. Evita volcar archivos, registros o el repositorio entero.
+- Trabaja una función por vez. Prueba primero su módulo, luego los contratos compartidos. Devuelve solo cambios, resultados y límites relevantes.
+- Cierra cada hito antes de compactar. Sustituye docs/RELEVO.md por cinco líneas con cambio y rango, prueba, pendiente, siguiente símbolo y decisión. Mantén las métricas duraderas en eval/RESULTADOS.md.
+- No incluyas contenido personal, letras, audios, modelos ni claves en el mapa, el relevo o Git. Conserva la instalación del usuario.

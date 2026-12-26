@@ -2,6 +2,13 @@
 
 Generado con scripts/mapa-local.ps1. Consultar símbolos concretos en el archivo indicado.
 
+## Atajos desde la raíz con ./scripts/foco.ps1
+- inicio letra · relevo, estado y rama de docs/CONTEXTO-REDUCIDO.md. mapa letra.js · localizar módulo.
+- zona app/renderer/js/letra.js alinearLetra -Cantidad 12 · primer rango. buscar · coincidencias.
+- bloque app/renderer/js/letra.js -Desde 81 -Cantidad 12 · rango numerado.
+- test app/test/reloj.test.mjs · prueba puntual. test · suite de app. check · sintaxis.
+- Regenerar con ./scripts/mapa-local.ps1 al cambiar módulos. El mapa enumera hasta cinco símbolos por archivo.
+
 - android/app/src/main/java/com/solfy/app/Biblioteca.kt · fun notas, fun palabras, fun meta, fun num, fun curva
 - android/app/src/main/java/com/solfy/app/MainActivity.kt · class MainActivity : ComponentActivity, fun elegirDocumentos, fun crearDocumento, fun tamanoMb, fun importarUri
 - android/app/src/main/java/com/solfy/app/Midi.kt · fun nombreAMidi, fun midiANombre, fun construir, fun leer, fun u16
@@ -74,7 +81,9 @@ Generado con scripts/mapa-local.ps1. Consultar símbolos concretos en el archivo
 - scripts/eval.py · def note_midi, def load_notes, def frame_match, def roll, def norm_word
 - scripts/export_onnx.py · def export_demucs, def export_crepe, def main
 - scripts/fetch_models.py · def sha256, def fetch_demucs, def fetch_whisper, def fetch_whisper_turbo, def main
+- scripts/foco.ps1
 - scripts/listen_notes.py · def render
 - scripts/make_android_icons.py
 - scripts/make_icon.py · def render, def png_bytes, def chunk, def ico_bytes, def main
 - scripts/make_test_song.py · def main
+- scripts/mapa-local.ps1

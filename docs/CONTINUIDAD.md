@@ -1,6 +1,6 @@
 # Relevo de Solfy y Vocalia
 
-Siguiente trabajo previsto tras la 1.2.2 instalada: [Plan 1.3 y prueba de Layla](PLAN-1.3.md). No iniciar la implementación hasta nuevo encargo.
+Siguiente trabajo previsto tras la 1.2.2 instalada: [Plan 1.3 y prueba de Layla](PLAN-1.3.md). En ejecución. Consultar primero docs/RELEVO.md con ./scripts/foco.ps1 inicio.
 
 ## Entrega local 1.2.0
 
