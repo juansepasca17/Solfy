@@ -1,5 +1,23 @@
 # Solfy 1.3 · Voz, notas y letra
 
+## Ahorro de contexto y tokens
+
+Aplicar desde el primer hito la guía [Trabajo con contexto reducido](CONTEXTO-REDUCIDO.md). Mantener un índice local corto, trabajar por símbolo y actualizar el relevo al cerrar cada subtarea. Medir el éxito por lecturas acotadas, pruebas verdes y continuidad verificable.
+
+## Mejoras secundarias y cierre de Vocalia
+
+- Detectar varias voces principales, incluidas voces simultáneas en duetos. Mostrar confianza y permitir asignar manualmente cada nota. Si dos voces no se pueden separar con fiabilidad, indicarlo y ofrecer corrección.
+- Añadir un menú junto a Editar notas para crear, quitar y ajustar notas. Arrastrar cualquiera de los bordes cambia el inicio o el final en ambas direcciones. Mostrar vista previa, límites temporales, deshacer y controles táctiles.
+- Exportar la voz seleccionada a MIDI. Comprobar si los filtros actuales ya afectan la exportación y ofrecer una selección explícita. Validar que no se exporten notas de otras voces.
+- Cerrar el motor tras comparar F1 por voz, errores de asignación, notas sobrantes y tiempos. Probar dúos con voces alternadas y simultáneas y verificar exportación y edición tras reabrir.
+
+### Rutina respiratoria y cierre educativo
+
+- Revisar el libro Super poder pulmonar disponible localmente y la rutina vocal aportada. Registrar edición, páginas, permisos y tiempos de cada ejercicio antes de incorporarlos.
+- Organizar días 1, 2, 3 y siguientes con instrucciones breves guiadas por temporizador para soltar aire, respirar y ejecutar el ejercicio. Usar tiempos de la fuente cuando esté permitido y verificado. Permitir pausa y descanso. Estos ejercicios funcionan sin exigir una curva de afinación.
+- Para reproducir instrucciones extensas o la rutina completa del libro se necesita autorización del titular. Si falta, redactar instrucciones propias y diseñar una secuencia original con principios respiratorios generales. Mantener las clases de Natalia Bliss como enlaces elegidos por el usuario.
+- Validar duración total, orden, pausas y funcionamiento sin micrófono. Revisar comodidad y evitar retenciones forzadas. Completar la revisión educativa antes de declarar definitiva la versión.
+
 Plan de trabajo. Mantener intacta la 1.2.2. Primero PC y después Android. Procesamiento local, sin telemetría, modelos de licencia libre y audios privados fuera del repositorio.
 
 ## 1. Reproducir el fallo de Layla

@@ -1,0 +1,80 @@
+# Mapa local
+
+Generado con scripts/mapa-local.ps1. Consultar símbolos concretos en el archivo indicado.
+
+- android/app/src/main/java/com/solfy/app/Biblioteca.kt · fun notas, fun palabras, fun meta, fun num, fun curva
+- android/app/src/main/java/com/solfy/app/MainActivity.kt · class MainActivity : ComponentActivity, fun elegirDocumentos, fun crearDocumento, fun tamanoMb, fun importarUri
+- android/app/src/main/java/com/solfy/app/Midi.kt · fun nombreAMidi, fun midiANombre, fun construir, fun leer, fun u16
+- android/app/src/main/java/com/solfy/app/Paquete.kt · class Paquete, fun importar, fun importarMidi, fun exportar, fun exportarRespaldo
+- android/app/src/main/java/com/solfy/app/Puente.kt · class Puente, fun entregar, fun elegirArchivos, fun importarRespaldo, fun exportarPaquete
+- app/lib/engine-runner.js · function engineCommand, function engineEnv, function killTree, class EngineRunner
+- app/lib/history-csv.js · function cell
+- app/lib/library.js · function cleanReport, function readJson, function writeJson, function assertId, function looksLikeMp3
+- app/lib/lyrics-search.js · function lyricsSearchUrl
+- app/lib/midi.js · function nameToMidi, function varLen, function buildMidi, function parseMidi
+- app/lib/package.js · function noteName, function toNoteJson, function sanitizeMeta, function sanitizeCurve, function sanitizeJsonFile
+- app/lib/protocol.js · function registerPrivileged, function notFound, async function serveFile, function install
+- app/lib/security.js · function isAppUrl, function hardenSession, function hardenContents, function install
+- app/lib/takes.js · class Takes
+- app/renderer/js/acoustics.js · function quantile, export function acousticReport, export function harmonicPeaks
+- app/renderer/js/app.js · function toast, function showView, async function enterVocalia, async function openSong, function fmtDuration
+- app/renderer/js/calibrate.js · function click, export async function calibrate
+- app/renderer/js/calor.js · export function claveNota, export function sumarIntento, export function fallo, export function peores
+- app/renderer/js/chorus-worker.js
+- app/renderer/js/chorus.js · export function layered, export function chorusHints, function dot, function consensus
+- app/renderer/js/compare-take.js · function median, export function comparePitch, function draw, async function extract, export async function compareTake
+- app/renderer/js/editor.js · export class NoteEditor
+- app/renderer/js/frases.js · export function detectarFrases, export function fraseEn, export function recomendarFrase
+- app/renderer/js/guided-practice.js · export class GuidedPractice
+- app/renderer/js/lessons.js · export function pattern, export function impostorRound, export function chorusExercise, export function soneroExercise, export function scoreResponse
+- app/renderer/js/letra.js · export function leerLrc, export function normalizar, export function palabrasDe, function parecido, export function alinearLetra
+- app/renderer/js/mic.js · export async function preparePitch, export function pitchNode, export class Mic, export async function listMics
+- app/renderer/js/nota-sostenida.js · function mediana, export function evaluarNota
+- app/renderer/js/notation.js · export function setNotation, export function nameToMidi, export function midiName, export function englishName, export function parseNotes
+- app/renderer/js/note-check.js · export function bindNoteCheck, function pointer, function stop, function reset, function open
+- app/renderer/js/partitura.js · function correlation, export function detectKey, export function chooseClef, export function buildGrid, export function timeToUnit
+- app/renderer/js/piano.js · function sampleList, export class Piano
+- app/renderer/js/pianoroll.js · export class PianoRoll
+- app/renderer/js/pitch-worklet.js · class PitchDetector extends AudioWorkletProcessor
+- app/renderer/js/player.js · function mediaElement, export class Player extends EventTarget
+- app/renderer/js/practice.js · function leer, export class Practice
+- app/renderer/js/pulse.js · export function pulseExercise, function voiceRuns, export function scorePulse
+- app/renderer/js/racha.js · export function diaLocal, export function racha
+- app/renderer/js/rango.js · export function rangoDe, export function sumarLectura, export function tonoSugerido
+- app/renderer/js/roles.js · export function cleanRoles, export function otherVoice, export function selectVoice, export function lyricGaps, export function bindRoles
+- app/renderer/js/routine-plan.js · export function breathing, export function dayKey, export function needsWarmup
+- app/renderer/js/routines.js · function element, function button, function modal, export function beforeSinging, function run
+- app/renderer/js/score-view.js · export class ScoreView
+- app/renderer/js/scoring.js · export function tiempoLectura, export function centsDiff, export function gradeFor, export class ScoreSession
+- app/renderer/js/settings.js
+- app/renderer/js/silabas.js · export function silabas, function unirSilabas, export function letraPorNota, export function corregirLetra
+- app/renderer/js/song-report.js · function percentile, export class SongReport, function continuous, function entryOffsets
+- app/renderer/js/theme.js · function effective, function apply, export function readTokens, export function initTheme, export function setTheme
+- app/renderer/js/vocalia.js · export function createVocalia, function el, function button, async function play, async function showPieceScore
+- dsp/compare.ps1
+- dsp/yin.rs · fn panic, fn minimum, fn difference, fn difference
+- engine/solfy_engine/__init__.py
+- engine/solfy_engine/__main__.py
+- engine/solfy_engine/audio_io.py · class InputError, def _looks_like_mp3, def validate_mp3, def load_mp3, def _local_audio_only
+- engine/solfy_engine/backends/__init__.py
+- engine/solfy_engine/backends/htdemucs_core.py · def core_input_shapes, class HTDemucsCore, def __init__, def forward
+- engine/solfy_engine/backends/onnx_dml.py · class GpuUnavailable, class PacedSession:, def __init__, def run, def dml_available
+- engine/solfy_engine/beats.py · def track_beats
+- engine/solfy_engine/cli.py · def _default_models_dir, def _force_offline, def emit, def _rss_mb, class PMC
+- engine/solfy_engine/export.py · def note_name, def midi_to_freq, def notes_to_json, def write_json
+- engine/solfy_engine/lyrics.py · def transcribe
+- engine/solfy_engine/notes.py · class Note:, def dur, class NormalParams:, class LearningParams:, def _runs
+- engine/solfy_engine/pitch.py · def pitch_windows, def to_mono_16k, def frame_rms_db, def track, def vocal_onsets
+- engine/solfy_engine/separate.py · class _ProgressTqdm:, def __init__, def tqdm, def separate
+- engine/solfy_engine/tuning.py · def estimate_offset_cents
+- scripts/bench_decoder.py · def decode_pitch, def compare
+- scripts/bench_gpu.py · def to_midi, def piano_roll, def compare, def main
+- scripts/bench_pitch_batches.py · def synthetic, def centered_viterbi, def infer_cpu, def compare, def decode
+- scripts/bench_shift.py · def infer, def compare, def decode
+- scripts/eval.py · def note_midi, def load_notes, def frame_match, def roll, def norm_word
+- scripts/export_onnx.py · def export_demucs, def export_crepe, def main
+- scripts/fetch_models.py · def sha256, def fetch_demucs, def fetch_whisper, def fetch_whisper_turbo, def main
+- scripts/listen_notes.py · def render
+- scripts/make_android_icons.py
+- scripts/make_icon.py · def render, def png_bytes, def chunk, def ico_bytes, def main
+- scripts/make_test_song.py · def main
