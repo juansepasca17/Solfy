@@ -43,3 +43,17 @@ test('instrumentales se excluyen en ambas voces y se recuperan intactos',()=>{
   assert.deepEqual(selectVoice(notes,cleanRoles({},50)),notes);
   assert.equal(notes[0].end,31);
 });
+test('rutina de aire con pasos diferenciados, intervalos y descanso',()=>{
+  for(const seconds of [10,12,15,20,30]) for(const rounds of [1,2,3]){
+    const steps=breathing(1,'B',{seconds,rounds});
+    assert.equal(steps.filter(s=>s[1]==='Suelta el aire').length,rounds);
+    assert.equal(steps[2][1],'Toma aire');
+    assert.equal(steps[3][0],seconds);
+    assert.equal(steps.at(-1)[1],'Descansa');
+    assert.equal(duration(steps),10+rounds*(5+seconds+Math.max(5,20-seconds)));
+  }
+  assert.ok(!breathing(1,'A').some(s=>s[1]==='Toma aire'));
+  assert.throws(()=>breathing(1,'B',{rounds:0}));
+  assert.throws(()=>breathing(1,'B',{seconds:90}));
+  assert.throws(()=>breathing(1,'X'));
+});

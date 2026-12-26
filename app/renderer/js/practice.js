@@ -116,6 +116,7 @@ export class Practice {
     this.player.pause();
     this._finishSession('switch', true);
     this.cancelHints();
+    this.pairSamples=null;
     const data = await window.solfy.library.load(id);
     this.id = id;
     this.previousLyrics = null;
@@ -680,6 +681,7 @@ export class Practice {
       window.__solfyClosePracticeControls?.(false);
       if (filtered) this.toast('Editas todas las notas. Al cerrar volverán tus filtros de voz.');
     }
+    if(!on) this.pairSamples=null;
     this.editor.enable(on);
     if (filtered || !on) this._applyNotes();
     $('#btn-edit').textContent=on?'Cerrar editor':'Editar notas';
@@ -1206,6 +1208,63 @@ export class Practice {
     });
 
     // botones táctiles del editor (en el celular no hay teclado): equivalen a las teclas
+    const pairDialog=$('#pitch-pair');
+    let example, endExample;
+    const stopExample=()=>{ clearTimeout(endExample); example?.pause(); example=null; };
+    pairDialog.onclose=stopExample;
+    $('#pair-close').onclick=()=>pairDialog.close();
+    $('#ed-voices').onclick=async()=>{
+      const idx=this.roll.selected, note=this.notes[idx], id=this.id;
+      if(!note) return this.toast('Selecciona una barra de nota.');
+      if(!this.player.hasVoice || this.player.duration>600) return this.toast('Necesitas una pista de voz de hasta diez minutos.');
+      const valid=()=>this.id===id && this.editor.active && this.notes[idx]===note && pairDialog.open;
+      const info=$('#pair-info'), options=$('#pair-options');
+      options.replaceChildren();
+      info.textContent='Buscando alturas simultáneas en la voz…';
+      pairDialog.showModal();
+      $('#pair-hear').onclick=()=>{
+        stopExample();
+        example=new Audio(this.player.voiceSource);
+        example.volume=this.previewVolume();
+        example.currentTime=Math.max(0,note.start-0.15);
+        example.play().then(()=>{if(example) endExample=setTimeout(stopExample,(note.end-note.start+0.3)*1000);})
+          .catch(()=>this.toast('No se pudo reproducir el tramo.'));
+      };
+      try{
+        if(!this.pairSamples){
+          const response=await fetch(window.solfy.mediaUrl(id,'vocals.ogg'));
+          if(!response.ok || Number(response.headers.get('content-length'))>48000000) throw Error();
+          const bytes=await response.arrayBuffer();
+          if(bytes.byteLength>48000000 || !valid()) throw Error();
+          const sound=await new OfflineAudioContext(1,128,8000).decodeAudioData(bytes);
+          if(!valid() || sound.duration>601) return;
+          this.pairSamples=sound.getChannelData(0).slice();
+        }
+        const {simultaneous}=await import('./chorus.js');
+        if(!valid()) return;
+        const pair=simultaneous(this.pairSamples,note.start,note.end,this.data.meta.tuning_offset_cents||0);
+        if(!pair){
+          info.textContent='No se distinguen dos alturas estables aquí. Prueba otra nota de al menos 0,20 s.';
+          return;
+        }
+        info.textContent='Dos alturas en '+pair.hits+' de '+pair.frames+' ventanas. También podrían ser instrumentos. Elegir cambia solo esta nota de la guía.';
+        for(const pitch of pair.pitches){
+          const row=document.createElement('p');
+          for(const action of ['Oír','Elegir']){
+            const b=document.createElement('button');
+            b.className='btn'; b.textContent=action+' '+midiName(pitch);
+            b.onclick=()=>{
+              if(!valid()) return;
+              stopExample();
+              if(action==='Oír') this.player.preview(pitch+this.player.transpose);
+              else { this.editor.choosePitch(idx,pitch); pairDialog.close(); }
+            };
+            row.append(b);
+          }
+          options.append(row);
+        }
+      }catch{ if(valid()) info.textContent='No se pudo analizar este tramo de voz.'; }
+    };
     $('#ed-add').onclick=()=>{
       if(!this.editor.addAtCursor()) this.toast('Mueve la línea central al hueco o al interior de una nota. Deja al menos 50 ms por lado.');
     };

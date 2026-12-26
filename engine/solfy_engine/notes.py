@@ -206,6 +206,83 @@ def vocal_onsets(rms_db: np.ndarray, hop: float, rise_db: float = 6.0, win_s: fl
     return np.asarray(out)
 
 
+def rearticulate(notes: list[Note], rms_db: np.ndarray, hop: float, word_starts=()) -> list[Note]:
+    """Busca reataques dentro de una nota. Las palabras solo refuerzan valles acústicos."""
+    from scipy.ndimage import gaussian_filter1d
+    from scipy.signal import find_peaks
+
+    if not notes or len(rms_db) < 3:
+        return list(notes)
+    db = np.asarray(rms_db, dtype=float)
+    envelope = gaussian_filter1d(np.where(np.isfinite(db), db, -90), 0.01 / hop)
+    valleys, props = find_peaks(-envelope, prominence=2, distance=max(1, round(0.15/hop)),
+                                wlen=max(3, round(0.32/hop)+1))
+    # Mínimo de energía de la consonante → ataque de la vocal siguiente.
+    attacks = valleys*hop + 0.06
+    keep = props["prominences"] >= 4
+    words = np.sort(np.asarray(word_starts, dtype=float))
+    if words.size:
+        keep |= np.searchsorted(words, attacks-0.08) < np.searchsorted(words, attacks+0.08, side="right")
+    # Una cola de reverberación puede tener valles pronunciados aunque no
+    # recupere intensidad. Vetar solo el nuevo corte, nunca la nota original.
+    for i in np.flatnonzero(keep):
+        center = round(attacks[i]/hop)
+        before = envelope[max(0, center-round(0.8/hop)):center]
+        after = envelope[center:center+max(1, round(0.1/hop))]
+        if not after.size or (before.size and after.max() < -22 and after.max() < before.max()-18):
+            keep[i] = False
+    # Una serie rápida y regular de oscilaciones es ambigua (trémolo).
+    gaps = np.diff(attacks)
+    runs = np.flatnonzero((gaps[:-1] < 0.24) & (gaps[1:] < 0.24) &
+                          (np.abs(np.diff(gaps)) < 0.025))
+    for i in runs:
+        keep[i:i+3] = False
+    return split_at_onsets(notes, attacks[keep], min_dur=0.13)
+
+
+def refine_attacks(notes: list[Note]) -> list[Note]:
+    """Corrección parcial en pasajes con pulso claro. No usa la partitura de referencia."""
+    if len(notes) < 12:
+        return list(notes)
+    times = np.array([n.start for n in notes], dtype=float)
+    if np.any(np.diff(times) <= 0):
+        return list(notes)
+    # Ventanas locales con contexto, para no imponer un tempo global a un directo.
+    frequencies = np.arange(2, 6.7, 0.0025)
+    result = list(notes)
+    for block in np.unique(np.floor(times / 32)):
+        origin = block * 32
+        lo, hi = np.searchsorted(times, [origin-4, origin+36])
+        if hi-lo < 12 or times[hi-1]-times[lo] < 4:
+            continue
+        local = times[lo:hi]-origin
+        phase = np.zeros(len(frequencies), dtype=complex)
+        for i in range(0, len(local), 128):
+            phase += np.exp(2j*np.pi*frequencies[:, None]*local[None, i:i+128]).sum(axis=1)
+        best = np.argmax(np.abs(phase))
+        if abs(phase[best]) / len(local) < 0.65:
+            continue
+        rate = frequencies[best]
+        offset = np.angle(phase[best]) / (2*np.pi)
+        first, last = np.searchsorted(times, [origin, origin+32])
+        for i in range(first, last):
+            n = notes[i]
+            pos = (n.start-origin)*rate-offset
+            delta = (round(pos)-pos)/rate
+            if abs(delta) > 0.085 or n.dur < 0.13:
+                continue
+            start = max(0.0, n.start+0.6*delta)
+            if n.end-start < 0.08:
+                continue
+            if i and result[i-1].end > start:
+                prev = result[i-1]
+                if prev.dur < 0.13 or start-prev.start < 0.08:
+                    continue
+                result[i-1] = replace(prev, end=start)
+            result[i] = replace(n, start=start)
+    return result
+
+
 def _grid(beats: np.ndarray, subdivision: int, duration: float) -> np.ndarray:
     beats = np.asarray(sorted(beats), dtype=float)
     if len(beats) < 2:

@@ -185,7 +185,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
     from .audio_io import load_audio, write_ogg
     from .beats import track_beats
     from .export import notes_to_json, write_json
-    from .notes import segment, simplify, split_at_onsets, vocal_onsets
+    from .notes import segment, simplify, split_at_onsets, vocal_onsets, rearticulate, refine_attacks
     from .pitch import HOP_SECONDS, frame_rms_db, to_mono_16k, track, voiced_midi
     from .separate import separate
     from .tuning import estimate_offset_cents
@@ -277,7 +277,15 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
 
     rep = prog.reporter("notes")
     normal = segment(midi_c, HOP_SECONDS)
-    if getattr(args, "split_syllables", False):
+    repeated = getattr(args, "repeated_notes", False)
+    if repeated:
+        before = len(normal)
+        normal = rearticulate(normal, rms_db, HOP_SECONDS)
+        aligned = refine_attacks(normal)
+        moved = sum(abs(a.start-b.start) > 0.001 for a,b in zip(aligned,normal))
+        log.write(f"reataques por energía: {len(normal)-before} cortes, {moved} entradas ajustadas al pulso")
+        normal = aligned
+    elif getattr(args, "split_syllables", False):
         # Fase D2 (experimental hasta que gane en eval/RESULTADOS.md): corta notas repetidas de distinta sílaba
         onsets = vocal_onsets(rms_db, HOP_SECONDS)
         before = len(normal)
@@ -300,6 +308,7 @@ def _run(args: argparse.Namespace, out: Path, models_dir: Path, log: "EngineLog"
         "beats": beats.tolist(),
         "range": {"low": min(pitches), "high": max(pitches)} if pitches else None,
         "engine_version": __version__,
+        "repeated_notes": repeated,
         "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "lyrics": False,
         "device": used,
@@ -418,7 +427,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="ritmo de trabajo de DirectML; quiet y medium espacian las inferencias")
     p.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto", help="auto = GPU DirectML si hay, si no CPU")
     p.add_argument("--whisper-model", choices=["small", "turbo"], default="turbo", help="modelo de letra (turbo = large-v3-turbo; si falta, usa el otro)")
-    p.add_argument("--split-syllables", action="store_true", help="experimental: corta notas repetidas en cada sílaba nueva (Fase D2)")
+    attacks = p.add_mutually_exclusive_group()
+    attacks.add_argument("--repeated-notes", action="store_true", help="experimental: detectar reataques sobre una altura sostenida")
+    attacks.add_argument("--split-syllables", action="store_true", help="experimental: corta notas repetidas en cada sílaba nueva (Fase D2)")
     sub.add_parser("version")
     d = sub.add_parser("devices", help="¿Hay GPU DirectML y modelos ONNX?")
     d.add_argument("--models")

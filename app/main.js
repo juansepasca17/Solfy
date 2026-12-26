@@ -310,7 +310,7 @@ async function importOne(p, opts) {
     const res = await packager.importBackup(await readLimited(p, 4 * 1024 ** 3));
     return { kind: 'backup', ...res };
   }
-  const song = await library.importAudio(p, { lyrics: !!opts?.lyrics, reference:opts?.reference });
+  const song = await library.importAudio(p, { lyrics: !!opts?.lyrics, reference:opts?.reference, repeatedNotes:opts?.repeatedNotes });
   runner.enqueue(song.id);
   return { ...song, kind: 'audio' };
 }

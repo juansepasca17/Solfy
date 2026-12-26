@@ -73,3 +73,19 @@ test('la mezcla de descanso abre la voz únicamente en la respuesta y la cierra 
   }
   assert.deepEqual(volumes,[0,0.9,0]);
 });
+
+test('dos alturas simultáneas requieren series independientes y estables',async()=>{
+  const {simultaneous}=await import('../renderer/js/chorus.js');
+  const x=signal(220,277);
+  assert.deepEqual(simultaneous(x,0,0.8).pitches,[57,61]);
+  assert.equal(simultaneous(x,0,0.12),null);
+  assert.equal(simultaneous(signal(220),0,1),null);
+  assert.equal(simultaneous(signal(220,440),0,1),null);
+  assert.equal(simultaneous(signal(),0,1),null);
+});
+
+test('una frase sin confirmar no oculta el aviso de posible instrumental',async()=>{
+  const {lyricGaps}=await import('../renderer/js/roles.js');
+  const words=[{start:4,end:6,pending:true},{start:11,end:12}];
+  assert.deepEqual(lyricGaps(words,[{start:3,end:3.5}],14),[{a:0,b:10.25}]);
+});

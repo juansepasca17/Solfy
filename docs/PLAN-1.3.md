@@ -62,3 +62,10 @@ El 53,1 F1 previo procede de ocho clips de voz aislada. Repetir ese banco por se
 
 - Implementado en desarrollo el reloj independiente, los bloques repetidos pendientes, el texto fuente opcional en paquetes, el ajuste de bordes, añadir o dividir notas y la exportación MIDI de tramos visibles. Véanse [mediciones](../eval/RESULTADOS.md) y [escucha](REVISION-ASTRA.md).
 - Pendientes los límites fonéticos, la anotación y evaluación reservada de notas, voces simultáneas, el cierre de la rutina respiratoria, validación física y distribución. Las cifras de barras vacías o apiladas no certifican la precisión del motor.
+
+### Hito de motor y rutina
+
+- [Resultados del banco y propuesta para mejorar más](../eval/RESULTADOS.md). El reataque con pulso supera cinco puntos en prueba local. Permanece opcional por los falsos positivos instrumentales. No se activó el apoyo de Whisper para crear notas.
+- Dos alturas en PC ofrece alternativas para una barra, con escucha y deshacer. Todavía falta seguir a cada cantante durante todo el dúo. Los paquetes y el MIDI siguen representando una sola melodía seleccionada.
+- Vocalia mantiene 21 días de práctica y 9 de aplicación con 12 opciones libres. Añadidos anticipo de la secuencia, pasos separados para soltar y tomar aire y rondas parametrizadas. Los intervalos son de práctica con respiraciones libres. Adaptación propia, sin copiar el curso ni reproducir técnicas forzadas.
+- Siguiente verificación en PC y Android según docs/RELEVO.md. Probar el control experimental apagado y encendido, validar deshacer y reimportar y comprobar la guía en pantalla estrecha antes de considerar entrega.

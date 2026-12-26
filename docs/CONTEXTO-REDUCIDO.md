@@ -52,3 +52,10 @@ Elige una fila. Lee solo el primer archivo pertinente. La flecha indica qué seg
 - Para los cuatro modos de letra ejecuta `node app/scripts/medir-letra.mjs ruta.solfy [texto.txt]`. Sin TXT mide la letra guardada. Devuelve totales, pendientes y palabras por canal. Falla con etiquetas de cuatro elementos o sin palabras.
 - Si repites un diagnóstico, crea una prueba o script local parametrizado. Añade aquí el comando, entrada, salida esperada y prueba negativa. Conserva errores con código distinto de cero y limita el texto devuelto.
 - Al retomar, verifica que una consulta y uno o dos rangos basten. Si falla, corrige la fila o el relevo. El mapa orienta y el símbolo actual manda. No atribuyas un porcentaje de ahorro sin medirlo.
+
+## Cuándo cambiar de modelo
+
+- Primero usa Astra para la incertidumbre que justifica su coste. Agrupa escuchas y capturas, aísla fallos, compara algoritmos con el mismo banco y decide los criterios antes de ver la reserva.
+- Cuando el diagnóstico tenga evidencia, el criterio esté fijado y el siguiente paso sea reproducible con uno o dos rangos, avisa al usuario de inmediato. Indica si ya puede cambiar a Sol, Sonnet o Helium según disponibilidad, qué queda y qué prueba debe pasar. No cambies el modelo por tu cuenta ni asegures costes o capacidades sin comprobarlos.
+- Para el relevo deja cinco líneas en docs/RELEVO.md. En la última anota «Cambio de modelo listo» o el bloqueo concreto. Ejemplo de aviso · «Ya puedes cambiar a Sol. Sigue con inicio editor y ejecuta test app/test/editor.test.mjs. Vuelve a Astra si la captura contradice los resultados».
+- Delega tareas acotadas como añadir casos, conectar controles, corregir mensajes o repetir pruebas. Si aparece una regresión acústica, una decisión de arquitectura o una evaluación que el modelo actual no puede hacer, registra archivo, segundos y pregunta en docs/REVISION-ASTRA.md. Agrupa la revisión y evita repetir el análisis completo.

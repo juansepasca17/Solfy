@@ -49,6 +49,7 @@ export function selectVoice(notes,roles) {
 // Un tramo sin palabras puede contener una vocal sostenida o improvisación.
 // Ofrecer solo huecos largos con notas y dejar la decisión al cantante.
 export function lyricGaps(words,notes,duration) {
+  words=words?.filter(w=>!w.pending);
   if(!words?.length) return [];
   const gaps=[];
   let end=0;

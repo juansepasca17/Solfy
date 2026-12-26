@@ -60,20 +60,28 @@ const phrases = [
   'Canta una frase que suba.', 'Canta una frase que baje.', 'Canta una frase que suba y vuelva.',
   'Elige una pausa en tu canción.', 'Aplica la misma idea a una frase nueva.', 'Sin mirar la letra, prueba otra frase. ¿Pudiste elegir la pausa?',
 ];
-export function breathing(day, single) {
+export function breathing(day, single, options={}) {
   if (!Number.isInteger(day) || day<1 || day>30) throw RangeError('Día inválido');
+  if(single!=null && !Object.hasOwn(cards,single)) throw RangeError('Ejercicio inválido');
   const ids = single || (day===5 ? 'ABEDA' : groups[Math.floor((day-1)/3)]);
-  const windowSec = single ? 15 : [10,12,15][(day-1)%3];
+  const windowSec = options.seconds ?? (single ? 15 : [10,12,15][(day-1)%3]);
+  const rounds = options.rounds ?? 2;
+  if(![10,12,15,20,30].includes(windowSec) || ![1,2,3].includes(rounds)) throw RangeError('Tiempo o rondas inválidos');
   return [...ids].flatMap(id=>{
     const [title, action] = cards[id];
-    const cue = id==='L' && !single ? phrases[day-19] : action;
-    const prepare = id==='A' ? 'Respira a tu ritmo.' : 'Deja salir el aire cómodamente y toma aire sin forzar.';
-    const rest = 20-windowSec;
-    return [[10,title,cue],[5,'Prepárate',prepare],[windowSec,title,cue],
-      [rest,'Recupera','Vuelve a respirar con normalidad.'],[5,'Otra vez',prepare],
-      [windowSec,title,cue],[rest,'Descansa','Respira con naturalidad. Puedes pausar antes de continuar.']];
+    const cue = id==='L' && !single ? (day<=21 ? rhyme+' ' : '')+phrases[day-19] : action;
+    const steps=[[10,title,cue]];
+    for(let i=1;i<=rounds;i++){
+      if(id==='A') steps.push([5,'A tu ritmo','Respira con naturalidad.']);
+      else steps.push([3,'Suelta el aire','Deja salir el aire sin empujar.'],
+                      [2,'Toma aire','Inhala con comodidad. Puedes pausar si necesitas más tiempo.']);
+      steps.push([windowSec,title+' · '+i+' de '+rounds,cue+' Respira cuando quieras.'],
+                 [Math.max(5,20-windowSec),i===rounds?'Descansa':'Recupera','Vuelve a respirar con normalidad. Puedes pausar antes de continuar.']);
+    }
+    return steps;
   });
 }
+
 export function dayKey(date=new Date()){
   return [date.getFullYear(),date.getMonth()+1,date.getDate()].join('-');
 }

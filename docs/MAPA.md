@@ -28,7 +28,7 @@ Generado con scripts/mapa-local.ps1. Consultar símbolos concretos en el archivo
 - app/renderer/js/calibrate.js · function click, export async function calibrate
 - app/renderer/js/calor.js · export function claveNota, export function sumarIntento, export function fallo, export function peores
 - app/renderer/js/chorus-worker.js
-- app/renderer/js/chorus.js · export function layered, export function chorusHints, function dot, function consensus
+- app/renderer/js/chorus.js · export function layered, export function simultaneous, export function chorusHints, function dot, function consensus
 - app/renderer/js/compare-take.js · function median, export function comparePitch, function draw, async function extract, export async function compareTake
 - app/renderer/js/editor.js · export class NoteEditor
 - app/renderer/js/frases.js · export function detectarFrases, export function fraseEn, export function recomendarFrase
@@ -76,6 +76,7 @@ Generado con scripts/mapa-local.ps1. Consultar símbolos concretos en el archivo
 - engine/solfy_engine/tuning.py · def estimate_offset_cents
 - scripts/bench_decoder.py · def decode_pitch, def compare
 - scripts/bench_gpu.py · def to_midi, def piano_roll, def compare, def main
+- scripts/bench_notes13.py · def extract, def infer, def measure, def transcribe_windows, def report
 - scripts/bench_pitch_batches.py · def synthetic, def centered_viterbi, def infer_cpu, def compare, def decode
 - scripts/bench_shift.py · def infer, def compare, def decode
 - scripts/eval.py · def note_midi, def load_notes, def frame_match, def roll, def norm_word

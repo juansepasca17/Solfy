@@ -5,3 +5,4 @@
 - Trabaja una función por vez. Prueba primero su módulo, luego los contratos compartidos. Devuelve solo cambios, resultados y límites relevantes.
 - Cierra cada hito antes de compactar. Sustituye docs/RELEVO.md por cinco líneas con cambio y rango, prueba, pendiente, siguiente símbolo y decisión. Mantén las métricas duraderas en eval/RESULTADOS.md.
 - No incluyas contenido personal, letras, audios, modelos ni claves en el mapa, el relevo o Git. Conserva la instalación del usuario.
+- Prioriza con Astra la revisión multimodal y las decisiones técnicas inciertas. Al quedar tareas comprobables con los atajos, avisa al usuario de que puede cambiar a un modelo más pequeño. Deja prueba y criterio de regreso en el relevo. Ver «Cuándo cambiar de modelo» en docs/CONTEXTO-REDUCIDO.md.

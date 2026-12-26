@@ -127,9 +127,9 @@ class Library {
     return path.join(this.dir(id), 'source.' + (AUDIO_EXTENSIONS.includes(extension) ? extension : 'mp3'));
   }
 
-  async importAudio(src, { lyrics = false, reference='' } = {}) {
+  async importAudio(src, { lyrics = false, reference='', repeatedNotes=false } = {}) {
     if(typeof reference!=='string' || reference.length>20000) throw Error('La letra supera los 20 000 caracteres.');
-    reference=reference.trim();
+    if(!reference.trim()) reference='';
     const extension = typeof src === 'string' && path.extname(src).toLowerCase().slice(1);
     if (!AUDIO_EXTENSIONS.includes(extension)) throw new Error('Usa MP3, M4A, Opus, Ogg, WAV o FLAC');
     const stat = await fs.promises.stat(src);
@@ -142,7 +142,7 @@ class Library {
     const dir = path.join(this.root, id);
     fs.mkdirSync(dir);
     const title = path.basename(src, path.extname(src)).slice(0, 120);
-    const song = { id, title, status: 'queued', sourceExt: extension, lyricsRequested: !!lyrics, created: new Date().toISOString() };
+    const song = { id, title, status: 'queued', sourceExt: extension, lyricsRequested: !!lyrics, repeatedNotes: repeatedNotes===true, created: new Date().toISOString() };
     try {
       await fs.promises.copyFile(src, path.join(dir, 'source.' + extension));
       if(reference) {

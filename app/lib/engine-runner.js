@@ -186,6 +186,7 @@ class EngineRunner {
     }[this.profile];
     if (threads) args.push('--threads', String(threads));
     if (device !== 'cpu') args.push('--gpu-load', this.gpuLoad);
+    if (song.repeatedNotes===true) args.push('--repeated-notes');
     if (song.lyricsRequested) args.push('--lyrics');
 
     const child = spawn(cmd, args, { cwd, env: engineEnv(models), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });

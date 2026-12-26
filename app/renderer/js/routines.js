@@ -146,7 +146,7 @@ export function routinePanel(stop){
   refresh();
   const daily=button('Empezar · 5 min',()=>{
     const day=Number(picker.value);
-    launch('Respiración · Día '+day,breathing(day),day,refresh);
+    launch('Respiración · Día '+day,breathing(day),day,()=>{refresh();showDay();});
   },true);
   daily.id='breath-start';
   const card=element('select');
@@ -155,8 +155,34 @@ export function routinePanel(stop){
   const line=element('div',null,'voc-actions');
   line.append(picker,daily);
   const free=element('div',null,'voc-actions');
-  free.append(card,button('Practicar · 1 min',()=>launch('Respiración libre',breathing(1,card.value))));
-  group.append(element('h2','Respiración'),count,element('p','21 días de control del aire y 9 de aplicación al canto. Adaptación para voz.','muted'),line,element('h3','Ejercicio libre'),free);
+  const interval=element('select'), rounds=element('select');
+  interval.setAttribute('aria-label','Segundos por ronda');
+  rounds.setAttribute('aria-label','Número de rondas');
+  for(const n of [10,12,15,20,30]) interval.add(new Option(n+' s',n));
+  for(const n of [1,2,3]) rounds.add(new Option(n+(n===1?' ronda':' rondas'),n));
+  interval.value='15';
+  rounds.value='2';
+  const build=()=>breathing(1,card.value,{seconds:Number(interval.value),rounds:Number(rounds.value)});
+  const go=button('',()=>launch('Respiración libre',build()));
+  const preview=element('p','','muted small');
+  function updateFree(){
+    const steps=build();
+    const total=steps.reduce((s,[seconds])=>s+seconds,0);
+    go.textContent='Practicar · '+Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
+    preview.textContent=steps[0][2]+' Cada ronda admite varias respiraciones.';
+  }
+  for(const select of [card,interval,rounds]) select.onchange=updateFree;
+  updateFree();
+  free.append(card,interval,rounds,go);
+  group.append(element('h2','Respiración'),count,element('p','21 días de control del aire y 9 de aplicación al canto. Adaptación para voz.','muted'),line,element('h3','Ejercicio libre'),free,preview);
+  const agenda=element('p','','muted small');
+  const showDay=()=>{
+    const steps=breathing(Number(picker.value));
+    agenda.textContent=steps.filter(step=>Object.values(cards).some(([title])=>step[1]===title)).map(step=>step[1]).join(' → ');
+  };
+  picker.addEventListener('change',showDay);
+  line.after(agenda);
+  showDay();
   const refs=element('details');
   refs.append(element('summary','Curso de Natalia Bliss · 7 clases'));
   refs.append(element('p','Opcional. Cada clase abre YouTube en línea. La guía funciona sin conexión.','muted'));

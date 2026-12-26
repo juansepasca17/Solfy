@@ -49,3 +49,10 @@ Las capturas locales de los tres juegos están en `eval/cache/juegos-76abc90f-c7
 - Layla 139–150 s. Pausa tras el primer remate, entrada alrededor de 143,4 y otra hacia 148 s. Véase eval/RESULTADOS.md. Revisión dirigida, sin cegamiento.
 - Juegos. Verificado el recordatorio de calentamiento en la prueba y corregida la captura prematura. Las dos miniaturas corresponden al juego indicado. Informe ya rotulado «Error absoluto mediano» en app.js.
 - Android. Compilación debug con nueve pruebas. El emulador API 34 tuvo una pausa de System UI al arrancar, se recuperó, importó Gitana y mostró Práctica. Sesión desechada. Pendientes el ciclo de edición táctil y exportación, dispositivo físico, pulso cantado, escucha de las rondas de juegos y validación del informe con una referencia vocal real.
+
+## Motor y escucha · segunda pasada 1.3
+
+- Se escucharon cuatro mezclas adicionales y ventanas de voz separada. Los tiempos y límites figuran en eval/RESULTADOS.md. La cura en 66,81 s es un control de reverberación útil.
+- A fuego lento, paquete de estudio. El análisis sobre notas detectó seis pares estables. A 188,86 s se oye el grupo y la candidata encontró dos alturas en 5/7 ventanas. La identidad de cada voz no está anotada. Comprobar en PC «Editar notas → Dos alturas», elegir, deshacer y exportar. Probar también una nota solista. No equivale a separar dos pistas.
+- Capturas de respiración y pulso revisadas. La pausa y el paso siguiente funcionan. La prueba sintética del pulso acertó 3/3 entradas y respetó la pausa. Pendientes el uso físico con auriculares y la comparación ciega con cantantes distintos.
+- Para la próxima revisión agrupar solo material nuevo. Priorizar un pasaje con dos voces anotadas, un solo instrumental y un melisma. No atribuir decisiones de fisiología a la grabación.

@@ -102,6 +102,14 @@ export class NoteEditor {
     this._changed();
   }
 
+  choosePitch(idx,pitch){
+    const ns=this.h.getNotes();
+    if(!this.active || !ns[idx] || !Number.isInteger(pitch) || pitch<0 || pitch>127 || ns[idx].pitch===pitch) return;
+    this._snapshot();
+    this.h.setNotes(ns.map((n,i)=>i===idx?{...n,pitch}:n),this.h.getLyrics());
+    this._changed();
+  }
+
   addAtCursor(){
     if(!this.active) return false;
     const ns=this.h.getNotes().slice(), lyrics=this.h.getLyrics().slice();

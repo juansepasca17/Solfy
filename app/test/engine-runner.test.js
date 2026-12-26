@@ -126,3 +126,17 @@ test('configura CPU y GPU de forma independiente para el próximo archivo', asyn
   children[1].emit('close', 1);
   await second;
 });
+
+test('la detección de repeticiones solo se activa al pedirla para esa canción',async()=>{
+  const {runner,children}=fixture(undefined,[{id:'guia',title:'guia',repeatedNotes:true}]);
+  runner.enqueue('guia');
+  assert.ok(children[0].args.includes('--repeated-notes'));
+  const control=fixture();
+  control.runner.enqueue('base');
+  assert.ok(!control.children[0].args.includes('--repeated-notes'));
+  for(const [job,child] of [[runner.current,children[0]],[control.runner.current,control.children[0]]]){
+    child.emit('error', new Error('fixture'));
+    child.emit('close',1);
+    await job.closed;
+  }
+});

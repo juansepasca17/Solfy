@@ -282,3 +282,39 @@ Reproducción local con `node app/scripts/medir-letra.mjs paquete.solfy [letra.t
 | Hotel California revisada | 342 | 0 | 60 / 63 / 157 / 165 | 2 / 2 / 16 / 18 → 0 en todos |
 
 El reloj incluye también las palabras asociadas a barras. Una palabra sin barra puede compartir el tono de otra. Los recuentos son de asignación, no garantizan legibilidad ni sincronía. Las 60 de Layla son dos bloques repetidos sin suficiente respaldo. Se conservan para revisión. La comprobación en Electron con SOLFY_SMOKE_TEXT y SOLFY_SMOKE_TIME=143.2 pegó el texto, guardó, exportó, reimportó y reabrió la canción. Coincidieron el texto del área de entrada y el recuperado. Se comprobó el resaltado a 02:23. La primera captura mostraba una frase adelantada. Tras permitir saltos de estrofa completa, el resaltado corresponde a la entrada oída. Falta medir inicios con anotaciones independientes. No se modificó el detector de altura y no se atribuye una mejora de F1 a esta prueba.
+
+## 1.3 · Reataques, pulso y evidencia de voz
+
+**Decisión.** Mantener el motor anterior por defecto. En Biblioteca, «Repeticiones y pulso (experimental)» solo afecta a nuevos audios en PC. La opción busca valles de energía dentro de notas largas, descarta oscilaciones periódicas y colas débiles y ajusta entradas hasta 51 ms solo ante pulso concentrado. El texto pegado no crea notas. La variante que usa inicios de Whisper queda en el banco.
+
+Reproducción local desde la raíz con el Python del motor. Ejecutar `scripts/bench_notes13.py --extract --words` y después `scripts/bench_notes13.py --extract --extra`. Omitir --extract si ya existen las curvas. DirectML, CREPE por lotes con centrado determinista, Whisper turbo local. No iniciar dos procesos GPU a la vez. Cambiar de modelo o corpus exige una caché nueva. No subir muestras, textos ni caché.
+
+CSD, ocho grabaciones de una cantante en inglés y coreano. Promedio de las métricas por fragmento, emparejamiento uno a uno con mir_eval, inicio ±50 ms y altura ±50 cents sin exigir final. Cada fila usa exactamente el mismo audio en sus variantes. La columna base incluye corrección de afinación. El histórico de 53,06 % se reprodujo sin esa corrección. La prueba compara la segmentación con alturas fijadas, no separación de mezcla.
+
+| Tramo por archivo | Notas | Base F1 | Energía F1 | Energía + Whisper F1 | Energía + pulso P / R / F1 |
+|---|---:|---:|---:|---:|---:|
+| 0–16 s, desarrollo | 242 | 53,70 | 60,05 | 60,26 | 64,29 / 62,17 / 62,74 |
+| 24–56 s, primera reserva | 464 | 51,15 | 56,85 | 57,13 | 60,62 / 60,77 / 60,45 |
+| 16–24 s, segunda reserva | 131 | 50,05 | 59,88 | — | 63,19 / 61,55 / 62,08 |
+| 56–88 s o fin de archivo, segunda reserva | 252 | 54,17 | 58,61 | — | 61,02 / 59,49 / 59,70 |
+
+Los 16 fragmentos adicionales promedian 52,11 → 60,89 (+8,78 puntos a partir de las filas redondeadas). En total pasaron de 178 a 219 aciertos, con 349 y 397 predicciones respectivamente. Por ello hay 7 falsos positivos más aunque sube la precisión. Un tramo solo tiene tres notas. No generalizar a cantantes nuevos. La reserva inicial se consultó antes de proponer el pulso. La segunda se midió después de fijar el algoritmo. Tras añadir el veto de eco se repitió el banco sin cambio en estos resultados. Faltan una reserva externa y la evaluación ciega.
+
+En 24–56 s las repeticiones acertadas pasan de 37/154 a 80/154. El apoyo de Whisper sin pulso solo suma 0,28 puntos frente a energía y empeora dos fragmentos. Este ensayo usa inicios de palabra automáticos, no evalúa el beneficio de una letra correcta aportada por el usuario.
+
+### Diagnóstico para un salto mayor
+
+Antes del ajuste al pulso, con 464 notas, se obtuvieron 271 pares a 50 ms, 360 a 100 ms y 379 a 150 ms sin variar la altura. Con 50 ms y 150 cents se obtuvieron 297. Son análisis de sensibilidad. Mantener ±50 ms y ±50 cents para aprobar. Priorizar un estimador de ataques que distinga consonante, vocal, transición y eco, contrastando el pulso del acompañamiento con el de la voz. Medir expresividad y síncopa por separado. Comparar el alineamiento fonético local con Whisper y reglas, sin imponer una sílaba por nota. Para dúos, evaluar varias curvas simultáneas con seguimiento por continuidad y opción de abstenerse. Replantear el separador solo si el mismo detector gana claramente sobre voz limpia frente al stem.
+
+### Controles de mezcla aportados por el usuario
+
+Escucha dirigida de cuatro extractos de 20 s antes de consultar las guías. Control aproximado sobre la curva guardada a 20 ms y voz OGG, distinto del banco de 10 ms. En 14 huecos marcados a oído se contaron inicios, no notas de referencia. No usar estos recuentos como F1.
+
+| Inicio en la fuente | Notas base → candidata | Entradas en huecos base → candidata | Observación |
+|---|---:|---:|---|
+| A fuego lento en vivo 95 s | 61 → 65 | 4 → 5 | A 112,31 s hay una reentrada junto al límite. La etiqueta de silencio es dudosa. |
+| Juanes y Mon Laferte 85 s | 60 → 63 | 1 → 1 | Hay intervenciones habladas y turnos cortos. No asumir coro. |
+| La cura 65 s | 56 → 59 | 3 → 3 | A 66,81 s se oye una cola vocal. El veto quitó un corte adicional. |
+| Mr. Roboto 95 s | 42 → 43 | 1 → 1 | Comprobar la articulación próxima a 113,25 s. |
+
+No se cumplió la reducción de falsos positivos instrumentales. En Gitana siguen apareciendo notas de instrumento entre 30 y 34 s. Las cuatro extracciones terminaron. En La cura, DirectML informó 887A0006 con otra inferencia simultánea y pasó a CPU (179,1 s, pico 2143 MiB). La concurrencia es una hipótesis, no una causa comprobada. Repetir en serie antes de comparar rendimiento. La comprobación de estos extractos no reemplaza las 30 comparaciones ciegas ni una anotación humana de tiempos.

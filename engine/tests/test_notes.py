@@ -159,3 +159,56 @@ def test_vocal_onsets_ignores_silence_and_steady_voice():
     assert len(vocal_onsets(np.full(200, -20.0), 0.01)) == 0
     assert len(vocal_onsets(np.full(200, -90.0), 0.01)) == 0
     assert len(vocal_onsets(np.array([]), 0.01)) == 0
+
+
+def test_repeated_attack_needs_acoustic_evidence_and_keeps_pitch():
+    from solfy_engine.notes import rearticulate
+
+    ns = [Note(60, 0.0, 1.2)]
+    t = np.arange(120) * HOP
+    flat = np.full_like(t, -10.0)
+    assert rearticulate(ns, flat, HOP, [0.4, 0.8]) == ns
+    assert rearticulate(ns, np.full_like(t, np.nan), HOP) == ns
+    valley = flat - 12*np.exp(-((t-0.50)/0.04)**2)
+    out = rearticulate(ns, valley, HOP)
+    assert len(out) == 2 and [n.pitch for n in out] == [60, 60]
+    assert abs(out[0].end - 0.56) < 1e-6
+    assert out[0].end == out[1].start and out[1].end == 1.2
+    assert rearticulate([Note(60, 0.50, 1.0)], valley, HOP) == [Note(60, 0.50, 1.0)]
+
+
+def test_repeated_attack_protects_regular_tremolo_and_rejects_weak_valleys():
+    from solfy_engine.notes import rearticulate
+
+    ns = [Note(69, 0.0, 1.2)]
+    t = np.arange(120) * HOP
+    assert rearticulate(ns, -10+4*np.sin(2*np.pi*5*t), HOP) == ns
+    soft = -10-3.5*np.exp(-((t-0.50)/0.04)**2)
+    assert rearticulate(ns, soft, HOP) == ns
+    assert len(rearticulate(ns, soft, HOP, [0.55])) == 2
+    assert rearticulate([], soft, HOP, [0.55]) == []
+
+
+def test_refine_attacks_respects_timing_bounds_and_short_ornaments():
+    from solfy_engine.notes import refine_attacks
+
+    starts = [i*0.4 + (0.055 if i==7 else 0.) for i in range(24)]
+    notes = [Note(60+i%3, t, starts[i+1] if i+1<len(starts) else t+.3) for i,t in enumerate(starts)]
+    notes[10] = Note(63,4.,4.09)
+    result = refine_attacks(notes)
+    assert [n.pitch for n in result] == [n.pitch for n in notes]
+    assert result[10] == notes[10]
+    assert abs(result[7].start-2.8) < abs(starts[7]-2.8)
+    assert all(abs(n.start-o.start)<=.051001 and n.dur>=.08 for n,o in zip(result,notes))
+    assert all(a.end<=b.start for a,b in zip(result,result[1:]))
+    assert refine_attacks(notes[:8]) == notes[:8]
+    assert refine_attacks([]) == []
+
+
+def test_echo_after_strong_phrase_is_not_an_attack():
+    from solfy_engine.notes import rearticulate
+
+    ns = [Note(60, 0, 1.2)]
+    t = np.arange(120) * HOP
+    db = np.where(t < 0.45, -4, -34) - 12*np.exp(-((t-0.6)/0.035)**2)
+    assert rearticulate(ns, db, HOP, [0.66]) == ns

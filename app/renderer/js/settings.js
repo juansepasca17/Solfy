@@ -31,6 +31,7 @@ const DEFAULTS = {
   shiftTrack: true, // al transponer, cambiar también el tono real del instrumental
   scoreView: 'roll', // 'roll' | 'score' | 'both'
   scoreSolfege: true, // nombres Do-Re-Mi bajo las notas de la partitura
+  repeatedNotes: false,
   device: 'auto', // procesamiento de canciones: 'auto' | 'cpu' | 'gpu'
   processProfile: 'medium',
   gpuLoad: 'medium',

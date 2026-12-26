@@ -256,6 +256,9 @@ function importedToast(r) {
   else toast('Canción agregada. Se está procesando…');
 }
 
+const repeated=$('#opt-repeated');
+repeated.checked=settings.repeatedNotes===true;
+repeated.onchange=()=>{settings.repeatedNotes=repeated.checked;};
 const askReference=$('#ask-reference');
 askReference.checked=settings.askReference!==false;
 askReference.onchange=()=>{settings.askReference=askReference.checked;};
@@ -272,7 +275,7 @@ function referenceOptions(title,lyrics) {
   dialog.returnValue='';
   return new Promise(resolve=>{
     dialog.onclose=()=>{
-      resolve(dialog.returnValue==='start'?{lyrics,reference:field.value.trim()}:null);
+      resolve(dialog.returnValue==='start'?{lyrics,reference:field.value,repeatedNotes:repeated.checked}:null);
       field.value='';
     };
     dialog.showModal();
@@ -283,7 +286,7 @@ function referenceOptions(title,lyrics) {
 $('#btn-import').addEventListener('click', async () => {
   try {
     const lyrics=$('#opt-lyrics').checked;
-    const added = await window.solfy.library.pick({ lyrics,ask:platform.canProcess && askReference.checked });
+    const added = await window.solfy.library.pick({ lyrics,repeatedNotes:repeated.checked,ask:platform.canProcess && askReference.checked });
     for(let item of added) {
       if(item.kind==='pending') {
         const opts=await referenceOptions(item.title,lyrics);
@@ -357,7 +360,7 @@ drop.addEventListener('drop', async (e) => {
     try {
       const lyrics=$('#opt-lyrics').checked;
       const ask=platform.canProcess && files.length===1 && askReference.checked && /\.(mp3|m4a|opus|ogg|wav|flac)$/i.test(f.name);
-      const opts=ask?await referenceOptions(f.name.replace(/\.[^.]+$/,''),lyrics):{lyrics};
+      const opts=ask?await referenceOptions(f.name.replace(/\.[^.]+$/,''),lyrics):{lyrics,repeatedNotes:repeated.checked};
       if(opts) importedToast(await window.solfy.library.importFile(f,opts));
     } catch (err) {
       toast(err.message);

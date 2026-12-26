@@ -1,7 +1,7 @@
 // Ventana Hann de 128 ms a 8 kHz. FFT radix 2 sin dependencias externas.
 const N=1024, hann=Float64Array.from({length:N},(_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/N));
 const rev=Array.from({length:N},(_,i)=>parseInt(i.toString(2).padStart(10,'0').split('').reverse().join(''),2));
-export function layered(samples,offset=0,feature=null) {
+export function layered(samples,offset=0,feature=null,pairs=null) {
   const x=new Float64Array(N),y=new Float64Array(N);
   for(let i=0;i<N;i++) x[rev[i]]=samples[offset+i]*hann[i];
   for(let size=2;size<=N;size*=2) {
@@ -47,9 +47,34 @@ export function layered(samples,offset=0,feature=null) {
     if(ratio<1.10 || ratio>1.89) continue;
     const independent=(one,other)=>one.series.filter(p=>Math.abs(p.bin-Math.round(p.bin/other.f)*other.f)>Math.max(2.5,p.bin*0.022));
     const left=independent(a,b),right=independent(b,a);
-    if([left,right].every(ps=>ps.length>=2 && ps.some(p=>p.v>=max*0.24))) return true;
+    if([left,right].every(ps=>ps.length>=2 && ps.some(p=>p.v>=max*0.24))){
+      if(!pairs) return true;
+      const strength=ps=>ps.reduce((sum,p)=>sum+p.v/max,0);
+      pairs.push({bins:[a.f,b.f],weight:Math.min(strength(left),strength(right))});
+    }
   }
-  return false;
+  return !!pairs?.length;
+}
+
+// Dos series armónicas simultáneas. El apoyo temporal no identifica personas.
+export function simultaneous(samples,start,end,offsetCents=0){
+  const first=Math.ceil(start*8000), last=Math.min(samples.length,Math.floor(end*8000))-N;
+  if(first<0 || last-first<480) return null;
+  const frames=Math.min(40,1+Math.floor((last-first)/240));
+  const counts=new Map();
+  for(let i=0;i<frames;i++){
+    const pairs=[];
+    layered(samples,first+Math.round((last-first)*i/(frames-1)),null,pairs);
+    if(!pairs.length) continue;
+    const best=pairs.reduce((a,b)=>a.weight>b.weight?a:b);
+    const pitches=best.bins.map(bin=>Math.round(69+12*Math.log2(bin*8000/N/440)-offsetCents/100));
+    const key=pitches.join(',');
+    const result=counts.get(key)||{pitches,hits:0,frames};
+    result.hits++;
+    counts.set(key,result);
+  }
+  const best=[...counts.values()].sort((a,b)=>b.hits-a.hits)[0];
+  return best && best.hits>=3 && best.hits/frames>=0.45 ? best : null;
 }
 
 // Huella de 60 bandas cada 50 ms. Buscar la misma respuesta en distintos
