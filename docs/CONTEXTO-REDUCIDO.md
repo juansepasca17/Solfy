@@ -12,10 +12,10 @@ Elige una fila. Lee solo el primer archivo pertinente. La flecha indica qué seg
 
 | Rama | Entrada → dependencia | Verificación | Cierre |
 |---|---|---|---|
-| letra | JS/letra.js alinearLetra → JS/silabas.js letraPorNota | reloj.test.mjs, letra.test.mjs, silabas.test.mjs | Layla 143,76 s, 4 modos. Contar pendientes y pérdidas. |
+| letra | JS/letra.js alinearLetra → JS/silabas.js letraPorNota | reloj.test.mjs, letra.test.mjs, silabas.test.mjs, medir-letra.mjs | Layla 143,76 s, 4 modos. Contar pendientes y pérdidas. |
 | pantalla | JS/practice.js _lyricClock → app/renderer/index.html #lyric-clock | humo LYRIC_UI y REVIEW | Pegar, guardar, reabrir, comprobar línea y deshacer. |
 | paquetes | LIB/package.js sanitizeJsonFile → LIB/library.js saveLyrics | package.test.js | Original idéntico, borrador privado, paquete antiguo válido. |
-| editor | JS/editor.js _down y _move → JS/practice.js _setNotes | humo de edición y silabas.test.mjs | Bordes, alta, borrado, límites, deshacer, reabrir. |
+| editor | JS/editor.js _down y _move → JS/practice.js _setNotes | editor.test.mjs y silabas.test.mjs | Bordes, alta, borrado, límites, deshacer, reabrir. |
 | voces | JS/roles.js selectVoice → JS/chorus.js | chorus.test.mjs, humo CHORUS | Separar alternancia y simultaneidad. Revisar coros a oído. |
 | midi | LIB/midi.js → app/main.js | midi.test.js y exportación | Reimportar y contar notas ajenas a la voz elegida. |
 | motor | PY/cli.py _run → PY/pitch.py o PY/notes.py | test_pitch.py, test_notes.py, scripts/eval.py | Comparar F1 ±50 ms y ±50 cents con y sin letra. |
@@ -49,5 +49,6 @@ Elige una fila. Lee solo el primer archivo pertinente. La flecha indica qué seg
 
 - Si la tabla basta, omite el mapa. Si falta una ruta, `./scripts/foco.ps1 mapa silabas.js` filtra docs/MAPA.md. Genera el índice local sin LLM con `./scripts/mapa-local.ps1` solo al cambiar la estructura. Objetivo de 200 líneas o menos.
 - Para una línea conocida usa `./scripts/foco.ps1 bloque app/renderer/js/letra.js -Desde 81 -Cantidad 12`. Para varias coincidencias usa `buscar` con ruta y literal. No pegues minificados, binarios, audios ni letras en el relevo.
+- Para los cuatro modos de letra ejecuta `node app/scripts/medir-letra.mjs ruta.solfy [texto.txt]`. Sin TXT mide la letra guardada. Devuelve totales, pendientes y palabras por canal. Falla con etiquetas de cuatro elementos o sin palabras.
 - Si repites un diagnóstico, crea una prueba o script local parametrizado. Añade aquí el comando, entrada, salida esperada y prueba negativa. Conserva errores con código distinto de cero y limita el texto devuelto.
 - Al retomar, verifica que una consulta y uno o dos rangos basten. Si falla, corrige la fila o el relevo. El mapa orienta y el símbolo actual manda. No atribuyas un porcentaje de ahorro sin medirlo.

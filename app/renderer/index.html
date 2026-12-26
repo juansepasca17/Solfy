@@ -61,6 +61,7 @@
     <div class="stage" id="stage" data-view="roll">
       <div id="score" class="score" aria-label="Partitura"></div>
       <canvas id="roll"></canvas>
+      <div id="lyric-clock" hidden><span></span><strong></strong><span></span></div>
       <div class="hud">
         <div id="hud-note" class="hud-note">–</div>
         <div id="hud-label" class="hud-label">Escucha</div>
@@ -74,6 +75,11 @@
         <span class="muted">Selecciona una barra · ↑/↓ semitono · Doble clic para editar letra</span>
         <span class="spacer"></span>
         <span class="ed-touch" role="group" aria-label="Editar la nota seleccionada">
+          <details class="ed-time"><summary class="btn mini">Duración ▾</summary>
+            <div><button class="btn mini" id="ed-add">Añadir o dividir aquí</button>
+              <span>Inicio</span><button class="btn mini" data-edge="start" data-delta="-0.05">−50 ms</button><button class="btn mini" data-edge="start" data-delta="0.05">+50 ms</button>
+              <span>Fin</span><button class="btn mini" data-edge="end" data-delta="-0.05">−50 ms</button><button class="btn mini" data-edge="end" data-delta="0.05">+50 ms</button>
+            </div></details>
           <button class="btn mini" id="ed-lyric">Editar letra</button>
           <button class="btn mini" data-ed-key="ArrowUp" title="Subir un semitono (↑)">▲</button>
           <button class="btn mini" data-ed-key="ArrowDown" title="Bajar un semitono (↓)">▼</button>
@@ -266,6 +272,7 @@
       <input id="lyrics-file" type="file" accept=".txt,.lrc" hidden>
       <button class="btn" id="lyrics-import">Abrir TXT o LRC</button>
       <button class="btn" data-platform="process" id="lyrics-draft">Guardar sin sincronizar</button>
+      <button class="btn" hidden id="lyrics-source">Ver texto original</button>
       <button class="btn" hidden id="lyrics-recover">Abrir borrador</button>
       <button class="btn" id="lyrics-review" hidden></button>
       <button class="btn" id="lyrics-undo" hidden>Deshacer último cambio</button>

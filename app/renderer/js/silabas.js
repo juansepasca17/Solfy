@@ -83,7 +83,7 @@ function unirSilabas(ws) {
 export function letraPorNota(notes, words, porPalabra = false, owners = null) {
   const out = new Array(notes.length).fill('');
   if (!words || !words.length || !notes.length) return out;
-  let ws = [...words].sort((a, b) => a.start - b.start);
+  let ws = words.filter(w=>!w.pending).sort((a, b) => a.start - b.start);
   if (owners) ws = ws.map(w=>({...w,parts:[w]}));
   if (porPalabra) ws = unirSilabas(ws);
   let ni = 0;
@@ -99,36 +99,25 @@ export function letraPorNota(notes, words, porPalabra = false, owners = null) {
       const ov = Math.min(n.end, fin) - Math.max(n.start, w.start);
       if (ov > 0 && (n.start >= w.start - 0.15 || idx.length === 0)) idx.push(j);
     }
-    if (!idx.length) {
-      // sin solape: la nota más cercana
-      let best = -1;
-      let bd = 0.5;
-      notes.forEach((n, j) => {
-        const d = Math.abs(n.start - w.start);
-        if (d < bd) { bd = d; best = j; }
-      });
-      if (best >= 0) {
-        out[best] = out[best] ? `${out[best]} ${w.word}` : w.word;
-        if (owners) owners[best].push(...w.parts);
-      }
-      continue;
-    }
+    if (!idx.length) continue;
     const libres = idx.filter((j) => !out[j]);
+    // Las demás palabras conservan su propio reloj y nunca son propiedad de esta barra.
+    if (!libres.length) continue;
     // por palabra (como antes): la palabra entera en su primera nota
-    const destino = porPalabra ? [libres.length ? libres[0] : idx[0]] : libres.length ? libres : [idx[0]];
+    const destino = porPalabra ? [libres[0]] : libres;
     const sil = destino.length > 1 ? silabas(w.word) : [w.word];
     if (owners) for (const j of destino.slice(0,sil.length)) owners[j].push(...w.parts);
     if (sil.length <= destino.length) {
       sil.forEach((s, q) => {
         const j = destino[q];
         const guion = q < sil.length - 1 ? '-' : '';
-        out[j] = out[j] ? `${out[j]} ${s}${guion}` : `${s}${guion}`;
+        out[j] = `${s}${guion}`;
       });
     } else {
       // más sílabas que notas: las que sobran van juntas en la última nota
       destino.forEach((j, q) => {
         const parte = q < destino.length - 1 ? `${sil[q]}-` : sil.slice(q).join('');
-        out[j] = out[j] ? `${out[j]} ${parte}` : parte;
+        out[j] = parte;
       });
     }
   }

@@ -52,7 +52,7 @@
       retry: function () { return Promise.resolve(false); },
       remove: function (id) { return sync('borrar', id); },
       rename: function (id, t) { return sync('renombrar', id, String(t)); },
-      exportMidi: function (id, mode) { return async('exportarMidi', id, mode); },
+      exportMidi: function (id, mode, notes) { return async('exportarMidi', id, mode, notes ? JSON.stringify(notes) : ''); },
       exportPackage: function (id) { return async('exportarPaquete', id); },
       exportAllPackages: function () { return window.solfy.backup.export().then(function (r) { return r && { count: r.songs, dir: 'el respaldo' }; }); },
       exportMusicXml: function (id, mode, xml) { return async('exportarMusicXml', id, mode, xml); },
@@ -78,7 +78,7 @@
       save: function (id, mode, notes) { return sync('guardarNotas', id, mode, JSON.stringify(notes)); },
       restore: function (id, mode) { return sync('restaurarNotas', id, mode); },
     },
-    lyrics: { save: function (id, words) { return sync('guardarLetra', id, JSON.stringify(words)); } },
+    lyrics: { save: function (id, words, text) { return sync('guardarLetra', id, JSON.stringify(words), JSON.stringify({text})); } },
     scores: {
       add: function (e) { return sync('agregarPuntaje', JSON.stringify(e)); },
       list: function () { return sync('puntajes'); },

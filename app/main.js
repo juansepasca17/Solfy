@@ -196,17 +196,19 @@ function registerIpc() {
     return library.update(id, { title: clean });
   });
 
-  handle('library:exportMidi', async (id, mode) => {
+  handle('library:exportMidi', async (id, mode, selection) => {
     const song = library.song(id);
     const src = library.midiPath(id, mode);
-    const safe = safeName(song.title || 'melodia');
+    const bytes=selection==null ? null : library.selectedMidi(id,selection);
+    const safe = safeName(song.title || 'melodia')+(bytes?' (selección)':'');
     const r = await dialog.showSaveDialog(win, {
       title: 'Guardar MIDI',
       defaultPath: `${safe}${mode === 'learning' ? ' (aprendizaje)' : ''}.mid`,
       filters: [{ name: 'MIDI', extensions: ['mid'] }],
     });
     if (r.canceled || !r.filePath) return false;
-    fs.copyFileSync(src, r.filePath);
+    if(bytes) await fs.promises.writeFile(r.filePath,bytes);
+    else fs.copyFileSync(src, r.filePath);
     return true;
   });
 
@@ -241,7 +243,7 @@ function registerIpc() {
 
   handle('notes:save', (id, mode, notes) => library.saveNotes(id, mode, notes));
   handle('notes:restore', (id, mode) => library.restoreNotes(id, mode));
-  handle('lyrics:save', (id, words) => library.saveLyrics(id, words));
+  handle('lyrics:save', (id, words, source) => library.saveLyrics(id, words, source));
   handle('lyrics:draft', (id, text) => library.saveLyricDraft(id, text));
   handle('lyrics:search', (query) => shell.openExternal(lyricsSearchUrl(query)));
   handle('lesson:open', (number) => {

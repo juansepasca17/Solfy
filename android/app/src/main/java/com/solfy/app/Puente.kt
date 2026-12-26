@@ -38,7 +38,7 @@ class Puente(private val actividad: MainActivity, private val web: WebView, priv
     @JavascriptInterface fun renombrar(id: String, titulo: String): String = responder { bib.renombrar(id, titulo) }
     @JavascriptInterface fun guardarNotas(id: String, modo: String, json: String): String = responder { bib.guardarNotas(id, modo, JSONArray(json)) }
     @JavascriptInterface fun restaurarNotas(id: String, modo: String): String = responder { bib.restaurarNotas(id, modo) }
-    @JavascriptInterface fun guardarLetra(id: String, json: String): String = responder { bib.guardarLetra(id, JSONArray(json)) }
+    @JavascriptInterface fun guardarLetra(id: String, json: String, source: String): String = responder { bib.guardarLetra(id, JSONArray(json), JSONObject(source)) }
     @JavascriptInterface fun puntajes(): String = responder { bib.puntajes() }
     @JavascriptInterface fun agregarPuntaje(json: String): String = responder { bib.agregarPuntaje(JSONObject(json)) }
 
@@ -83,12 +83,14 @@ class Puente(private val actividad: MainActivity, private val web: WebView, priv
     }
 
     @JavascriptInterface
-    fun exportarMidi(id: Int, songId: String, modo: String) {
+    fun exportarMidi(id: Int, songId: String, modo: String, seleccion: String) {
         val nombre = "${nombreSeguro(songId)}${if (modo == "learning") " (aprendizaje)" else ""}.mid"
         actividad.crearDocumento(nombre, "audio/midi") { uri ->
             diferido(id) {
                 if (uri == null) return@diferido false
-                actividad.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bib.rutaMidi(songId, modo).readBytes()) }
+                val bytes = if (seleccion.isEmpty()) bib.rutaMidi(songId, modo).readBytes()
+                    else bib.midiSeleccion(songId, JSONArray(seleccion))
+                actividad.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
                 true
             }
         }

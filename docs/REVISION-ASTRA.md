@@ -40,3 +40,12 @@ Para completar la rutina de Vocalia, preparar tres entregas de contenido.
 Para cada sesión apuntar los hallazgos en esta nota. Si aparece un caso visual que dependa de una revisión perceptiva, incluir la captura o video local y el comportamiento que se quiere decidir. Volver a Sol con los cambios concretos priorizados.
 
 Las capturas locales de los tres juegos están en `eval/cache/juegos-76abc90f-c78c-4e68-a813-16643cc5b47b`. Sirven para revisar si las instrucciones y los botones dejan claro qué hacer antes de pasar a la prueba de escucha.
+
+## Nueva verificación para 1.3
+
+- Escucha de voces aisladas de paquetes locales. En Gitana 30–40 s se oye un instrumento y después casi silencio. Cuatro falsas notas entre 30,41 y 33,85 s. Conservar como control negativo. Existe exclusión manual por tramos, sin clasificador instrumental acreditado.
+- A fuego lento 151–163 s. Se distingue el coro hacia 153,4 y el solista hacia 158,5 s. En aprendizaje una barra abarca 158,105–159,103 s. Los cortes por tiempo deben dividirla. No se infiere separación de voces simultáneas.
+- Botas 56–63 s. Vocal oscilante, pausa y nueva entrada. El paquete ya reúne en aprendizaje la oscilación de 57,52–59,77 s. Conservar los matices en normal.
+- Layla 139–150 s. Pausa tras el primer remate, entrada alrededor de 143,4 y otra hacia 148 s. Véase eval/RESULTADOS.md. Revisión dirigida, sin cegamiento.
+- Juegos. Verificado el recordatorio de calentamiento en la prueba y corregida la captura prematura. Las dos miniaturas corresponden al juego indicado. Informe ya rotulado «Error absoluto mediano» en app.js.
+- Android. Compilación debug con nueve pruebas. El emulador API 34 tuvo una pausa de System UI al arrancar, se recuperó, importó Gitana y mostró Práctica. Sesión desechada. Pendientes el ciclo de edición táctil y exportación, dispositivo físico, pulso cantado, escucha de las rondas de juegos y validación del informe con una referencia vocal real.

@@ -84,6 +84,7 @@ function sanitizeWords(words) {
       const end = Number(w.end);
       if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start) throw new Error('Tiempo inválido');
       return { word: w.word.trim().slice(0, 60), start, end,
+        ...(w.pending === true ? { pending:true } : {}),
         ...(w.lineStart === true ? { lineStart: true } : {}) };
     });
 }
@@ -175,6 +176,7 @@ class Library {
       pitchCurve: readJson(path.join(dir, 'pitch_curve.json'), null),
       lyrics: readJson(path.join(dir, 'lyrics.json'), null),
       originalLyrics: readJson(path.join(dir, 'lyrics.orig.json'), null),
+      lyricSource: readJson(path.join(dir,'lyrics-source.json'),null)?.text ?? null,
       lyricDraft: readJson(path.join(dir, 'lyrics-draft.json'), ''),
       // qué audios trae (un .mid importado no trae ninguno; un paquete puede venir sin voz)
       media: {
@@ -191,6 +193,13 @@ class Library {
   mediaPath(id, file) {
     if (!MEDIA_FILES.has(file)) return null;
     return path.join(this.dir(id), file);
+  }
+
+  selectedMidi(id, notes) {
+    const meta=readJson(path.join(this.dir(id),'meta.json'),{});
+    const clean=sanitizeNotes(notes);
+    if(!clean.length) throw Error('La selección no tiene notas.');
+    return buildMidi(clean,{title:this.song(id)?.title||'Solfy',tuningCents:meta.tuning_offset_cents||0});
   }
 
   async writeMidis(id) {
@@ -247,13 +256,19 @@ class Library {
     const words=lrc?leerLrc(text,duration):alinearLetra(text,rec,duration,report,notes);
     const count=report.reduce((n,r)=>n+r.anchors,0);
     if(!words.length || (!lrc && count<words.length*.5)) return 'Faltan coincidencias con la voz. '+review;
-    this.saveLyrics(id,words);
+    this.saveLyrics(id,words,text);
     return report.some(r=>r.anchors*2<r.words)?'Letra sincronizada con algunas líneas estimadas. Revisa en Pegar letra.':null;
   }
 
-  saveLyrics(id, words) {
+  saveLyrics(id, words, source) {
     const dir = this.dir(id);
     const clean = sanitizeWords(words);
+    const original = path.join(dir,'lyrics-source.json');
+    if (source === null) fs.rmSync(original,{force:true});
+    else if (source !== undefined) {
+      if (typeof source !== 'string' || source.length > 20000) throw Error('Texto original inválido');
+      writeJson(original,{text:source});
+    }
     const backup = path.join(dir, 'lyrics.orig.json');
     if (!fs.existsSync(backup) && fs.existsSync(path.join(dir, 'lyrics.json'))) fs.copyFileSync(path.join(dir, 'lyrics.json'), backup);
     writeJson(path.join(dir, 'lyrics.json'), clean);

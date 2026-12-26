@@ -83,6 +83,29 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null, n
   const rec = (reconocidas || []).filter((w) => normalizar(w.word)).sort((a, b) => a.start - b.start);
   if (!ref.length) return [];
   if (!rec.length) return [];
+  // Las copias completas de un estribillo pueden faltar en directo.
+  // Permitir un salto de bloque evita casar palabras sueltas de dos copias.
+  const blocks = new Map();
+  const rows = texto.split(/\r?\n/).map(l=>palabrasDe(l).map(normalizar)).filter(l=>l.length);
+  let endRow=0, nextRow=0;
+  for(let r=0;r<rows.length;r++){
+    endRow+=rows[r].length;
+    if(r<nextRow) continue;
+    for(let size=1;size<=12 && r+1>=size && r+size<rows.length;size++){
+      if(r+1-size<nextRow) break;
+      const a=rows.slice(r+1-size,r+1).flat();
+      if(a.length<8 || a.join(' ')!==rows.slice(r+1,r+1+size).flat().join(' ')) continue;
+      blocks.set(endRow,a.length);
+      nextRow=r+1;
+      let end=endRow;
+      while(nextRow+size<=rows.length && rows.slice(nextRow,nextRow+size).flat().join(' ')===a.join(' ')){
+        end+=a.length;
+        blocks.set(end,a.length);
+        nextRow+=size;
+      }
+      break;
+    }
+  }
   const R = ref.map(normalizar);
   const H = rec.map((w) => normalizar(w.word));
   const m = R.length;
@@ -96,9 +119,12 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null, n
   let prev = new Float64Array(n + 1);
   let cur = new Float64Array(n + 1);
   const fila = new Uint32Array(H.reduce((max, w) => Math.max(max, w.length), 0) + 1);
+  const checkpoints=new Map();
+  const starts=new Set([...blocks].map(([end,len])=>end-len));
   const back = Array.from({ length: m + 1 }, () => new Uint8Array(n + 1));
   for (let j = 1; j <= n; j++) { prev[j] = j * SALTO; back[0][j] = 2; }
   for (let i = 1; i <= m; i++) {
+    if(starts.has(i-1)) checkpoints.set(i-1,prev.slice());
     cur[0] = i * SALTO;
     back[i][0] = 1;
     for (let j = 1; j <= n; j++) {
@@ -110,11 +136,27 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null, n
       else if (up <= left) { cur[j] = up; back[i][j] = 1; }
       else { cur[j] = left; back[i][j] = 2; }
     }
+    const len=blocks.get(i);
+    if(len){
+      const prior=checkpoints.get(i-len);
+      for(let j=0;j<=n;j++){
+        const skip=prior[j]+len*0.18;
+        if(skip<cur[j]) { cur[j]=skip; back[i][j]=3; }
+      }
+      checkpoints.delete(i-len);
+    }
     [prev, cur] = [cur, prev];
   }
+  const skipped=new Set();
   const match = new Array(m).fill(-1);
   for (let i = m, j = n; i > 0 || j > 0; ) {
     const b = back[i][j];
+    if(b===3){
+      const len=blocks.get(i);
+      for(let k=i-len;k<i;k++) skipped.add(k);
+      i-=len;
+      continue;
+    }
     if (i > 0 && j > 0 && b === 0) {
       if (parecido(R[i-1],H[j-1],fila)>=0.6 && rec[j-1].end>rec[j-1].start)
         match[i - 1] = j - 1;
@@ -124,12 +166,16 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null, n
   }
 
   const out = ref.map((word, i) => ({ word, start: NaN, end: NaN }));
+  for(const k of skipped) out[k].pending=true;
   const filas = texto.split(/\r?\n/);
   let offset = 0;
   filas.forEach((line, index) => {
     const len = palabrasDe(line).length;
     if (!len) return;
     if (offset && out[offset]) out[offset].lineStart = true;
+    if (len >= 3 && !match.slice(offset,offset+len).some(j=>j>=0)) {
+      for (let k=offset;k<offset+len;k++) out[k].pending=true;
+    }
     if (informe) {
       const anchors = match.slice(offset,offset+len).filter((j,k) =>
         j >= 0 && rec[j].end > rec[j].start && parecido(R[offset+k], H[j], fila) >= 0.6);
@@ -144,13 +190,22 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null, n
   const fin = duracion || rec[rec.length - 1].end + 1;
   let i = 0;
   while (i < m) {
+    if (skipped.has(i)) {
+      // Posición provisional solo para revisión. No consume tiempo cantado.
+      const t=i ? out[i-1].end : 0;
+      out[i].start=out[i].end=t;
+      i++;
+      continue;
+    }
     if (Number.isFinite(out[i].start)) { i++; continue; }
     let k = i;
-    while (k < m && !Number.isFinite(out[k].start)) k++;
-    let desde = i > 0 ? out[i - 1].end : Math.max(0, (k < m ? out[k].start : rec[0].start) - 0.4 * (k - i));
-    let hasta = k < m ? out[k].start : Math.min(fin, desde + 0.4 * (k - i));
+    while (k < m && !skipped.has(k) && !Number.isFinite(out[k].start)) k++;
+    let next=k;
+    while(next<m && !Number.isFinite(out[next].start)) next++;
+    let desde = i > 0 ? out[i - 1].end : Math.max(0, (next < m ? out[next].start : rec[0].start) - 0.4 * (k - i));
+    let hasta = next < m ? out[next].start : Math.min(fin, desde + 0.4 * (k - i));
     // Si el reconocedor juntó palabras, compartir el intervalo contiguo.
-    if (hasta-desde < .05*(k-i)) {
+    if (hasta-desde < .05*(k-i) && k-i < 3 && k===next && !skipped.has(i-1)) {
       if (i>0 && hasta>out[i-1].start) {
         desde=out[i-1].end=out[i-1].start+(hasta-out[i-1].start)/(k-i+1);
       } else if(k<m && out[k].end>desde) {
@@ -175,6 +230,7 @@ export function alinearLetra(texto, reconocidas, duracion = 0, informe = null, n
     }
     const paso = (hasta - desde) / (k - i);
     for (let q = i; q < k; q++) {
+      if (paso < 0.1 || (k-i >= 3 && !ataques.length && notas.length)) out[q].pending=true;
       out[q].start = desde + paso * (q - i);
       out[q].end = out[q].start + paso;
     }
@@ -261,7 +317,7 @@ export function revisarEntradas(words, notes) {
     const w = words[i];
     while (j < ns.length && ns[j].end < w.start - 0.15) j++;
     const n = ns[j];
-    if (n && n.start <= Math.min(w.end + 0.15, w.start + 0.6)) continue;
+    if (!w.pending && n && n.start <= Math.min(w.end + 0.15, w.start + 0.6)) continue;
     const min = Math.max(0, words[i-1]?.end ?? 0);
     const max = Math.min(w.end, words[i+1]?.start ?? Infinity) - 0.03;
     // No proponer una nota de otra palabra ni modificar intervalos ya solapados.

@@ -26,7 +26,7 @@ class Paquete(private val bib: Biblioteca, private val versionApp: String) {
         const val MAX_PAQUETE = 300L * 1024 * 1024
         const val MAX_MIDI = 5L * 1024 * 1024
         val JSON = listOf("meta.json", "notes.json", "notes_learning.json", "pitch_curve.json", "lyrics.json",
-            "notes.orig.json", "notes_learning.orig.json", "lyrics.orig.json")
+            "notes.orig.json", "notes_learning.orig.json", "lyrics.orig.json", "lyrics-source.json")
         val BINARIOS = listOf("instrumental.ogg", "vocals.ogg", "melody.mid", "melody_learning.mid")
         private val NOTAS = setOf("notes.json", "notes_learning.json", "notes.orig.json", "notes_learning.orig.json")
         private val LETRAS = setOf("lyrics.json", "lyrics.orig.json")
@@ -42,6 +42,11 @@ class Paquete(private val bib: Biblioteca, private val versionApp: String) {
         }
         return when (nombre) {
             in NOTAS -> Validar.notas(dato as? JSONArray ?: throw IllegalArgumentException("$nombre inválido"))
+            "lyrics-source.json" -> {
+                val text = (dato as? JSONObject)?.opt("text")
+                require(text is String && text.length <= 20000)
+                JSONObject().put("text", text)
+            }
             in LETRAS -> Validar.palabras(dato as? JSONArray ?: throw IllegalArgumentException("$nombre inválido"))
             "meta.json" -> Validar.meta(dato as? JSONObject ?: throw IllegalArgumentException("meta.json inválido"))
             "pitch_curve.json" -> Validar.curva(dato as? JSONObject ?: throw IllegalArgumentException("pitch_curve.json inválido"))

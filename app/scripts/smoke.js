@@ -192,18 +192,28 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       assert.match(await js("document.querySelector('.voc-card [role=status]').textContent"), /¡Bien!/);
       await shot('impostor.png');
       await js("Array.from(document.querySelectorAll('.voc-card button')).find(b => b.textContent==='Cantar la nota correcta').click(); true");
+      await js("document.querySelector('#warm-ready')?.click();true");
+      await sleep(250);
       assert.equal(await js("document.querySelector('#note-check').open"), true);
       await js("document.querySelector('#note-close').click(); true");
       await js("Array.from(document.querySelectorAll('.voc-card button')).find(b => b.textContent==='Otra ronda').click(); true");
       assert.equal(await js(`document.querySelectorAll('${answers} button:disabled').length`), 3);
       await js("document.querySelector('[data-vocal-game=chorus]').click(); document.querySelector('.voc-card .primary').click(); true");
       assert.match(await js("document.querySelector('#note-help').textContent"), /segunda voz/);
-      await shot('coro-perdido.png');
+      const captureGame=async (title,file)=>{
+        assert.equal(await js("document.querySelector('.voc-card h2').textContent"),title);
+        await js("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+        await sleep(250);
+        await shot(file);
+        const preview=await win.webContents.capturePage();
+        fs.writeFileSync(path.join(out,'mini-'+file),preview.resize({width:560}).toPNG());
+      };
+      await captureGame('El coro perdido','coro-perdido.png');
       await js("document.querySelector('#note-close').click(); true");
       await sleep(150);
       await js("document.querySelector('[data-vocal-game=sonero]').click(); document.querySelector('.voc-card .primary').click(); true");
       assert.match(await js("document.querySelector('#note-pattern').textContent"), /CantaPausaCantaCanta/);
-      await shot('duelo-soneros.png');
+      await captureGame('Duelo de soneros','duelo-soneros.png');
       await js("document.querySelector('#note-close').click(); true");
       log('OK juegos de Vocalia, corrección opcional, segunda voz e improvisación');
       return;
@@ -531,6 +541,33 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await js(`document.querySelector('.song[data-id="${song.id}"] [data-act=open]').click()`);
     await sleep(5100);
     await js("if(document.querySelector('#role-dialog').open) document.querySelector('#role-all').click();true");
+    if (process.env.SOLFY_SMOKE_TEXT && process.env.SOLFY_USERDATA) {
+      const assert = require('node:assert/strict');
+      const source=fs.readFileSync(process.env.SOLFY_SMOKE_TEXT,'utf8').replace(/\r\n?/g,'\n');
+      const click=id=>js("document.querySelector("+JSON.stringify(id)+").click(); true");
+      await click('#btn-paste-lyrics');
+      await js("window.confirm=msg=>!msg.includes('repeticiones');document.querySelector('#lyrics-text').value="+JSON.stringify(source)+";document.querySelector('#lyrics-apply').click();true");
+      await sleep(800);
+      const saved=library.load(song.id);
+      assert.ok(saved.lyricSource===source,'Texto original distinto');
+      await click('[data-view=library]');
+      await sleep(400);
+      const buf=packager.exportSong(song.id);
+      await packager.importPackage(buf);
+      assert.ok(library.load(song.id).lyricSource===source,'Texto distinto tras reimportar');
+      await click('.song [data-act=open]');
+      await sleep(3000);
+      await js("if(document.querySelector('#role-dialog').open) document.querySelector('#role-all').click();true");
+      const w=saved.lyrics.find(x=>!x.pending && x.start>=Number(process.env.SOLFY_SMOKE_TIME||0) && x.end-x.start>0.32);
+      assert.ok(w);
+      const pos=Math.round(500*(w.start+w.end)/saved.meta.duration);
+      await js("const slider=document.querySelector('#seek');slider.value="+pos+";slider.dispatchEvent(new Event('input'));slider.dispatchEvent(new Event('change'));true");
+      await sleep(600);
+      await shot('reloj.png');
+      assert.ok(await js("!document.querySelector('#lyric-clock').hidden && document.querySelector('#lyric-clock strong').textContent==="+JSON.stringify(w.word)),'Revisar reloj');
+      log('OK reloj, texto y reimportación',saved.lyrics.length,saved.lyrics.filter(x=>x.pending).length);
+      return;
+    }
     if (process.env.SOLFY_SMOKE_REVIEW && process.env.SOLFY_USERDATA) {
       const assert = require('node:assert/strict');
       const prior = library.load(song.id).lyrics;

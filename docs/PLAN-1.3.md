@@ -57,3 +57,8 @@ Para cada fragmento alternar original, voz aislada y guías de la misma interpre
 | Rendimiento y compatibilidad | Medir tiempo y RAM en el mismo PC. Probar sin letra, sin conexión, paquetes antiguos, edición y reimportación en Android |
 
 El 53,1 F1 previo procede de ocho clips de voz aislada. Repetir ese banco por separado. No atribuir al motor una mejora visual. Si solo mejora la presentación, entregar el editor y mantener el detector actual. Adoptar la letra como ayuda al detector únicamente si supera también a la candidata sin letra en los mismos clips.
+
+## Avance verificable de la candidata
+
+- Implementado en desarrollo el reloj independiente, los bloques repetidos pendientes, el texto fuente opcional en paquetes, el ajuste de bordes, añadir o dividir notas y la exportación MIDI de tramos visibles. Véanse [mediciones](../eval/RESULTADOS.md) y [escucha](REVISION-ASTRA.md).
+- Pendientes los límites fonéticos, la anotación y evaluación reservada de notas, voces simultáneas, el cierre de la rutina respiratoria, validación física y distribución. Las cifras de barras vacías o apiladas no certifican la precisión del motor.

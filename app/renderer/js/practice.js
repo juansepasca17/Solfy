@@ -159,13 +159,38 @@ export class Practice {
 
   _visibleLyrics() {
     const words=this.editor.active ? this.words : this.words?.filter(w=>!otherVoice(this.roles,(w.start+w.end)/2));
+    this.clockWords=(words||[]).filter(w=>!w.pending).sort((a,b)=>a.start-b.start);
+    this.clockIndex=null;
     return letraPorNota(this.notes,words,settings.lyricsBy !== 'syllable');
+  }
+
+  _lyricClock(now) {
+    const ws=this.clockWords||[];
+    let lo=0, hi=ws.length;
+    if(settings.showLyrics && !this.editor.active && this.view!=='score'){
+      while(lo<hi){
+        const m=(lo+hi)>>>1;
+        if(ws[m].start<=now) lo=m+1;
+        else hi=m;
+      }
+    }
+    const i=lo && now<ws[lo-1].end ? lo-1 : -1;
+    if(i===this.clockIndex) return;
+    this.clockIndex=i;
+    const el=$('#lyric-clock');
+    el.hidden=i<0;
+    if(i<0) return;
+    const [left,mid,right]=el.children;
+    left.textContent=ws[i].lineStart?'':ws[i-1]?.word||'';
+    mid.textContent=ws[i].word;
+    right.textContent=ws[i+1]?.lineStart?'':ws[i+1]?.word||'';
   }
 
   _applyNotes() {
     this.activeNotes=this.editor.active ? this.allNotes : selectVoice(this.allNotes,this.roles);
     if(!this.activeNotes.length && this.allNotes.length){
       this.roles.mode='all';
+      this.roles.excluded=[];
       this.activeNotes=this.allNotes;
       this.toast('En este modo no había notas para esa voz. Se muestran ambas.');
     }
@@ -313,6 +338,7 @@ export class Practice {
     this.roll.voice = this.voice && performance.now() - this.voice.at < 200 ? this.voice : null;
     // nota pintada de verde si se acertó según el nivel de exigencia (1 = acertada, 0 = no, null = sin datos)
     this.roll.noteStatus = this.session ? (i) => (this.session.noteRatio(i) == null ? null : this.session.isHit(i) ? 1 : 0) : null;
+    this._lyricClock(now);
     if (this.view !== 'score') this.roll.draw(now);
     if (this.view !== 'roll') this.score.setTime(now);
     this._hud(now);
@@ -676,13 +702,13 @@ export class Practice {
   async _save() {
     if(!this.editor.active) return;
     try {
-      const words=corregirLetra(this.notes,this.words,settings.lyricsBy!=='syllable',this.noteLyrics);
+      const words=this.editor.editedText && corregirLetra(this.notes,this.words,settings.lyricsBy!=='syllable',this.noteLyrics);
       const saved = await window.solfy.notes.save(this.id, this.diff, serializeNotes(this.notes));
       this.notes = parseNotes(saved);
       if (words) {
         const old=this.words||[];
         this.words = await window.solfy.lyrics.save(this.id, words);
-        this.previousLyrics={old,saved:this.words};
+        this.previousLyrics={old,saved:this.words,source:this.data.lyricSource??null};
         $('#lyrics-toggle-wrap').hidden = false;
       }
       this.data.edited[this.diff] = true;
@@ -941,7 +967,14 @@ export class Practice {
     };
     let lyricsSong;
     let searching = false;
+    $('#lyrics-source').onclick=()=>{
+      if (lyricsSong !== this.id || this.data.lyricSource==null) return;
+      if(input.value!==textoGuardado() && !confirm('¿Reemplazar el texto sin guardar?')) return;
+      input.value=this.data.lyricSource;
+      msg.textContent='Texto original. Aplicar volverá a sincronizarlo.';
+    };
     const openLyrics = (search) => {
+      $('#lyrics-source').hidden=this.data?.lyricSource==null;
       if(this.editor.dirty) return this.toast('Guarda la edición antes de reemplazar la letra.');
       if (!this.data) return;
       lyricsSong = this.id;
@@ -956,8 +989,8 @@ export class Practice {
         .filter(Boolean).join(' ').replace(/\.(mp3|solfy|midi?)$/i, '').replace(/_/g, ' ').trim().slice(0,160);
       status.textContent = 'El navegador enviará a Google este texto seguido de «letra». El audio se queda en tu equipo.';
       $('#lyrics-help').textContent = this.words && this.words.length
-        ? 'Pega la letra real. Solfy corrige el texto que reconoció en la voz y conserva sus tiempos, sílaba por sílaba.'
-        : 'Esta canción no tiene letra transcrita: Solfy pondrá una sílaba en cada nota, en orden. Luego puedes corregir en el editor.';
+        ? 'Solfy estima los tiempos de la letra. Revisa las repeticiones y las palabras pendientes. El paquete .solfy incluirá el texto original que apliques.'
+        : 'Sin transcripción, la letra se reparte sobre las notas. Revisa los tiempos. El paquete .solfy incluirá el texto original que apliques.';
       input.value = textoGuardado();
       $('#lyrics-recover').hidden = !this.data.lyricDraft;
       lyricsDialog.showModal();
@@ -1016,16 +1049,19 @@ export class Practice {
       input.value = '';
     });
     $('#lyrics-cancel').addEventListener('click', () => $('#lyrics-dialog').close());
-    const saveLyrics = async (words, message, undo = false) => {
+    const saveLyrics = async (words, message, undo = false, source = undefined) => {
       const id = this.id;
       const old = this.words || [];
       $('#review-save').disabled = $('#lyrics-apply').disabled = $('#lyrics-undo').disabled = true;
       try {
-        const saved = await window.solfy.lyrics.save(id, words);
+        const previousSource=this.data.lyricSource??null;
+        if(undo) source=this.previousLyrics.source;
+        const saved = await window.solfy.lyrics.save(id, words, source);
         if (id !== this.id) return;
         this.words = saved;
         this.editor.undo=[];
-        this.previousLyrics = undo ? null : { old, saved };
+        if(source!==undefined) this.data.lyricSource=source;
+        this.previousLyrics = undo ? null : { old, saved, source:previousSource };
         if (review.open) review.close();
         lyricsDialog.close();
         $('#lyrics-toggle-wrap').hidden = !saved.length;
@@ -1064,11 +1100,11 @@ export class Practice {
       $('#review-count').textContent = (pos+1) + ' de ' + avisos.length;
       $('#review-prev').disabled = !pos;
       $('#review-next').disabled = pos === avisos.length-1;
-      $('#review-hint').textContent = 'Inicio guardado a los ' + w.start.toFixed(2) + ' s. ' +
+      $('#review-hint').textContent = (w.pending?'Sin confirmar. Tiempo estimado de ':'Inicio guardado a los ') + w.start.toFixed(2) + ' s. ' +
         (sugerencia == null ? 'Sin nota cercana. Comprueba la entrada de oído.' :
           'La siguiente nota empieza a los ' + sugerencia.toFixed(2) + ' s.');
-      inicio.min = Math.ceil(min*100-1e-7)/100;
-      inicio.max = Math.floor(max*100+1e-7)/100;
+      inicio.min = w.pending ? 0 : Math.ceil(min*100-1e-7)/100;
+      inicio.max = Math.floor((w.pending ? this.player.duration-0.03 : max)*100+1e-7)/100;
       inicio.value = w.start.toFixed(2);
       $('#review-suggest').hidden = sugerencia == null;
       $('#review-play').disabled = !this.player.hasVoice;
@@ -1111,12 +1147,18 @@ export class Practice {
       if (this.id !== lyricsSong || !inicio.value || !inicio.reportValidity()) return;
       const {i} = avisos[pos];
       const start = Number(inicio.value);
-      if (start === this.words[i].start) {
+      if (!this.words[i].pending && start === this.words[i].start) {
         aviso.textContent = 'El inicio sigue igual. Ajusta el tiempo o vuelve sin guardar.';
         return;
       }
       stop();
-      saveLyrics(this.words.map((w,k) => k === i ? {...w,start} : w),
+      const updated=this.words.map((w,k) => {
+        if(k!==i) return w;
+        if(!w.pending) return {...w,start};
+        const end=Math.min(this.player.duration,start+0.4,this.words.find(v=>!v.pending && v.start>start)?.start??Infinity);
+        return {...w,start,end,pending:false};
+      });
+      saveLyrics(updated.sort((a,b)=>a.start-b.start),
         'Inicio guardado. Puedes deshacerlo en Pegar letra.');
     };
     $('#lyrics-undo').addEventListener('click', () => {
@@ -1125,7 +1167,8 @@ export class Practice {
     });
     $('#lyrics-apply').addEventListener('click', () => {
       if (lyricsSong !== this.id) return lyricsDialog.close();
-      let text = $('#lyrics-text').value;
+      const source = $('#lyrics-text').value;
+      let text = source;
       const rec = this.data.originalLyrics?.length ? this.data.originalLyrics :
         this.data.lyrics?.length ? this.data.lyrics : this.words || [];
       const lrc = /\[\d{1,3}:\d\d/.test(text);
@@ -1157,12 +1200,21 @@ export class Practice {
           (window.solfy.lyrics.draft ? ' Puedes guardar sin sincronizar.' : '');
         return;
       }
-      if (rec.length && !window.confirm([resumen,'¿Reemplazar la letra actual con el texto revisado?'].filter(Boolean).join('\n'))) return;
+      if (rec.length && !window.confirm([resumen,words.some(w=>w.pending) ? words.filter(w=>w.pending).length+' palabras sin tiempo fiable. Quedarán en Revisar entradas, fuera de las barras.' : '', '¿Reemplazar la letra actual con el texto revisado?'].filter(Boolean).join('\n'))) return;
       saveLyrics(words, lrc ? 'Letra LRC guardada. Los tiempos por palabra son aproximados.' :
-        rec.length ? `Letra acomodada: ${coincidencias(text, rec)} de ${rec.length} palabras de la referencia aparecen en el texto.` : 'Letra repartida sobre las notas. Corrige lo que haga falta en el editor.');
+        rec.length ? `Letra acomodada: ${coincidencias(text, rec)} de ${rec.length} palabras de la referencia aparecen en el texto.` : 'Letra repartida sobre las notas. Corrige lo que haga falta en el editor.', false, source);
     });
 
     // botones táctiles del editor (en el celular no hay teclado): equivalen a las teclas
+    $('#ed-add').onclick=()=>{
+      if(!this.editor.addAtCursor()) this.toast('Mueve la línea central al hueco o al interior de una nota. Deja al menos 50 ms por lado.');
+    };
+    document.querySelectorAll('[data-edge]').forEach(b=>b.onclick=()=>{
+      const idx=this.roll.selected,n=this.notes[idx];
+      if(!n) return this.toast('Selecciona una nota.');
+      const edge=b.dataset.edge;
+      this.editor.resize(idx,edge,n[edge]+Number(b.dataset.delta));
+    });
     document.querySelectorAll('[data-ed-key]').forEach((b) =>
       b.addEventListener('click', () => {
         if (!this.editor.key({ key: b.dataset.edKey, ctrlKey: !!b.dataset.edCtrl, metaKey: false })) this.toast('Toca primero una nota para seleccionarla.');
@@ -1190,8 +1242,10 @@ export class Practice {
     $('#ed-restore').addEventListener('click', () => this._restore());
     $('#btn-midi').addEventListener('click', async () => {
       if (!this.id) return;
-      if (this.editor.dirty) this.toast('Guarda los cambios del editor para incluirlos en el MIDI.');
-      const ok = await window.solfy.library.exportMidi(this.id, this.diff);
+      if (this.editor.dirty) return this.toast('Guarda los cambios del editor para incluirlos en el MIDI.');
+      const filtered=this.roles.mode!=='all'||!!this.roles.excluded?.length;
+      if(filtered && !confirm('¿Exportar solo las notas visibles? Para guardar la melodía completa, vuelve a Voces y activa todas las partes.')) return;
+      const ok = await window.solfy.library.exportMidi(this.id, this.diff, filtered ? serializeNotes(this.notes) : null);
       if (ok) this.toast('MIDI guardado.');
     });
 

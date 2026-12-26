@@ -269,3 +269,16 @@ Instalador local sin firma en `app/dist/windows-vocalia/Solfy-y-Vocalia-1.2.0-de
 ## Revisión independiente de dev.7
 
 En 938f55c pasaron 101 pruebas de app, 37 de motor y el chequeo de 46 archivos. Escucha local de tres canciones y revisión de capturas en docs/REVISION-ASTRA.md. Las ocho respuestas grupales de A fuego lento son plausibles por frase. Gitana 30,41–33,85 s constituye un contraejemplo para la selección automática de repaso. No inferir precisión general de estas muestras.
+
+## 1.3 · Letra y notas en desarrollo
+
+Reproducción local con `node app/scripts/medir-letra.mjs paquete.solfy [letra.txt]`. El TXT se alinea con las palabras del paquete. Sin TXT se evalúan las palabras ya guardadas. Orden de columnas por modo · normal palabras, normal sílabas, aprendizaje palabras, aprendizaje sílabas.
+
+| Caso | Palabras | Por revisar | Palabras solo en el reloj por modo | Barras con 4+ elementos antes → ahora |
+|---|---:|---:|---|---|
+| Layla completa | 204 | 60 | 8 / 9 / 44 / 51 | 2 / 2 / 5 / 6 → 0 en todos |
+| Layla revisada | 144 | 0 | 8 / 9 / 44 / 51 | 0 / 0 / 2 / 3 → 0 en todos |
+| Hotel California completa | 342 | 5 | 60 / 63 / 155 / 163 | 2 / 2 / 16 / 18 → 0 en todos |
+| Hotel California revisada | 342 | 0 | 60 / 63 / 157 / 165 | 2 / 2 / 16 / 18 → 0 en todos |
+
+El reloj incluye también las palabras asociadas a barras. Una palabra sin barra puede compartir el tono de otra. Los recuentos son de asignación, no garantizan legibilidad ni sincronía. Las 60 de Layla son dos bloques repetidos sin suficiente respaldo. Se conservan para revisión. La comprobación en Electron con SOLFY_SMOKE_TEXT y SOLFY_SMOKE_TIME=143.2 pegó el texto, guardó, exportó, reimportó y reabrió la canción. Coincidieron el texto del área de entrada y el recuperado. Se comprobó el resaltado a 02:23. La primera captura mostraba una frase adelantada. Tras permitir saltos de estrofa completa, el resaltado corresponde a la entrada oída. Falta medir inicios con anotaciones independientes. No se modificó el detector de altura y no se atribuye una mejora de F1 a esta prueba.

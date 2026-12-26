@@ -305,13 +305,18 @@ export class PianoRoll {
         ctx.strokeStyle = T.noteSel;
         ctx.lineWidth = 3;
         ctx.strokeRect(x0 - 1.5, top - 1.5, w + 3, bh + 3);
+        ctx.fillStyle=T.noteSel;
+        for(const side of [x0,x1]) ctx.fillRect(side-2,top-2,4,bh+4);
       }
       const lyric = this.showLyrics && this.noteLyrics && this.noteLyrics[i];
       if (lyric) {
         ctx.fillStyle = T.stageText;
         ctx.font = `${fontPx}px "Segoe UI", sans-serif`;
         ctx.textBaseline = 'alphabetic';
-        ctx.fillText(lyric, x0 + 2, top - 4);
+        const next=this.notes[i+1];
+        const room=next ? this.x(next.start,now)-x0-4 : Infinity;
+        const fits=ctx.measureText(lyric).width<=room;
+        ctx.fillText(lyric,x0+2,fits ? top-4 : top+bh+fontPx+3);
       }
     }
 

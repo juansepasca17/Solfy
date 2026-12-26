@@ -17,7 +17,7 @@ const MAX_MIDI_BYTES = 5 * 1024 * 1024;
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 // Archivos que viajan en el paquete. Nada más se acepta al importar.
-const JSON_FILES = ['meta.json', 'notes.json', 'notes_learning.json', 'pitch_curve.json', 'lyrics.json', 'notes.orig.json', 'notes_learning.orig.json', 'lyrics.orig.json'];
+const JSON_FILES = ['meta.json', 'notes.json', 'notes_learning.json', 'pitch_curve.json', 'lyrics.json', 'notes.orig.json', 'notes_learning.orig.json', 'lyrics.orig.json','lyrics-source.json'];
 const BINARY_FILES = ['instrumental.ogg', 'vocals.ogg', 'melody.mid', 'melody_learning.mid'];
 const NOTE_FILES = new Set(['notes.json', 'notes_learning.json', 'notes.orig.json', 'notes_learning.orig.json']);
 const WORD_FILES = new Set(['lyrics.json', 'lyrics.orig.json']);
@@ -59,6 +59,10 @@ function sanitizeCurve(curve) {
 /** Valida y normaliza un archivo JSON del paquete según su nombre. */
 function sanitizeJsonFile(name, data) {
   if (NOTE_FILES.has(name)) return sanitizeNotes(data);
+  if (name === 'lyrics-source.json') {
+    if (typeof data?.text !== 'string' || data.text.length > 20000) throw Error('Texto original inválido');
+    return {text:data.text};
+  }
   if (WORD_FILES.has(name)) return sanitizeWords(data);
   if (name === 'meta.json') return sanitizeMeta(data);
   if (name === 'pitch_curve.json') return sanitizeCurve(data);

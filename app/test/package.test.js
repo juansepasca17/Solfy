@@ -42,6 +42,8 @@ async function fakeSong(lib, { lyrics = true } = {}) {
 test('exportar e importar un .solfy en otra biblioteca conserva todo', async () => {
   const a = tmpLibrary();
   const id = await fakeSong(a);
+  const source = "  ¿Hola?  (eco)\r\n\r\n¡Hola!  ";
+  a.saveLyrics(id,[{word:'Hola', start:0.5,end:0.9,pending:true}],source);
   const buf = new Packager(a, 'test').exportSong(id);
 
   const b = tmpLibrary();
@@ -51,6 +53,8 @@ test('exportar e importar un .solfy en otra biblioteca conserva todo', async () 
   const loaded = b.load(id);
   assert.strictEqual(loaded.notes.length, 2);
   assert.strictEqual(loaded.lyrics[0].word, 'Hola');
+  assert.equal(loaded.lyricSource, source);
+  assert.equal(loaded.lyrics[0].pending,true);
   assert.strictEqual(loaded.meta.tuning_offset_cents, -12);
   assert.deepStrictEqual(loaded.media, { instrumental: true, vocals: true });
   assert.ok(fs.existsSync(path.join(b.dir(id), 'melody.mid')));
@@ -169,4 +173,13 @@ test('el borrador privado no sale en el paquete y se conservan los saltos de la 
   assert.equal(b.load(id).lyricDraft,'');
   assert.deepStrictEqual(b.load(id).lyrics,lyrics);
   assert.equal(b.load(id).lyrics[1].lineStart,true);
+});
+
+test('MIDI de la voz elegida excluye las demás notas y no modifica la canción',async()=>{
+  const lib=tmpLibrary(),id=await fakeSong(lib);
+  const {selectVoice}=await import('../renderer/js/roles.js');
+  const all=[{note:'D4',start:0,end:1},{note:'E4',start:1,end:2}];
+  const selection=selectVoice(all,{mode:'chorus',spans:[{a:1,b:2}]});
+  assert.deepEqual(parseMidi(lib.selectedMidi(id,selection)).notes.map(n=>n.pitch),[64]);
+  assert.equal(lib.load(id).notes.length,2);
 });

@@ -42,7 +42,9 @@ object Validar {
             val ini = w.optDouble("start", Double.NaN)
             val fin = w.optDouble("end", Double.NaN)
             require(ini.isFinite() && fin.isFinite() && ini >= 0 && fin >= ini) { "Tiempo inválido" }
-            out.put(JSONObject().put("word", texto.take(60)).put("start", ini).put("end", fin))
+            out.put(JSONObject().put("word", texto.take(60)).put("start", ini).put("end", fin).apply {
+                for (key in listOf("lineStart", "pending")) if (w.opt(key) == true) put(key, true)
+            })
         }
         return out
     }
@@ -143,6 +145,7 @@ class Biblioteca(base: File) {
             .put("notes", leerJson(File(d, "notes.json")) ?: JSONArray())
             .put("notesLearning", leerJson(File(d, "notes_learning.json")) ?: JSONArray())
             .put("pitchCurve", leerJson(File(d, "pitch_curve.json")) ?: JSONObject.NULL)
+            .put("lyricSource", (leerJson(File(d,"lyrics-source.json")) as? JSONObject)?.optString("text") ?: JSONObject.NULL)
             .put("lyrics", leerJson(File(d, "lyrics.json")) ?: JSONObject.NULL)
             .put("originalLyrics", leerJson(File(d, "lyrics.orig.json")) ?: JSONObject.NULL)
             .put("media", JSONObject().put("instrumental", File(d, "instrumental.ogg").isFile).put("vocals", File(d, "vocals.ogg").isFile))
@@ -176,6 +179,17 @@ class Biblioteca(base: File) {
         }
     }
 
+    fun midiSeleccion(id: String, notas: JSONArray): ByteArray {
+        val arr = Validar.notas(notas)
+        require(arr.length() > 0)
+        val meta = leerJson(File(dir(id), "meta.json")) as? JSONObject
+        val ns = List(arr.length()) { i ->
+            val n = arr.getJSONObject(i)
+            Triple(n.getString("note"), n.getDouble("start"), n.getDouble("end"))
+        }
+        return Midi.construir(ns, cancion(id)?.optString("title") ?: "Solfy", meta?.optDouble("tuning_offset_cents", 0.0) ?: 0.0)
+    }
+
     fun escribirMidis(id: String) {
         val d = dir(id)
         val meta = leerJson(File(d, "meta.json")) as? JSONObject ?: JSONObject()
@@ -207,9 +221,18 @@ class Biblioteca(base: File) {
         return leerJson(File(d, nombre)) as? JSONArray ?: JSONArray()
     }
 
-    fun guardarLetra(id: String, palabras: JSONArray): JSONArray {
+    fun guardarLetra(id: String, palabras: JSONArray, source: JSONObject = JSONObject()): JSONArray {
         val d = dir(id)
         val limpio = Validar.palabras(palabras)
+        if (source.has("text")) {
+            val file = File(d,"lyrics-source.json")
+            if (source.isNull("text")) require(!file.exists() || file.delete())
+            else {
+                val text = source.get("text")
+                require(text is String && text.length <= 20000)
+                escribirJson(file, JSONObject().put("text", text))
+            }
+        }
         val respaldo = File(d, "lyrics.orig.json")
         if (!respaldo.isFile && File(d, "lyrics.json").isFile) File(d, "lyrics.json").copyTo(respaldo)
         escribirJson(File(d, "lyrics.json"), limpio)
