@@ -130,15 +130,17 @@ function registerIpc() {
   });
 
   // ---- paquete .solfy (para el celular u otro PC) ----
-  handle('library:exportPackage', async (id) => {
+  handle('library:exportPackage', async (id, selection = null) => {
     const song = library.song(id);
+    const suffix = !selection ? '' :
+      [1, 2, 3, 4].includes(selection.voice) ? ` (voz ${selection.voice})` : ' (selección)';
     const r = await dialog.showSaveDialog(win, {
       title: 'Exportar para el celular',
-      defaultPath: `${safeName(song.title)}.solfy`,
+      defaultPath: `${safeName(song.title)}${suffix}.solfy`,
       filters: [{ name: 'Paquete Solfy', extensions: ['solfy'] }],
     });
     if (r.canceled || !r.filePath) return null;
-    const buf = packager.exportSong(id);
+    const buf = packager.exportSong(id, { selection });
     await fs.promises.writeFile(r.filePath, buf);
     return { path: r.filePath, mb: Math.round((buf.length / 2 ** 20) * 10) / 10 };
   });

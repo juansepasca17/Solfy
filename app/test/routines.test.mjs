@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { breathing, days, cards, technique, warmup, counting, needsWarmup, dayKey } from '../renderer/js/routine-plan.js';
-import { cleanRoles, selectVoice, otherVoice } from '../renderer/js/roles.js';
+import { cleanRoles, selectVoice, otherVoice, isolatedIntro } from '../renderer/js/roles.js';
+
+test('una nota breve y aislada al inicio se puede excluir sin perder la entrada',()=>{
+  const notes=[{start:2.26,end:2.37},{start:21.37,end:21.69}];
+  const excluded=isolatedIntro(notes);
+  assert.deepEqual(selectVoice(notes,{mode:'all',excluded}),notes.slice(1));
+  assert.deepEqual(isolatedIntro([{start:1,end:2},notes[1]]),[]);
+  assert.deepEqual(isolatedIntro([notes[0],{start:3,end:4}]),[]);
+});
 
 function duration(steps){
   assert.ok(steps.every(([t,name,text])=>t>0 && name && text));
@@ -14,9 +22,10 @@ test('calentamiento, técnica y conteo incluyen sus pausas',()=>{
   assert.match(counting[0][2],/bosque de Pinocho/);
   assert.match(warmup[1][1],/espalda/);
 });
-test('30 días válidos, 12 opciones libres y variación de tiempos',()=>{
+test('30 días válidos, 16 opciones libres y variación de tiempos',()=>{
   assert.equal(days.length,30);
-  assert.equal(Object.keys(cards).length,12);
+  assert.equal(Object.keys(cards).length,16);
+  assert.deepEqual([1,2,3,4,5].map(d=>breathing(d).find(s=>s[1].startsWith('Respiración suave ·'))[0]),[30,35,40,40,45]);
   for(let d=1;d<=30;d++) assert.equal(duration(breathing(d)),300);
   for(const id of Object.keys(cards)) assert.equal(duration(breathing(1,id)),60);
   assert.notDeepEqual(breathing(1),breathing(2));

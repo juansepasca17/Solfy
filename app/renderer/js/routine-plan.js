@@ -31,25 +31,36 @@ export const cards = {
   A:['Respiración natural','Observa el movimiento del aire. Deja los hombros sueltos.'],
   B:['Respiración suave','Suelta un hilo de aire uniforme y suave, sin retenerlo.'],
   C:['Apoyo con «sss»','Haz una «sss» breve y pareja. Recupera el aire cuando lo necesites.'],
-  D:['Crescendo','Pasa de un soplo suave a uno moderado de forma gradual.'],
-  E:['Decrescendo','Empieza con aire moderado y reduce poco a poco hasta suave.'],
+  D:['Respiración crescendo','Pasa de un soplo suave a uno moderado de forma gradual.'],
+  E:['Respiración decrescendo','Empieza con aire moderado y reduce poco a poco hasta suave.'],
   F:['Crescendo y decrescendo','En un soplo cómodo, pasa de suave a moderado y vuelve a suave.'],
   G:['Decrescendo y crescendo','Empieza moderado, suaviza el flujo y vuelve al nivel inicial.'],
-  H:['Suave para-sopla','Alterna soplos cortos y suaves con pausas naturales. Toma aire cuando quieras.'],
-  I:['Dos intensidades','Alterna suave y moderado sin cortar el flujo. Termina antes de quedarte sin aire.'],
-  J:['Tres intensidades','Suave, medio, algo más firme, medio, suave. Mantén el esfuerzo cómodo.'],
+  H:['Respiración suave para-sopla','Sopla suavemente un segundo y descansa otro. Toma aire cuando quieras.'],
+  I:['Respiración suave-fuerte','Alterna suave y firme sin cortar el flujo. Termina antes de quedarte sin aire.'],
+  J:['Respiración suave-medio-fuerte','Suave, medio, algo más firme, medio, suave. Mantén el esfuerzo cómodo.'],
   K:['Bombeada suave','Sobre un flujo suave añade dos pequeños acentos, sin empujar.'],
   L:['Frase y respiración',rhyme+' Elige una pausa y di la frase sin apurar el aire.'],
+  M:['Respiración profunda','Inhala con calma. Deja que el aire salga enseguida, sin apurar el ritmo.'],
+  N:['Respiración vigorosa','Prueba un soplo breve y decidido. Descansa entre intentos.'],
+  O:['Respiración poderosa · papel','Sujeta una hoja a unos 15 cm. Haz que se incline con un soplo uniforme y cómodo.'],
+  P:['Respiración vigorosa para-sopla','Alterna un soplo breve y firme con una pausa cómoda. Relaja la mandíbula.'],
 };
-const groups = ['ABCBA','ABDEA','ADFEA','AEGFA','ABHIA','AIJKA','ACFGL','ABCHL','ADEFL','AIJKL'];
+// Cada bloque ocupa un minuto. Los intervalos largos admiten varias respiraciones.
+// Las pausas naturales sustituyen las retenciones y el jadeo del método para metales.
+const course = [
+  'MBCBA','MBNCA','MBNAC','MNABC','MNBCA','MANBC','MOBAN',
+  'MCNBA','MOBNA','MONCA','MODEN','MDBEA','MDEFA','MEGFA',
+  'MDHPE','MPHFG','MHPDG','MIJFB','OIJGA','OIJFK','OIJKG',
+];
+const application = ['ABCHL','ADEFL','AIJKL'];
 export const days = [
-  'Conoce el flujo','Repite sin prisa','Elige tu ritmo',
-  'Dos direcciones','Invierte el orden','Compara los cambios',
-  'Dibuja un arco','Repite el arco','Encuentra el centro',
-  'Dibuja un valle','Contrasta con el arco','Elige tu contorno',
-  'Separa los soplos','Alterna niveles','Combina las dos formas',
-  'Dos niveles','Tres niveles','Acentos suaves',
-  'Marca la pausa','Di la frase','Retira la ayuda',
+  'Respiración profunda y suave','Añade un soplo firme','Contrasta los soplos',
+  'Recupera el aire','Flujo uniforme','Control del soplo',
+  'Respiración poderosa con papel','Estabilidad con «sss»','Observa el papel',
+  'Cambia la intensidad','Crescendo y decrescendo','Gradúa el flujo',
+  'Dibuja un arco','Invierte el arco','Para-sopla',
+  'Alterna los soplos','Controla las pausas','Dos y tres intensidades',
+  'Combina los niveles','Respiración bombeada','Repaso de dinámicas',
   'Texto hablado','Una sílaba','Una frase breve',
   'Frase ascendente','Frase descendente','Frase en arco',
   'Tu canción','Otra frase','Sin ayuda',
@@ -60,23 +71,32 @@ const phrases = [
   'Canta una frase que suba.', 'Canta una frase que baje.', 'Canta una frase que suba y vuelva.',
   'Elige una pausa en tu canción.', 'Aplica la misma idea a una frase nueva.', 'Sin mirar la letra, prueba otra frase. ¿Pudiste elegir la pausa?',
 ];
+function guidedTiming(day,id){
+  if(id==='B') return [5,1,[30,35,40,40,45,45][day-1]??45];
+  if(id==='M' || id==='A') return [10,2,[10,12,15][(day-1)%3]];
+  return [15,3,id==='O'?6:7];
+}
+
 export function breathing(day, single, options={}) {
   if (!Number.isInteger(day) || day<1 || day>30) throw RangeError('Día inválido');
   if(single!=null && !Object.hasOwn(cards,single)) throw RangeError('Ejercicio inválido');
-  const ids = single || (day===5 ? 'ABEDA' : groups[Math.floor((day-1)/3)]);
+  const ids = single || (day<=21 ? course[day-1] : application[Math.floor((day-22)/3)]);
   const windowSec = options.seconds ?? (single ? 15 : [10,12,15][(day-1)%3]);
   const rounds = options.rounds ?? 2;
-  if(![10,12,15,20,30].includes(windowSec) || ![1,2,3].includes(rounds)) throw RangeError('Tiempo o rondas inválidos');
+  if(![6,10,12,15,20,30,35,40,45,60].includes(windowSec) || ![1,2,3,6].includes(rounds)) throw RangeError('Tiempo o rondas inválidos');
   return [...ids].flatMap(id=>{
     const [title, action] = cards[id];
-    const cue = id==='L' && !single ? (day<=21 ? rhyme+' ' : '')+phrases[day-19] : action;
-    const steps=[[10,title,cue]];
-    for(let i=1;i<=rounds;i++){
+    const cue = id==='L' && !single ? phrases[day-19] : action;
+    const guided=!single && day<=21;
+    const [intro,repeats,seconds]=guided ? guidedTiming(day,id) : [10,rounds,windowSec];
+    const rest=guided ? (60-intro)/repeats-5-seconds : Math.max(5,20-seconds);
+    const steps=[[intro,title,cue+' · '+repeats+' × '+seconds+' s de práctica.']];
+    for(let i=1;i<=repeats;i++){
       if(id==='A') steps.push([5,'A tu ritmo','Respira con naturalidad.']);
       else steps.push([3,'Suelta el aire','Deja salir el aire sin empujar.'],
                       [2,'Toma aire','Inhala con comodidad. Puedes pausar si necesitas más tiempo.']);
-      steps.push([windowSec,title+' · '+i+' de '+rounds,cue+' Respira cuando quieras.'],
-                 [Math.max(5,20-windowSec),i===rounds?'Descansa':'Recupera','Vuelve a respirar con normalidad. Puedes pausar antes de continuar.']);
+      steps.push([seconds,title+' · '+i+' de '+repeats,cue+' Respira cuando quieras.'],
+                 [rest,i===repeats?'Descansa':'Recupera','Vuelve a respirar con normalidad. Puedes pausar antes de continuar.']);
     }
     return steps;
   });

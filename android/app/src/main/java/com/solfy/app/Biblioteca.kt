@@ -27,7 +27,10 @@ object Validar {
             val midi = Midi.nombreAMidi(nombre)
             JSONObject().put("note", Midi.midiANombre(midi))
                 .put("freq", (440 * 2.0.pow((midi - 69) / 12.0) * 100).roundToInt() / 100.0)
-                .put("start", r3(ini)).put("end", r3(fin))
+                .put("start", r3(ini)).put("end", r3(fin)).apply {
+                    val voz = n.opt("voice") as? Number
+                    if (voz != null && voz.toDouble() in listOf(2.0, 3.0, 4.0)) put("voice", voz.toInt())
+                }
         }.sortedBy { it.getDouble("start") }
         return JSONArray(lista)
     }
@@ -263,6 +266,8 @@ class Biblioteca(base: File) {
             .put("notes", num("notes", 0.0, 100000.0).roundToInt())
             .put("partial", e.optBoolean("partial"))
             .put("level", e.optString("level").takeIf { it in setOf("relaxed", "normal", "strict") } ?: "strict")
+        val pista = e.opt("voiceTrack") as? Number
+        if (pista != null && pista.toDouble() in listOf(1.0, 2.0, 3.0, 4.0)) limpio.put("voiceTrack", pista.toInt())
         e.optJSONObject("report")?.let { resumen ->
             val limites = mapOf(
                 "voicedPct" to 0.0..100.0, "inTunePct" to 0.0..100.0,

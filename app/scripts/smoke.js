@@ -13,7 +13,12 @@ module.exports = async function smoke({ win, library, runner, packager }) {
   const mp3 = process.env.SOLFY_SMOKE;
   const out = process.env.SOLFY_SMOKE_OUT || path.join(app.getPath('temp'), 'solfy-smoke');
   fs.mkdirSync(out, { recursive: true });
-  const log = (...a) => console.log('[smoke]', ...a);
+  let connected=true;
+  process.stdout.on('error',error=>{
+    if(error.code!=='EPIPE') throw error;
+    connected=false;
+  });
+  const log = (...a) => { if(connected) console.log('[smoke]', ...a); };
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const shot = async (name) => {
     capturing = true;
@@ -341,6 +346,74 @@ module.exports = async function smoke({ win, library, runner, packager }) {
     await js(`document.querySelector('[data-view=library]').click()`);
     await sleep(600);
     await shot('02-biblioteca.png');
+    if (process.env.SOLFY_SMOKE_VOICES === '1') {
+      const assert=require('node:assert/strict');
+      const {parseMidi}=require('../lib/midi');
+      const {dialog}=require('electron');
+      const click=selector=>js(`document.querySelector('${selector}').click(); true`);
+      await library.saveNotes(song.id,'normal',[
+        {note:'C4',start:0.5,end:1.5}, {note:'A4',start:1.5,end:2.5},
+      ]);
+      await js("localStorage.setItem('solfy.settings.v1',JSON.stringify({suggestChorus:false}));document.querySelector('#set-chorus').checked=false;document.querySelector('#set-chorus').dispatchEvent(new Event('change'));true");
+      await click('.song [data-act=open]');
+      for(let i=0;i<80&&!await js("window.__solfyStatus().hasVoice && document.querySelector('#roll').getBoundingClientRect().height>148");i++) await sleep(100);
+      await click('#btn-edit');
+      assert.equal(await js("document.querySelector('#editor-bar').hidden"),false);
+      const value=Math.round(1000*1.9/library.load(song.id).meta.duration);
+      await js(`var knob=document.querySelector('#seek'); knob.value=${value}; knob.dispatchEvent(new Event('input')); knob.dispatchEvent(new Event('change')); true`);
+      for(let i=0;i<50&&!await js("Math.abs(window.__solfyStatus().time-1.9)<0.24");i++) await sleep(100);
+      await js(`(() => {
+        const roll=document.querySelector('#roll'), r=roll.getBoundingClientRect();
+        const {view:v,time}=window.__solfyStatus();
+        const p={button:0,pointerType:'mouse',bubbles:true,clientX:r.left+r.width/2,
+          clientY:r.top+120+(v.hi-69)*(r.height-148)/(v.hi-v.lo)};
+        const edge=r.left+r.width/2+(1.5-time)*170+4;
+        roll.dispatchEvent(new PointerEvent('pointermove',{...p,clientX:edge}));
+        if(roll.style.cursor!=='ew-resize') throw Error('Falta el cursor de ajuste en el borde');
+        roll.dispatchEvent(new PointerEvent('pointermove',p));
+        if(roll.style.cursor!=='pointer') throw Error('Falta el cursor de selección en la barra');
+        roll.dispatchEvent(new PointerEvent('pointerdown',p));
+        roll.dispatchEvent(new PointerEvent('pointerup',p));
+        return true;
+      })()`);
+      assert.equal(await js("document.querySelector('#ed-voice').disabled"),false);
+      await js("var lane=document.querySelector('#ed-voice');lane.value='2';lane.dispatchEvent(new Event('change'));true");
+      await click('#ed-save');
+      for(let i=0;i<30&&!library.load(song.id).notes.some(n=>n.voice===2);i++) await sleep(100);
+      assert.equal(library.load(song.id).notes.find(n=>n.voice===2)?.note,'A4');
+      await sleep(300);
+      await click('#btn-edit');
+      assert.equal(await js("document.querySelector('#roll').style.cursor"),'');
+      await click('[data-view=library]');
+      await click('.song [data-act=open]');
+      await sleep(700);
+      await js("var voice=document.querySelector('#practice-voice');voice.value='2';voice.dispatchEvent(new Event('change'));true");
+      assert.equal(await js("document.querySelector('#practice-voice').value"),'2');
+      await shot('03-voz-elegida.png');
+      const original=dialog.showSaveDialog, midiPath=path.join(out,'voz2.mid');
+      try {
+        dialog.showSaveDialog=async()=>({canceled:false,filePath:midiPath});
+        await js("window.confirm=()=>true;document.querySelector('#btn-midi').click();true");
+        for(let i=0;i<30&&!await js("document.querySelector('#toast').textContent==='MIDI guardado.'");i++) await sleep(100);
+        assert.deepEqual(parseMidi(fs.readFileSync(midiPath)).notes.map(n=>n.pitch),[69]);
+        const packagePath=path.join(out,'voz2.solfy');
+        dialog.showSaveDialog=async()=>({canceled:false,filePath:packagePath});
+        await click('#btn-voice-solfy');
+        for(let i=0;i<120&&!await js("document.querySelector('#toast').textContent==='Paquete .solfy de la voz 2 guardado.'");i++) await sleep(100);
+        const imported=await packager.importPackage(fs.readFileSync(packagePath));
+        assert.notEqual(imported.song.id,song.id);
+        const copy=library.load(imported.song.id);
+        assert.deepEqual(copy.notes.map(n=>n.note),['A4']);
+        assert.deepEqual(copy.notes,copy.notesLearning);
+        assert.equal(copy.media.vocals,false);
+        assert.equal(library.load(song.id).notes.length,2);
+      } finally {
+        dialog.showSaveDialog=original;
+        await js('delete window.confirm');
+      }
+      log('OK cursor local y voz 2 guardada, reabierta y exportada sola en MIDI y .solfy');
+      return;
+    }
     if (process.env.SOLFY_SMOKE_CHORUS === '1') {
       const assert = require('node:assert/strict');
       const click = selector => js(`document.querySelector('${selector}').click(); true`);
@@ -565,6 +638,8 @@ module.exports = async function smoke({ win, library, runner, packager }) {
       await sleep(600);
       await shot('reloj.png');
       assert.ok(await js("!document.querySelector('#lyric-clock').hidden && document.querySelector('#lyric-clock strong').textContent==="+JSON.stringify(w.word)),'Revisar reloj');
+      assert.ok(await js("document.querySelector('#show-subtitles').click(); document.querySelector('#lyric-clock').hidden && document.querySelector('#show-lyrics').checked"));
+      assert.ok(await js("document.querySelector('#show-subtitles').click(); !document.querySelector('#lyric-clock').hidden"));
       log('OK reloj, texto y reimportación',saved.lyrics.length,saved.lyrics.filter(x=>x.pending).length);
       return;
     }

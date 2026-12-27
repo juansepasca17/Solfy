@@ -8,7 +8,7 @@ import { Mic } from './mic.js';
 import { ScoreSession, tiempoLectura } from './scoring.js';
 import { SongReport } from './song-report.js';
 import { NoteEditor } from './editor.js';
-import { parseNotes, serializeNotes, midiName, fmtTime } from './notation.js';
+import { parseNotes, serializeNotes, midiName, fmtTime, noteVoice } from './notation.js';
 import { settings } from './settings.js';
 import { onTheme } from './theme.js';
 import { ScoreView } from './score-view.js';
@@ -77,6 +77,7 @@ export class Practice {
         this.roll.noteLyrics = l;
       },
       onDirty: () => this._updateEditBar(),
+      onSelect: () => this._updateEditBar(),
     });
 
     this.player.addEventListener('ended', () => this._finishSession('ended'));
@@ -121,6 +122,7 @@ export class Practice {
     this.id = id;
     this.previousLyrics = null;
     this.data = data;
+    this.practiceVoice = 1;
     this.roles=cleanRoles(leer('solfy.roles.'+id),data.meta.duration);
     this.activeNotes=null;
     this.notesNormal = parseNotes(data.notes);
@@ -159,6 +161,8 @@ export class Practice {
   }
 
   _visibleLyrics() {
+    $('#subtitle-wrap').hidden=!this.words?.length;
+    $('#show-subtitles').disabled=!settings.showLyrics;
     const words=this.editor.active ? this.words : this.words?.filter(w=>!otherVoice(this.roles,(w.start+w.end)/2));
     this.clockWords=(words||[]).filter(w=>!w.pending).sort((a,b)=>a.start-b.start);
     this.clockIndex=null;
@@ -168,7 +172,7 @@ export class Practice {
   _lyricClock(now) {
     const ws=this.clockWords||[];
     let lo=0, hi=ws.length;
-    if(settings.showLyrics && !this.editor.active && this.view!=='score'){
+    if(settings.showLyrics && settings.showSubtitles && !this.editor.active && this.view!=='score'){
       while(lo<hi){
         const m=(lo+hi)>>>1;
         if(ws[m].start<=now) lo=m+1;
@@ -187,15 +191,27 @@ export class Practice {
     right.textContent=ws[i+1]?.lineStart?'':ws[i+1]?.word||'';
   }
 
+  _practiceNotes() {
+    const notes=this.allNotes.filter(n=>noteVoice(n)===this.practiceVoice);
+    return selectVoice(notes,this.roles);
+  }
+
   _applyNotes() {
-    this.activeNotes=this.editor.active ? this.allNotes : selectVoice(this.allNotes,this.roles);
+    const voices=[...new Set(this.allNotes.map(noteVoice))].sort();
+    if(!voices.includes(this.practiceVoice)) this.practiceVoice=voices[0]??1;
+    const picker=$('#practice-voice');
+    picker.replaceChildren(...voices.map(n=>new Option('Voz '+n,n,false,n===this.practiceVoice)));
+    $('#practice-voice-wrap').hidden=!voices.some(n=>n>1);
+    picker.disabled=this.editor.active;
+    this.activeNotes=this.editor.active ? this.allNotes : this._practiceNotes();
     if(!this.activeNotes.length && this.allNotes.length){
       this.roles.mode='all';
       this.roles.excluded=[];
-      this.activeNotes=this.allNotes;
-      this.toast('En este modo no había notas para esa voz. Se muestran ambas.');
+      this.activeNotes=this._practiceNotes();
+      this.toast('No había notas en ese tramo para la voz elegida. Se muestran sus otros tramos.');
     }
-    const filtered=this.roles.mode!=='all' || !!this.roles.excluded?.length;
+    const filtered=this.roles.mode!=='all' || !!this.roles.excluded?.length || voices.some(n=>n>1);
+    $('#btn-voice-solfy').hidden=!filtered;
     $('#role-open').textContent=({lead:'Voz principal',chorus:'Coro',all:'Voces'})[this.roles.mode];
     $('#btn-edit').textContent=this.editor.active?'Cerrar editor':'Editar notas';
     this.roll.curve=filtered?null:this.data.pitchCurve;
@@ -538,6 +554,7 @@ export class Practice {
       detector: this.mic.backend,
       mix: this._mix,
       voiceRole:this.roles.mode,
+      ...(this.allNotes.some(n=>noteVoice(n)>1)?{voiceTrack:this.practiceVoice}:{}),
       report: r.report,
       partial: this.roles.mode!=='all' || !!this.roles.excluded?.length || this.sessionLoop || r.coverage < 0.9,
       level: r.level,
@@ -668,7 +685,7 @@ export class Practice {
   }
 
   _toggleEdit(on = !this.editor.active) {
-    const filtered=this.roles.mode!=='all'||this.roles.excluded?.length;
+    const filtered=this.roles.mode!=='all'||this.roles.excluded?.length||this.allNotes.some(n=>noteVoice(n)>1);
     if (!on && this.editor.dirty) {
       if(!confirm('Hay cambios sin guardar. ¿Descartarlos? Pulsa Cancelar para volver al editor y guardarlos.')) return false;
       this.notes=this.editBaseline;
@@ -695,6 +712,9 @@ export class Practice {
     const edited = this.data && this.data.edited && this.data.edited[this.diff];
     $('#ed-save').disabled = !this.editor.dirty;
     $('#ed-restore').disabled = !edited && !this.editor.dirty;
+    const selected=this.notes?.[this.roll.selected];
+    $('#ed-voice').disabled=!selected;
+    $('#ed-voice').value=String(noteVoice(selected));
   }
 
   async _confirmDiscard() {
@@ -894,9 +914,16 @@ export class Practice {
       this.applySettings();
     });
     const lyr = $('#show-lyrics');
+    const subtitles = $('#show-subtitles');
+    subtitles.checked = settings.showSubtitles;
+    subtitles.onchange = () => {
+      settings.showSubtitles = subtitles.checked;
+      this._lyricClock(this.player.time);
+    };
     lyr.checked = settings.showLyrics;
     lyr.addEventListener('change', () => {
       settings.showLyrics = lyr.checked;
+      subtitles.disabled = !lyr.checked;
       this.applySettings();
       this.refreshScore();
     });
@@ -1261,6 +1288,17 @@ export class Practice {
             };
             row.append(b);
           }
+          if(pitch!==note.pitch && noteVoice(note)===1){
+            const add=document.createElement('button');
+            add.className='btn';
+            add.textContent='Añadir '+midiName(pitch)+' a voz 2';
+            add.onclick=()=>{
+              if(!valid()) return;
+              if(this.editor.assignVoice(idx,2,pitch)) pairDialog.close();
+              else this.toast('Ya hay una nota de voz 2 en ese tramo.');
+            };
+            row.append(add);
+          }
           options.append(row);
         }
       }catch{ if(valid()) info.textContent='No se pudo analizar este tramo de voz.'; }
@@ -1299,13 +1337,43 @@ export class Practice {
     this.setView(this.view);
     $('#ed-save').addEventListener('click', () => this._save());
     $('#ed-restore').addEventListener('click', () => this._restore());
+    $('#ed-voice').onchange=({target})=>{
+      if(!this.editor.assignVoice(this.roll.selected,Number(target.value))){
+        this._updateEditBar();
+        this.toast('La voz elegida ya tiene una nota en ese tramo.');
+      }
+    };
+    $('#practice-voice').onchange=({target})=>{
+      this._finishSession('voice',true);
+      this.practiceVoice=Number(target.value);
+      this._applyNotes();
+      this._applyMix();
+      this._resetSession();
+    };
     $('#btn-midi').addEventListener('click', async () => {
       if (!this.id) return;
       if (this.editor.dirty) return this.toast('Guarda los cambios del editor para incluirlos en el MIDI.');
-      const filtered=this.roles.mode!=='all'||!!this.roles.excluded?.length;
-      if(filtered && !confirm('¿Exportar solo las notas visibles? Para guardar la melodía completa, vuelve a Voces y activa todas las partes.')) return;
-      const ok = await window.solfy.library.exportMidi(this.id, this.diff, filtered ? serializeNotes(this.notes) : null);
-      if (ok) this.toast('MIDI guardado.');
+      const assigned=this.allNotes.some(n=>noteVoice(n)>1);
+      const filtered=assigned||this.roles.mode!=='all'||!!this.roles.excluded?.length;
+      const prompt=assigned ? '¿Exportar la voz '+this.practiceVoice+' con los filtros de práctica actuales?' :
+        '¿Exportar solo las notas de la práctica? Para guardar la melodía completa, vuelve a Voces y activa todas las partes.';
+      if(filtered && !confirm(prompt)) return;
+      try {
+        const ok = await window.solfy.library.exportMidi(this.id, this.diff, filtered ? serializeNotes(this._practiceNotes()) : null);
+        if (ok) this.toast('MIDI guardado.');
+      } catch(e) { this.toast('No se pudo guardar el MIDI: '+e.message); }
+    });
+    $('#btn-voice-solfy').addEventListener('click', async () => {
+      if (!this.id) return;
+      if (this.editor.dirty) return this.toast('Guarda los cambios del editor para incluirlos en el paquete.');
+      const notes=serializeNotes(this._practiceNotes());
+      const voice=this.allNotes.some(n=>noteVoice(n)>1) ? this.practiceVoice : 0;
+      const part=voice ? 'la voz '+voice : 'la selección';
+      if (!notes.length || !confirm(`¿Exportar ${part} como canción independiente? El paquete incluye la guía actual y el acompañamiento disponible.`)) return;
+      try {
+        const result=await window.solfy.library.exportPackage(this.id,{voice,notes});
+        if (result) this.toast('Paquete .solfy de '+part+' guardado.');
+      } catch(e) { this.toast('No se pudo guardar el paquete: '+e.message); }
     });
 
     window.addEventListener('keydown', (e) => {

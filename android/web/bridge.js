@@ -53,7 +53,7 @@
       remove: function (id) { return sync('borrar', id); },
       rename: function (id, t) { return sync('renombrar', id, String(t)); },
       exportMidi: function (id, mode, notes) { return async('exportarMidi', id, mode, notes ? JSON.stringify(notes) : ''); },
-      exportPackage: function (id) { return async('exportarPaquete', id); },
+      exportPackage: function (id, selection) { return async('exportarPaquete', id, selection ? JSON.stringify(selection) : ''); },
       exportAllPackages: function () { return window.solfy.backup.export().then(function (r) { return r && { count: r.songs, dir: 'el respaldo' }; }); },
       exportMusicXml: function (id, mode, xml) { return async('exportarMusicXml', id, mode, xml); },
     },
@@ -92,6 +92,8 @@
     var controles = document.querySelector('#view-practice .controls');
     var barra = controles && controles.querySelector('.row');
     if (!barra || document.getElementById('btn-opciones')) return;
+    var editor = document.getElementById('editor-bar');
+    if (editor) controles.before(editor);
     var seek = document.getElementById('seek');
     if (seek) controles.insertBefore(Object.assign(document.createElement('div'), { className: 'row barra-seek' }), barra).appendChild(seek);
     var b = document.createElement('button');

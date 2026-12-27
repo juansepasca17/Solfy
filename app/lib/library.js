@@ -70,7 +70,11 @@ function sanitizeNotes(notes) {
       if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > 3600) throw new Error('Tiempo inválido');
       const midi = nameToMidi(n.note);
       const note = `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
-      return { note, freq: Math.round(440 * 2 ** ((midi - 69) / 12) * 100) / 100, start: Math.round(start * 1000) / 1000, end: Math.round(end * 1000) / 1000 };
+      return {
+        note, freq: Math.round(440 * 2 ** ((midi - 69) / 12) * 100) / 100,
+        start: Math.round(start * 1000) / 1000, end: Math.round(end * 1000) / 1000,
+        ...([2, 3, 4].includes(n.voice) ? { voice: n.voice } : {}),
+      };
     })
     .sort((a, b) => a.start - b.start);
 }
@@ -344,6 +348,7 @@ class Library {
       ...(entry.mix && ['both','piano','inst','pianoSoft','original','originalPiano'].includes(entry.mix)
         ? { mix:entry.mix } : {}),
       ...(['all','lead','chorus'].includes(entry.voiceRole)?{voiceRole:entry.voiceRole}:{}),
+      ...([1,2,3,4].includes(entry.voiceTrack)?{voiceTrack:entry.voiceTrack}:{}),
       ...(report ? { report } : {}),
       partial: !!entry.partial,
       level: ['relaxed', 'normal', 'strict'].includes(entry.level) ? entry.level : 'strict',

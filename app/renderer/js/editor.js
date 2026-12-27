@@ -1,3 +1,5 @@
+import { noteVoice } from './notation.js';
+
 // Editor básico de notas: seleccionar, borrar, ±semitono, unir con la siguiente, letra por nota, deshacer.
 
 export class NoteEditor {
@@ -13,6 +15,14 @@ export class NoteEditor {
     const cv = host.roll.canvas;
     // pointer events: sirven igual para mouse y para el dedo (celular)
     cv.addEventListener('pointerdown', (e) => this._down(e));
+    cv.addEventListener('pointermove', (e) => {
+      if (!this.active || e.pointerType !== 'mouse' || this._drag) return;
+      const {x,y}=this._pos(e);
+      const {roll,player}=this.h;
+      const n=this.h.getNotes()[roll.hitTest(x,y,player.time)];
+      const edge=n && Math.min(x-roll.x(n.start,player.time),roll.x(n.end,player.time)-x)<8;
+      cv.style.cursor=edge?'ew-resize':n?'pointer':'grab';
+    });
     window.addEventListener('pointermove', (e) => this._move(e));
     window.addEventListener('pointerup', () => (this._drag = null));
     window.addEventListener('pointercancel', () => (this._drag = null));
@@ -29,6 +39,8 @@ export class NoteEditor {
   enable(on) {
     this.active = on;
     if (!on) {
+      this.h.roll.canvas.style.cursor='';
+      this._drag=null;
       this.h.roll.selected = -1;
       this._closeLyric();
     }
@@ -61,6 +73,7 @@ export class NoteEditor {
     const { x, y } = this._pos(e);
     const idx = this.h.roll.hitTest(x, y, this.h.player.time);
     this.h.roll.selected = idx;
+    this.h.onSelect?.();
     if (idx >= 0) this.h.player.preview(this.h.getNotes()[idx].pitch + this.h.player.transpose);
     if(idx>=0){
       const roll=this.h.roll, n=this.h.getNotes()[idx];
@@ -81,6 +94,7 @@ export class NoteEditor {
       if(!d.saved && Math.abs(dx)<3) return;
       const value=d.initial[d.edge]+dx/this.h.roll.pps;
       this.resize(d.idx,d.edge,value,!d.saved);
+      d.idx=this.h.roll.selected;
       d.saved=true;
       return;
     }
@@ -92,13 +106,26 @@ export class NoteEditor {
     const ns=this.h.getNotes();
     const n=ns[idx];
     if(!n || !Number.isFinite(value)) return;
-    const lo=edge==='start' ? ns[idx-1]?.end??0 : n.start+0.05;
-    const hi=edge==='start' ? n.end-0.05 : ns[idx+1]?.start??this.h.player.duration;
+    const voice=noteVoice(n);
+    const previous=ns.findLast((item,i)=>i<idx && noteVoice(item)===voice);
+    const following=ns.find((item,i)=>i>idx && noteVoice(item)===voice);
+    const lo=edge==='start' ? previous?.end??0 : n.start+0.05;
+    const hi=edge==='start' ? n.end-0.05 : following?.start??this.h.player.duration;
     if(hi<lo) return;
     if(snapshot) this._snapshot();
     const next=ns.slice();
-    next[idx]={...n,[edge]:Math.max(lo,Math.min(hi,value))};
-    this.h.setNotes(next,this.h.getLyrics());
+    const updated={...n,[edge]:Math.max(lo,Math.min(hi,value))};
+    next[idx]=updated;
+    let lyrics=this.h.getLyrics();
+    if(updated.start<(ns[idx-1]?.start??0) || updated.start>(ns[idx+1]?.start??Infinity)){
+      const sorted=next.map((note,i)=>({note,text:lyrics[i]})).sort((a,b)=>a.note.start-b.note.start);
+      this.h.roll.selected=sorted.findIndex(item=>item.note===updated);
+      lyrics=sorted.map(item=>item.text);
+      this.h.setNotes(sorted.map(item=>item.note),lyrics);
+    } else {
+      this.h.roll.selected=idx;
+      this.h.setNotes(next,lyrics);
+    }
     this._changed();
   }
 
@@ -110,18 +137,38 @@ export class NoteEditor {
     this._changed();
   }
 
+  assignVoice(idx,voice,pitch) {
+    const ns=this.h.getNotes(), n=ns[idx];
+    if(!this.active || !n || ![1,2,3,4].includes(voice) || noteVoice(n)===voice) return false;
+    if(ns.some(other=>noteVoice(other)===voice && other.start<n.end && other.end>n.start)) return false;
+    this._snapshot();
+    const next=ns.slice(), lyrics=this.h.getLyrics().slice();
+    if(pitch===undefined) next[idx]={...n,voice};
+    else {
+      next.splice(idx+1,0,{...n,voice,pitch});
+      lyrics.splice(idx+1,0,'');
+      this.h.roll.selected=idx+1;
+    }
+    this.h.setNotes(next,lyrics);
+    this._changed();
+    return true;
+  }
+
   addAtCursor(){
     if(!this.active) return false;
     const ns=this.h.getNotes().slice(), lyrics=this.h.getLyrics().slice();
     const t=this.h.player.time;
     let i=ns.findIndex(n=>n.start>t);
     if(i<0) i=ns.length;
-    const prev=ns[i-1], split=prev && prev.end>t;
-    const end=split ? prev.end : Math.min(t+0.35,ns[i]?.start??this.h.player.duration);
+    const voice=noteVoice(ns[this.h.roll.selected]);
+    const p=ns.findLastIndex((n,index)=>index<i && noteVoice(n)===voice);
+    const prev=ns[p], following=ns.find((n,index)=>index>=i && noteVoice(n)===voice);
+    const split=prev && prev.end>t;
+    const end=split ? prev.end : Math.min(t+0.35,following?.start??this.h.player.duration);
     if(!Number.isFinite(end) || end-t<0.05 || (split && t-prev.start<0.05)) return false;
     this._snapshot();
-    if(split) ns[i-1]={...prev,end:t};
-    ns.splice(i,0,{start:t,end,pitch:prev?.pitch??ns[i]?.pitch??60});
+    if(split) ns[p]={...prev,end:t};
+    ns.splice(i,0,{start:t,end,pitch:prev?.pitch??following?.pitch??60,voice});
     lyrics.splice(i,0,'');
     this.h.setNotes(ns,lyrics);
     this.h.roll.selected=i;
@@ -142,6 +189,7 @@ export class NoteEditor {
     const idx = this.h.roll.hitTest(x, y, this.h.player.time);
     if (idx < 0) return;
     this.h.roll.selected = idx;
+    this.h.onSelect?.();
     const inp = this.h.lyricInput;
     inp.value = this.h.getLyrics()[idx] || '';
     inp.style.left = `${Math.max(8, x - 40)}px`;
@@ -212,12 +260,14 @@ export class NoteEditor {
       this._changed();
       return true;
     }
-    if (e.key.toLowerCase() === 'm' && idx + 1 < notes.length) {
+    if (e.key.toLowerCase() === 'm') {
+      const next=notes.findIndex((n,i)=>i>idx && noteVoice(n)===noteVoice(notes[idx]));
+      if(next<0) return false;
       this._snapshot();
-      const merged = { ...notes[idx], end: Math.max(notes[idx].end, notes[idx + 1].end) };
-      const text = lyrics[idx] || lyrics[idx+1] || '';
-      const nextNotes = notes.filter((_, i) => i !== idx + 1).map((n, i) => (i === idx ? merged : n));
-      const nextLyrics = lyrics.filter((_, i) => i !== idx + 1).map((l, i) => (i === idx ? text : l));
+      const merged = { ...notes[idx], end: Math.max(notes[idx].end, notes[next].end) };
+      const text = lyrics[idx] || lyrics[next] || '';
+      const nextNotes = notes.filter((_, i) => i !== next).map((n, i) => (i === idx ? merged : n));
+      const nextLyrics = lyrics.filter((_, i) => i !== next).map((l, i) => (i === idx ? text : l));
       this.h.setNotes(nextNotes, nextLyrics);
       this._changed();
       return true;
@@ -226,6 +276,7 @@ export class NoteEditor {
       const j = idx + (e.key === 'ArrowRight' ? 1 : -1);
       if (j >= 0 && j < notes.length) {
         this.h.roll.selected = j;
+        this.h.onSelect?.();
         this.h.player.seek(notes[j].start);
       }
       return true;

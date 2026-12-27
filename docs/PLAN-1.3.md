@@ -8,7 +8,7 @@ Aplicar desde el primer hito la guía [Trabajo con contexto reducido](CONTEXTO-R
 
 - Detectar varias voces principales, incluidas voces simultáneas en duetos. Mostrar confianza y permitir asignar manualmente cada nota. Si dos voces no se pueden separar con fiabilidad, indicarlo y ofrecer corrección.
 - Añadir un menú junto a Editar notas para crear, quitar y ajustar notas. Arrastrar cualquiera de los bordes cambia el inicio o el final en ambas direcciones. Mostrar vista previa, límites temporales, deshacer y controles táctiles.
-- Exportar la voz seleccionada a MIDI. Comprobar si los filtros actuales ya afectan la exportación y ofrecer una selección explícita. Validar que no se exporten notas de otras voces.
+- Exportar la voz seleccionada a MIDI y como canción independiente en .solfy. Validar que ambos archivos excluyan las otras notas y que reimportar el paquete no reemplace la canción completa.
 - Cerrar el motor tras comparar F1 por voz, errores de asignación, notas sobrantes y tiempos. Probar dúos con voces alternadas y simultáneas y verificar exportación y edición tras reabrir.
 
 ### Rutina respiratoria y cierre educativo
@@ -66,6 +66,18 @@ El 53,1 F1 previo procede de ocho clips de voz aislada. Repetir ese banco por se
 ### Hito de motor y rutina
 
 - [Resultados del banco y propuesta para mejorar más](../eval/RESULTADOS.md). El reataque con pulso supera cinco puntos en prueba local. Permanece opcional por los falsos positivos instrumentales. No se activó el apoyo de Whisper para crear notas.
-- Dos alturas en PC ofrece alternativas para una barra, con escucha y deshacer. Todavía falta seguir a cada cantante durante todo el dúo. Los paquetes y el MIDI siguen representando una sola melodía seleccionada.
-- Vocalia mantiene 21 días de práctica y 9 de aplicación con 12 opciones libres. Añadidos anticipo de la secuencia, pasos separados para soltar y tomar aire y rondas parametrizadas. Los intervalos son de práctica con respiraciones libres. Adaptación propia, sin copiar el curso ni reproducir técnicas forzadas.
+- Dos alturas en PC ofrece alternativas para una barra. En el editor se puede asignar una de cuatro voces, o añadir la segunda altura conservando la original. Desde Práctica se exporta la voz elegida a MIDI y a un .solfy con su guía y el acompañamiento. Los paquetes completos conservan todas las asignaciones. Las mezclas de prueba todavía no justifican el seguimiento automático de cada cantante.
+- Vocalia mantiene 21 días de práctica y 9 de aplicación con 16 opciones libres. Incluye anticipo de la secuencia, pasos separados para soltar y tomar aire y rondas parametrizadas. Los intervalos son de práctica con respiraciones libres. Se trata de una adaptación con instrucciones propias.
 - Siguiente verificación en PC y Android según docs/RELEVO.md. Probar el control experimental apagado y encendido, validar deshacer y reimportar y comprobar la guía en pantalla estrecha antes de considerar entrega.
+
+### Letra previa · prioridad del próximo relevo
+
+Probar la letra opcional antes de segmentar. Conservar el original y alinear frases, fonemas y sílabas con la voz aislada. Usar sus tiempos como pistas para los ataques, sin forzar una nota por sílaba ni borrar solos, coros o melismas por falta de texto. Si hay poca confianza, conservar el análisis acústico y señalar dudas.
+
+Comparar el mismo audio sin letra, con Whisper y con letra pegada. Medir F1 de notas a ±50 ms y ±50 cents, error de inicio silábico, falsos positivos por minuto instrumental y recuperación de melismas. Reproducir Layla en 143,76 s y validar en canciones reservadas según §4. Registrar resultados en eval/RESULTADOS.md antes de activar cambios.
+
+El primer ensayo de letra previa queda fuera del motor activo. En 32 fragmentos de voz anotada el alineamiento forzado de frases recuperó una nota adicional y sumó unos 13 minutos de análisis en CPU. La siguiente prueba debe localizar consonantes y comienzos de vocal con un alineador de bajo coste. Véanse [resultados](../eval/RESULTADOS.md#letra-previa-y-ataques-de-nota).
+
+### Identidad de voces · decisión para 1.3
+
+La asignación automática por timbre queda fuera de la candidata. En los turnos alternados del banco CSD, el método guiado acertó 25 de 34 asignaciones y dejó 15 de 49 segundos sin etiqueta. En controles de un solo cantante propuso una segunda voz en 4 de 23 segundos. El editor conserva la asignación manual y permite exportar la voz elegida en MIDI y .solfy. El banco se puede repetir con otros ejemplos locales. [Mediciones y umbrales de aceptación](../eval/RESULTADOS.md#13--identidad-vocal-por-timbre).

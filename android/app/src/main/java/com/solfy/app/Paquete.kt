@@ -181,22 +181,53 @@ class Paquete(private val bib: Biblioteca, private val versionApp: String) {
     }
 
     /** Escribe el .solfy de una canción (por ejemplo, para devolverla al PC con las ediciones del celular). */
-    fun exportar(id: String, salida: OutputStream) {
+    fun exportar(id: String, salida: OutputStream, seleccion: JSONArray? = null, voz: Int = 0) {
         val s = bib.cancion(id)
         require(s != null && s.optString("status") == "ready") { "La canción no está lista" }
         val d = bib.dir(id)
         val archivos = mutableListOf<String>()
+        val titulo = s.optString("title").let {
+            if (seleccion == null) it else {
+                val sufijo = if (voz in 1..4) " (voz $voz)" else " (selección)"
+                it.take(120 - sufijo.length) + sufijo
+            }
+        }
         ZipOutputStream(salida).use { zip ->
+            if (seleccion != null) {
+                val notas = Validar.notas(seleccion)
+                require(notas.length() > 0) { "No hay notas para exportar" }
+                val notasMidi = List(notas.length()) { i ->
+                    val nota = notas.getJSONObject(i)
+                    nota.remove("voice")
+                    Triple(nota.getString("note"), nota.getDouble("start"), nota.getDouble("end"))
+                }
+                val alturas = notasMidi.map { Midi.nombreAMidi(it.first) }
+                val meta = (Biblioteca.leerJson(File(d, "meta.json")) as? JSONObject)
+                    ?: throw IllegalArgumentException("meta.json inválido")
+                meta.put("title", titulo).put("lyrics", false)
+                    .put("range", JSONObject().put("low", alturas.min()).put("high", alturas.max()))
+                val json = notas.toString().toByteArray(Charsets.UTF_8)
+                val midi = Midi.construir(notasMidi, titulo, meta.optDouble("tuning_offset_cents", 0.0))
+                for ((nombre, bytes) in listOf(
+                    "notes.json" to json, "notes_learning.json" to json,
+                    "meta.json" to meta.toString().toByteArray(Charsets.UTF_8),
+                    "melody.mid" to midi, "melody_learning.mid" to midi,
+                )) {
+                    agregar(zip, nombre, bytes, comprimir = nombre.endsWith(".json"))
+                    archivos += nombre
+                }
+            }
             for (f in JSON + BINARIOS) {
+                if (seleccion != null && f != "instrumental.ogg") continue
                 val a = File(d, f)
                 if (!a.isFile) continue
                 agregar(zip, f, a.readBytes(), comprimir = f.endsWith(".json"))
                 archivos += f
             }
             val manifiesto = JSONObject()
-                .put("app", "solfy").put("format", FORMATO).put("id", id)
-                .put("title", s.optString("title")).put("duration", s.optDouble("duration", 0.0))
-                .put("hasLyrics", s.optBoolean("hasLyrics")).put("source", s.optString("source", "audio"))
+                .put("app", "solfy").put("format", FORMATO).put("id", if (seleccion == null) id else UUID.randomUUID().toString())
+                .put("title", titulo).put("duration", s.optDouble("duration", 0.0))
+                .put("hasLyrics", seleccion == null && s.optBoolean("hasLyrics")).put("source", s.optString("source", "audio"))
                 .put("exportedBy", "Solfy Android $versionApp").put("exported", Instant.now().toString())
                 .put("files", JSONArray(archivos))
             agregar(zip, "manifest.json", manifiesto.toString(2).toByteArray(Charsets.UTF_8), comprimir = true)

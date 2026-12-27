@@ -28,17 +28,24 @@ export function englishName(midi) {
 
 export const midiToFreq = (m) => 440 * 2 ** ((m - 69) / 12);
 export const freqToMidi = (f) => 69 + 12 * Math.log2(f / 440);
+export const noteVoice = (n) => [2, 3, 4].includes(n?.voice) ? n.voice : 1;
 
 /** Convierte el notes.json del motor en objetos de trabajo {pitch,start,end}. */
 export function parseNotes(list) {
   return (list || [])
-    .map((n) => ({ pitch: nameToMidi(n.note), start: +n.start, end: +n.end }))
+    .map((n) => ({
+      pitch: nameToMidi(n.note), start: +n.start, end: +n.end,
+      ...(noteVoice(n) > 1 ? { voice: n.voice } : {}),
+    }))
     .filter((n) => Number.isFinite(n.pitch) && n.end > n.start)
     .sort((a, b) => a.start - b.start);
 }
 
 export function serializeNotes(notes) {
-  return notes.map((n) => ({ note: englishName(n.pitch), freq: Math.round(midiToFreq(n.pitch) * 100) / 100, start: n.start, end: n.end }));
+  return notes.map((n) => ({
+    note: englishName(n.pitch), freq: Math.round(midiToFreq(n.pitch) * 100) / 100, start: n.start, end: n.end,
+    ...(noteVoice(n) > 1 ? { voice: n.voice } : {}),
+  }));
 }
 
 export function fmtTime(s) {

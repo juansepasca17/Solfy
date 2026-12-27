@@ -427,7 +427,8 @@ async function renderHistory() {
       const date = `${d.toLocaleDateString('es')} ${d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`;
       // los intentos anteriores a la v0.3.1 se calificaron con el criterio estricto
       const nivel = { relaxed: ' · relajada', normal: '', strict: ' · estricta' }[r.level || 'strict'];
-      const role = r.voiceRole==='lead'?' · principal':r.voiceRole==='chorus'?' · coro':'';
+      const role = (r.voiceTrack?' · voz '+r.voiceTrack:'') +
+        (r.voiceRole==='lead'?' · principal':r.voiceRole==='chorus'?' · coro':'');
       const mode = `${r.mode === 'learning' ? 'Aprendizaje' : 'Normal'}${nivel}${role}${r.octaveFree ? ' · oct. libre' : ''}${r.partial ? ' · parcial' : ''}`;
       const tr = r.transpose ? (r.transpose > 0 ? `+${r.transpose}` : r.transpose) : '0';
       return `<tr><td>${esc(date)}</td><td>${esc(r.title)}</td><td>${esc(mode)}</td><td class="num">${Math.round(r.speed * 100)}%</td><td class="num">${esc(tr)}</td><td class="num">${r.hitPct.toFixed(0)}%</td><td class="num"><strong>${r.score.toFixed(1)}</strong><span class="grade">${esc(r.grade)}</span></td></tr>`;

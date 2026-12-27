@@ -76,12 +76,18 @@
         <span class="muted">Selecciona una barra · ↑/↓ semitono · Doble clic para editar letra</span>
         <span class="spacer"></span>
         <span class="ed-touch" role="group" aria-label="Editar la nota seleccionada">
-          <details class="ed-time"><summary class="btn mini">Duración ▾</summary>
+          <details class="ed-time"><summary class="btn mini">Ajustar nota ▾</summary>
             <div><button class="btn mini" id="ed-add">Añadir o dividir aquí</button>
               <span>Inicio</span><button class="btn mini" data-edge="start" data-delta="-0.05">−50 ms</button><button class="btn mini" data-edge="start" data-delta="0.05">+50 ms</button>
               <span>Fin</span><button class="btn mini" data-edge="end" data-delta="-0.05">−50 ms</button><button class="btn mini" data-edge="end" data-delta="0.05">+50 ms</button>
             </div></details>
           <button class="btn mini" data-platform="process" id="ed-voices">Dos alturas</button>
+          <label class="field">Asignar voz
+            <select id="ed-voice" disabled>
+              <option value="1">Voz 1</option><option value="2">Voz 2</option>
+              <option value="3">Voz 3</option><option value="4">Voz 4</option>
+            </select>
+          </label>
           <button class="btn mini" id="ed-lyric">Editar letra</button>
           <button class="btn mini" data-ed-key="ArrowUp" title="Subir un semitono (↑)">▲</button>
           <button class="btn mini" data-ed-key="ArrowDown" title="Bajar un semitono (↓)">▼</button>
@@ -150,11 +156,14 @@
         <label class="check"><input type="checkbox" id="show-curve"> Voz original</label>
         <label class="check" title="Pinta de rojo las notas que más fallas en esta canción, sumando todos tus intentos"><input type="checkbox" id="show-heat"> Mapa de fallos</label>
         <span class="lyrics-wrap" id="lyrics-toggle-wrap"><label class="check"><input type="checkbox" id="show-lyrics" checked> Letra</label> <select id="lyrics-by" aria-label="Cómo se muestra la letra" title="Cómo se reparte la letra en las notas"><option value="word">por palabras</option><option value="syllable">por sílabas</option></select></span>
+        <label class="check" id="subtitle-wrap"><input type="checkbox" id="show-subtitles"> Subtítulos</label>
         <button class="btn" id="role-open">Voces</button>
+        <label class="field" id="practice-voice-wrap" hidden>Practicar voz <select id="practice-voice"></select></label>
         <button class="btn" id="btn-edit">Editar notas</button>
         <button class="btn" id="btn-paste-lyrics" title="Pega la letra real y Solfy la acomoda en las notas">📝 Pegar letra</button>
         <button class="btn" id="btn-find-lyrics" data-platform="process">Buscar letra ↗</button>
         <button class="btn" id="btn-midi">Exportar MIDI</button>
+        <button class="btn" id="btn-voice-solfy" hidden>Exportar voz .solfy</button>
       </div>
       <div class="row wrap" id="score-tools" hidden>
         <label class="check"><input type="checkbox" id="score-solfege" checked> Do-Re-Mi bajo las notas</label>

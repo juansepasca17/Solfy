@@ -318,3 +318,55 @@ Escucha dirigida de cuatro extractos de 20 s antes de consultar las guías. Cont
 | Mr. Roboto 95 s | 42 → 43 | 1 → 1 | Comprobar la articulación próxima a 113,25 s. |
 
 No se cumplió la reducción de falsos positivos instrumentales. En Gitana siguen apareciendo notas de instrumento entre 30 y 34 s. Las cuatro extracciones terminaron. En La cura, DirectML informó 887A0006 con otra inferencia simultánea y pasó a CPU (179,1 s, pico 2143 MiB). La concurrencia es una hipótesis, no una causa comprobada. Repetir en serie antes de comparar rendimiento. La comprobación de estos extractos no reemplaza las 30 comparaciones ciegas ni una anotación humana de tiempos.
+## Letra previa y ataques de nota
+
+Se comparó la misma curva tonal y el mismo detector con reataque y pulso en 32 ventanas de ocho canciones del banco CSD local. Son 1.089 notas de referencia, mezcla de inglés y coreano y voz aislada. La transcripción y los tiempos estimados se calcularon con Whisper turbo int8, tres hilos y sin conexión. En el tercer modo el texto sin tiempos reforzó frases con tres coincidencias exactas como mínimo. Solo se admitieron nuevos cortes respaldados por un valle acústico. Las anotaciones de notas entraron exclusivamente en la medición.
+
+| Ventanas (s) | Sin letra P / R / F1 | Whisper P / R / F1 | Letra previa P / R / F1 |
+|---|---|---|---|
+| 0–16 | 64,29 / 62,17 / 62,74 | 64,04 / 62,17 / 62,63 | 64,29 / 62,17 / 62,74 |
+| 16–24 | 63,19 / 61,55 / 62,08 | 62,91 / 62,07 / 62,25 | 63,19 / 61,55 / 62,08 |
+| 24–56 | 60,62 / 60,77 / 60,45 | 60,63 / 61,32 / 60,73 | 60,62 / 60,77 / 60,45 |
+| 56–88 | 61,02 / 59,49 / 59,70 | 60,93 / 59,76 / 59,81 | 61,13 / 59,76 / 59,90 |
+
+Tolerancias de ±50 ms y ±50 cents. Promedio macro F1 61,24 sin letra, 61,36 con Whisper y 61,29 con letra previa. La letra previa suma un acierto y una nota estimada. Whisper suma cinco aciertos y nueve notas estimadas. Los tiempos acumulados fueron 953 s de Whisper y 780 s adicionales de alineación. En 23 inicios de palabra coreanos emparejables en ambos modos, las medianas por ventana de la letra previa estuvieron entre 141 y 278 ms. La muestra de palabras compartidas favorece los casos fáciles y no mide cobertura de sílabas. Las anotaciones inglesas usan fonemas y requieren su propio mapeo.
+
+La variante ligera que usa la letra para confirmar tiempos ya calculados por Whisper añadió menos de 0,1 s al banco y quedó en 61,19 F1. Sumó un acierto y cuatro notas estimadas. La coincidencia textual por sí sola no aporta evidencia suficiente para mover ataques.
+
+Decisión. Conservar el detector actual. El ensayo no acredita reducción de notas falsas en instrumentales ni recuperación de melismas. Para un salto grande, separar evidencia de voz e instrumento y localizar ataques silábicos con ventanas acústicas cortas, usando el texto solo allí donde concuerda con el audio. Repetir con ejemplos anotados de salsa, acústico y dúos.
+
+Reproducción local con `engine/.venv/Scripts/python.exe scripts/bench_lyrics13.py --extract`. Omitir `--extract` si ya están las pistas del ensayo en `eval/cache/lyrics13`.
+
+## Dos alturas en mezclas controladas
+
+Se mezclaron cuatro pares de fragmentos anotados de CSD y se probó la función de Dos alturas en ventanas de 260 ms. Medimos solo ventanas alejadas de transiciones. El acierto exige las dos alturas MIDI exactas, sin asignar identidad a un cantante.
+
+| Mezcla | Ventanas con dos alturas de referencia | Pares propuestos | Pares exactos |
+|---|---:|---:|---:|
+| Voces al mismo nivel RMS | 65 | 29 | 28 |
+| Segunda voz aproximadamente 7 dB más baja | 65 | 22 | 22 |
+
+En 213 ventanas de control con una pista de voz no se propuso ningún par. De las 65 ventanas con dos voces, 17 tienen intervalos que el método actual excluye por diseño, incluidos unísonos y octavas. El banco no representa un dúo grabado en la misma sala. La detección sirve para ofrecer candidatos en el editor. Para automatizar el seguimiento haría falta cubrir esos intervalos, medir errores de asignación al cruzarse ambas voces y probar con instrumentos. Reproducción con `engine/.venv/Scripts/python.exe scripts/bench_duet13.py`.
+
+### Cribado de notas instrumentales
+
+Se comparó la energía y la similitud espectral cerca de los cinco primeros armónicos entre la voz aislada y el acompañamiento, en ventanas de 55 ms. En el tramo instrumental de Gitana (30–40 s), tres de las cuatro notas falsas eran de 30 a 39 dB más fuertes en la pista etiquetada como voz. Su similitud se solapó con notas de los controles de Botas del charro (56–63 s) y A fuego lento (151–163 s). Tampoco una regla de similitud alta es suficiente. El intervalo de A fuego lento cerca de 160,94 s da 0,88 y aún necesita verificación perceptiva. Se descarta este filtro como criterio automático de borrado. Los tres tramos sirven para probar un detector que sí distinga timbres.
+## 1.3 · Identidad vocal por timbre
+
+`scripts/bench_voices13.py` compara agrupamiento de dos timbres y clasificación con dos ejemplos de voz. Usa descriptores espectrales de 80 ms, sin frecuencia fundamental como variable de identidad. En el agrupamiento, los ejemplos solo fijan la correspondencia entre etiquetas y voces para medir. En el método guiado, los ejemplos sí intervienen en la asignación. Los turnos reservados quedan fuera de esos ejemplos.
+
+Cuatro pares de CSD. Turnos alternados con voces grabadas por separado, mezclas a nivel similar y con la segunda voz a 0,45 de amplitud, y controles de una sola voz con dos ejemplos del mismo cantante. Umbrales estándar y estricto. Se exige un mínimo de tres votos de timbre compatibles para emitir una etiqueta por segundo. Las cifras miden identidad, no aciertos de notas ni calidad de los stems.
+
+| Método | Turnos alternados correctos / asignados | Cobertura de alternados | F1 macro de identidad | Abstención en mezclas | Falsa voz 2 en solista |
+|---|---:|---:|---:|---:|---:|
+| Agrupamiento estándar | 22/40 | 40/49 | 48,6 % | 7/32 | 10/23 |
+| Agrupamiento estricto | 9/15 | 15/49 | 28,0 % | 25/32 | 5/23 |
+| Dos ejemplos estándar | 25/34 | 34/49 | 60,2 % | 21/32 | 4/23 |
+| Dos ejemplos estricto | 1/1 | 1/49 | 3,7 % | 32/32 | 0/23 |
+
+- **Amárrame.** Con ejemplos de 11–13 y 40–43 s, el método guiado estándar asignó bien 2/6 segundos reservados, se abstuvo en los otros cuatro y se abstuvo en 4/4 segundos de superposición anotada. El agrupamiento asignó uno de los seis segundos solistas correctamente y etiquetó tres de cuatro segundos superpuestos. Al invertir el conjunto de ejemplos, la ventana 86–89 s solo aportó cinco cuadros de nota útiles y el método guiado se abstuvo. Por sí sola, esta ventana no prueba una confusión de timbre.
+- **A fuego lento.** El control original de 158–162 s incluía el final del coro. Con referencias corregidas de 159–160,5 y 160,5–162 s, el agrupamiento atribuyó un segundo del conjunto de 188–190 s a una sola persona. Las dos variantes guiadas se abstuvieron en ambos segundos. El control instrumental inicial quedó sin etiqueta.
+- **Revisión auditiva.** En Amárrame, 90–95 s da 32 cuadros útiles frente a cinco en 86–89 s. Usando 123–126 y 90–95 como referencias, el método guiado acertó 4/5 segundos solistas y atribuyó a una sola persona los cuatro segundos de superposición. Al invertir referencias y prueba acertó 3/8 y se abstuvo en los cuatro segundos superpuestos. Es un contraste exploratorio. La tabla CSD se mantiene independiente. Se corrigió el conteo estricto con la diagonal de la matriz (5 + 4 aciertos).
+- **Tiempo local del ensayo inicial.** 6,68 s para los cuatro pares CSD y los dos stems de canciones, con dos hilos de OpenBLAS. Incluye decodificación y cálculo de matrices. No mide separación ni transcripción.
+
+**Decisión para la 1.3.** La asignación por timbre permanece en evaluación. El mejor F1 observado fue 60,2 % y una de cada seis ventanas del control solista recibió una segunda voz con esa configuración. El modo estricto casi elimina la cobertura. Se conservan el editor y las exportaciones manuales por voz. Volver a evaluar una representación de identidad específica para canto, con licencia libre, uso local y varios ejemplos independientes por cantante. Propuesta de aceptación en material reservado: ≥90 % de precisión entre asignaciones, ≥50 % de cobertura en turnos solistas, ≥80 % de abstención en superposiciones que no se puedan descomponer y ≤5 % de falsas segundas voces en solistas.

@@ -1,18 +1,17 @@
-**Solfy 1.0** 🎉: la letra sale mucho mejor, y Solfy queda completo en PC y Android.
+# Solfy y Vocalia 1.3.0
 
-**Letra con Whisper large-v3-turbo**
-- El modelo de letra pasa de Whisper *small* a **large-v3-turbo** (OpenAI, licencia MIT), y sigue funcionando sin internet.
-- Medido en Gitana contra la letra real: **89 % de palabras correctas** (antes 84 %); los errores bajan más de un tercio.
-- Con GPU casi no tarda más, porque corre al mismo tiempo que la detección de notas. Sin GPU, la letra tarda alrededor de un minuto más en una canción de 7 minutos.
-- Las canciones que ya tienes no cambian. Para usar el modelo nuevo vuelve a subir la canción con "Transcribir letra".
+## Solfy
 
-**Todo lo que trae Solfy 1.0**
-- Separa la voz de cualquier MP3 y saca la melodía en notas (barras o **partitura**), con piano guía, mezclas (con o sin cantante) y cambio de tono real de la pista.
-- **Tu turno**: puntaje con tres niveles de exigencia, práctica por frases, cuenta regresiva tranquila ("3, 2, 1", ajustable en *Ajustes*), metrónomo, afinador, 🎯 Mi tono, 🔍 zoom que sigue la melodía, **escucha tu toma** al terminar y mapa de fallos.
-- Letra sílaba por nota, **📝 Pegar letra**, editor de notas y exportar MIDI.
-- **🎙 Mis tomas** (nuevo en la 1.0): toca 💾 Guardar toma al terminar de cantar y la toma queda en *Historial → Mis tomas*, donde puedes escucharla ▶, sacarla como archivo de audio ⬇ o borrarla ✕. Solo se guardan las que tú eliges y nunca salen en los paquetes ni en los respaldos.
-- Historial con racha, biblioteca con búsqueda y respaldo completo.
-- **Solfy para Android**: exporta con 📱 desde el PC y practica en el celular.
-- **Privacidad**: todo se queda en tu equipo. La app de PC bloquea la red y la de Android no tiene permiso de internet.
+- En **Editar notas**, usa **Ajustar nota** o arrastra los bordes de una barra. Puedes añadir, dividir o eliminar notas, asignarlas a una de cuatro voces y deshacer cambios.
+- Selecciona una voz para practicarla o exportar sus notas en MIDI o en un paquete .solfy independiente con el acompañamiento disponible. El paquete por voz omite la grabación vocal original y la letra. Conserva el paquete completo para volver a editar todas las voces.
+- En PC, **Dos alturas** propone alternativas para una nota. La asignación de cada cantante sigue siendo manual.
+- Puedes ocultar los subtítulos sin quitar la letra de las barras. La importación de letra sigue siendo experimental. Algunas frases pueden quedar pendientes o desajustadas. Revisa los tiempos y corrige la letra nota por nota.
+- En PC, **Repeticiones y pulso** es opcional. Puede recuperar ataques repetidos y también añadir notas de instrumentos.
 
-**Instalación:** en el PC, `Solfy-Setup-1.0.0.exe`; en Android, `Solfy-1.0.0-android.apk`. Se instalan encima de la versión anterior sin perder tu biblioteca. Ninguno está firmado por una tienda, así que Windows y Android van a mostrar un aviso la primera vez.
+## Vocalia
+
+En **Rutinas** encontrarás un calentamiento de cinco minutos, 21 días de control del aire, nueve días de aplicación al canto y 16 ejercicios libres. El temporizador admite varias respiraciones durante cada intervalo. Puedes pausar o adelantar pasos.
+
+## Instalación
+
+En Windows elige `Solfy-Setup-1.3.0.exe`. En Android elige `Solfy-1.3.0-android.apk`. Para practicar en el móvil, procesa la canción en el PC y copia el archivo .solfy.

@@ -57,10 +57,15 @@ export class PianoRoll {
 
   setNotes(notes, transpose) {
     this.notes = notes;
+    // Las voces se ordenan por inicio, pero sus finales pueden cruzarse.
+    this.latestEnds = new Float64Array(notes.length);
+    let latestEnd = 0;
     this.transpose = transpose;
     let lo = Infinity;
     let hi = -Infinity;
-    for (const n of notes) {
+    for (const [index, n] of notes.entries()) {
+      latestEnd = Math.max(latestEnd, n.end);
+      this.latestEnds[index] = latestEnd;
       lo = Math.min(lo, n.pitch);
       hi = Math.max(hi, n.pitch);
     }
@@ -180,7 +185,7 @@ export class PianoRoll {
     let hi = this.notes.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (this.notes[mid].end < t) lo = mid + 1;
+      if (this.latestEnds[mid] < t) lo = mid + 1;
       else hi = mid;
     }
     return lo;

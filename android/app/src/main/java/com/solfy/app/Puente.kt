@@ -71,12 +71,23 @@ class Puente(private val actividad: MainActivity, private val web: WebView, priv
     private fun nombreSeguro(id: String) = (bib.cancion(id)?.optString("title") ?: "cancion").replace(Regex("""[<>:"/\\|?*\x00-\x1f]"""), "_").take(100)
 
     @JavascriptInterface
-    fun exportarPaquete(id: Int, songId: String) {
-        val nombre = "${nombreSeguro(songId)}.solfy"
+    fun exportarPaquete(id: Int, songId: String, seleccion: String) {
+        val datos = try {
+            require(seleccion.length <= 3_000_000) { "La selección es demasiado grande" }
+            if (seleccion.isEmpty()) null else JSONObject(seleccion)
+        } catch (e: Exception) {
+            entregar(id, error(e))
+            return
+        }
+        val voz = datos?.optInt("voice", 0) ?: 0
+        val sufijo = if (datos == null) "" else if (voz in 1..4) " (voz $voz)" else " (selección)"
+        val nombre = "${nombreSeguro(songId)}$sufijo.solfy"
         actividad.crearDocumento(nombre, "application/octet-stream") { uri ->
             diferido(id) {
                 if (uri == null) return@diferido JSONObject.NULL
-                actividad.contentResolver.openOutputStream(uri, "wt")!!.use { paquete.exportar(songId, it) }
+                actividad.contentResolver.openOutputStream(uri, "wt")!!.use {
+                    paquete.exportar(songId, it, datos?.getJSONArray("notes"), voz)
+                }
                 JSONObject().put("path", nombre).put("mb", actividad.tamanoMb(uri))
             }
         }

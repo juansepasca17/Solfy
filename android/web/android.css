@@ -53,7 +53,10 @@ body { font-size: 15px; }
 .hud-note { font-size: 44px; }
 .hud-label { font-size: 17px; }
 .hud-live { font-size: 22px; }
-.editor-bar { flex-wrap: wrap; bottom: 6px; left: 6px; right: 6px; }
+.view.practice > .editor-bar { position: static; flex: none; max-height: 28vh; margin: 6px; }
+html:not(.opciones-abiertas) .editor-bar:not([hidden]) + .controls {
+  position: relative;
+}
 .editor-bar .muted { display: none; }
 input[type="range"] { min-height: 28px; }
 

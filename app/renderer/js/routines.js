@@ -140,7 +140,7 @@ export function routinePanel(stop){
   function refresh(){
     const done=new Set(settings.breathDone||[]);
     count.textContent=done.size+' de 30 días';
-    picker.replaceChildren(...days.map((text,i)=>new Option((done.has(i+1)?'✓ ':'')+(i+1)+' · '+text,i+1)));
+    picker.replaceChildren(...days.map((text,i)=>new Option((done.has(i+1)?'✓ ':'')+'Día '+(i+1)+' · '+text,i+1)));
     picker.value=String(days.findIndex((_,i)=>!done.has(i+1))+1 || 30);
   }
   refresh();
@@ -158,8 +158,8 @@ export function routinePanel(stop){
   const interval=element('select'), rounds=element('select');
   interval.setAttribute('aria-label','Segundos por ronda');
   rounds.setAttribute('aria-label','Número de rondas');
-  for(const n of [10,12,15,20,30]) interval.add(new Option(n+' s',n));
-  for(const n of [1,2,3]) rounds.add(new Option(n+(n===1?' ronda':' rondas'),n));
+  for(const n of [6,10,12,15,20,30,35,40,45,60]) interval.add(new Option(n+' s',n));
+  for(const n of [1,2,3,6]) rounds.add(new Option(n+(n===1?' ronda':' rondas'),n));
   interval.value='15';
   rounds.value='2';
   const build=()=>breathing(1,card.value,{seconds:Number(interval.value),rounds:Number(rounds.value)});

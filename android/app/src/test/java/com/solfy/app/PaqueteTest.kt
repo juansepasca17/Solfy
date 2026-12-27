@@ -50,18 +50,42 @@ class PaqueteTest {
         val a = bibTemporal()
         val pa = Paquete(a, "test")
         pa.importar(ByteArrayInputStream(pc))
-        a.guardarNotas(id, "normal", JSONArray().put(JSONObject().put("note", "G4").put("start", 0.5).put("end", 1.0)))
+        a.guardarNotas(id, "normal", JSONArray()
+            .put(JSONObject().put("note", "G4").put("start", 0.5).put("end", 1.0))
+            .put(JSONObject().put("note", "A4").put("start", 0.5).put("end", 1.0).put("voice", 2)))
         val buf = ByteArrayOutputStream()
         pa.exportar(id, buf)
 
         val b = bibTemporal()
         val r = Paquete(b, "test").importar(ByteArrayInputStream(buf.toByteArray()))
         assertFalse(r.actualizada)
-        assertEquals("G4", b.cargar(id).getJSONArray("notes").getJSONObject(0).getString("note"))
+        val guardadas = b.cargar(id).getJSONArray("notes")
+        assertEquals("G4", guardadas.getJSONObject(0).getString("note"))
+        assertEquals(2, guardadas.getJSONObject(1).getInt("voice"))
+        val seleccion = JSONArray().put(guardadas.getJSONObject(1))
+        assertEquals(listOf(69), Midi.leer(b.midiSeleccion(id, seleccion)).notes.map { it.pitch })
         assertTrue(b.cargar(id).getJSONObject("edited").getBoolean("normal"))
         // reimportar en la misma biblioteca: actualiza, no duplica
         assertTrue(Paquete(b, "test").importar(ByteArrayInputStream(buf.toByteArray())).actualizada)
         assertEquals(1, b.lista().length())
+
+        val derivado = ByteArrayOutputStream()
+        Paquete(b, "test").exportar(id, derivado, seleccion, 2)
+        val copia = Paquete(b, "test").importar(ByteArrayInputStream(derivado.toByteArray()))
+        val copiaId = copia.cancion.getString("id")
+        assertFalse(copia.actualizada)
+        assertTrue(copiaId != id)
+        val paqueteVoz = b.cargar(copiaId)
+        for (modo in listOf("notes", "notesLearning")) {
+            val editadas = paqueteVoz.getJSONArray(modo)
+            assertEquals(1, editadas.length())
+            assertEquals("A4", editadas.getJSONObject(0).getString("note"))
+            assertFalse(editadas.getJSONObject(0).has("voice"))
+        }
+        assertTrue(b.medio(copiaId, "instrumental.ogg") != null)
+        assertEquals(null, b.medio(copiaId, "vocals.ogg"))
+        assertEquals(listOf(69), Midi.leer(b.rutaMidi(copiaId, "normal").readBytes()).notes.map { it.pitch })
+        assertEquals(2, b.cargar(id).getJSONArray("notes").length())
     }
 
     @Test fun `un paquete con rutas peligrosas no escribe fuera de la biblioteca`() {

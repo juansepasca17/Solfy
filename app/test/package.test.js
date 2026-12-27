@@ -72,6 +72,39 @@ test('reimportar el mismo paquete con ediciones actualiza la canción sin duplic
   assert.strictEqual(a.load(id).notes[0].note, 'C4');
 });
 
+test('el paquete conserva las asignaciones y permite exportar una voz como canción independiente', async () => {
+  const a=tmpLibrary(), id=await fakeSong(a);
+  const notes=[
+    {note:'C4',start:0.5,end:1.5},
+    {note:'G4',start:0.5,end:1.5,voice:2},
+    {note:'A4',start:1.5,end:2,voice:2},
+  ];
+  await a.saveNotes(id,'normal',notes);
+  const exported=new Packager(a,'test').exportSong(id);
+  const b=tmpLibrary();
+  await new Packager(b,'test').importPackage(exported);
+  const saved=b.load(id).notes;
+  assert.deepEqual(saved.map(note=>note.voice),[undefined,2,2]);
+  const notesVoice2=saved.filter(note=>note.voice===2);
+  const selected=b.selectedMidi(id,notesVoice2);
+  assert.deepEqual(parseMidi(selected).notes.map(note=>note.pitch),[67,69]);
+  const voicePackager=new Packager(b,'test');
+  const single=voicePackager.exportSong(id,{selection:{voice:2,notes:notesVoice2}});
+  const {song,updated}=await voicePackager.importPackage(single);
+  assert.equal(updated,false);
+  assert.notStrictEqual(song.id,id);
+  assert.equal(song.title,'Prueba (voz 2)');
+  const reimported=b.load(song.id);
+  assert.deepEqual(reimported.notes.map(n=>n.note),['G4','A4']);
+  assert.deepEqual(reimported.notes,reimported.notesLearning);
+  assert.equal(reimported.notes[0].voice,undefined);
+  assert.deepEqual(reimported.media,{instrumental:true,vocals:false});
+  assert.equal(reimported.lyrics,null);
+  assert.deepEqual(parseMidi(fs.readFileSync(b.midiPath(song.id,'normal'))).notes.map(n=>n.pitch),[67,69]);
+  assert.equal(b.load(id).notes.length,3);
+  assert.throws(()=>voicePackager.exportSong(id,{selection:{voice:2,notes:[]}}),/No hay notas/);
+});
+
 test('un paquete con rutas peligrosas o archivos extra no escribe fuera de la biblioteca', async () => {
   const lib = tmpLibrary();
   const evil = zipSync({

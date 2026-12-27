@@ -48,6 +48,12 @@ export function selectVoice(notes,roles) {
 
 // Un tramo sin palabras puede contener una vocal sostenida o improvisación.
 // Ofrecer solo huecos largos con notas y dejar la decisión al cantante.
+export function isolatedIntro(notes) {
+  const [first, next] = notes;
+  if (!next || first.start>10 || first.end-first.start>0.35 || next.start-first.end<6) return [];
+  return [{a:Math.max(0,first.start-0.5), b:first.end+0.5, intro:true}];
+}
+
 export function lyricGaps(words,notes,duration) {
   words=words?.filter(w=>!w.pending);
   if(!words?.length) return [];
@@ -121,16 +127,16 @@ export function bindRoles(p) {
   };
   let gaps=[];
   $('gaps').onclick=()=>{
-    gaps=lyricGaps(p.words,p.allNotes,p.player.duration);
+    gaps=[...isolatedIntro(p.allNotes),...lyricGaps(p.words,p.allNotes,p.player.duration)];
     list();
     $('error').textContent=gaps.length?'Escucha antes de excluir. También puede haber una vocal larga o improvisación.':'No encontramos tramos largos sin letra con notas.';
   };
   function list(){
     $('list').replaceChildren();
-    for(const {a,b} of gaps) {
+    for(const {a,b,intro} of gaps) {
       if(draft.excluded?.some(s=>s.a<=a && s.b>=b)) continue;
       const line=document.createElement('div');
-      line.textContent='Sin letra · '+fmtTime(a)+' – '+fmtTime(b)+' ';
+      line.textContent=(intro?'Nota aislada al inicio · ':'Sin letra · ')+fmtTime(a)+' – '+fmtTime(b)+' ';
       if(p.player.hasVoice){
         const play=document.createElement('button');
         play.className='btn mini';play.textContent='▶ Oír';
@@ -188,7 +194,7 @@ export function bindRoles(p) {
     editing=null;
     p.player.pause();
     draft=cleanRoles(p.roles,p.player.duration);
-    gaps=[];
+    gaps=isolatedIntro(p.allNotes);
     $('gaps').hidden=!p.words?.length;
     const suggested=!draft.spans.length && p.hints?.length>=2;
     $('choices').hidden=$('hint').hidden=!suggested;

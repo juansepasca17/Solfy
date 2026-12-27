@@ -90,16 +90,37 @@ class Packager {
   }
 
   /** Construye el .solfy de una canción lista. */
-  exportSong(id, { includeVocals = true } = {}) {
+  exportSong(id, { includeVocals = true, selection = null } = {}) {
     const song = this.library.song(id);
     if (!song || song.status !== 'ready') throw new Error('La canción no está lista');
     const dir = this.library.dir(id);
     const files = {};
-    for (const f of JSON_FILES) {
-      const p = path.join(dir, f);
-      if (fs.existsSync(p)) files[f] = [strToU8(fs.readFileSync(p, 'utf8')), { level: 6 }];
+    let title = song.title;
+    if (selection) {
+      const suffix = [1, 2, 3, 4].includes(selection.voice) ? ` (voz ${selection.voice})` : ' (selección)';
+      title = title.slice(0, 120 - suffix.length) + suffix;
+      const notes = sanitizeNotes(selection.notes).map(({ voice, ...note }) => note);
+      if (!notes.length) throw new Error('No hay notas para exportar');
+      const meta = sanitizeMeta(JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')));
+      const pitches = notes.map(({ freq }) => Math.round(69 + 12 * Math.log2(freq / 440)));
+      const midi = buildMidi(notes, { title, tuningCents: meta.tuning_offset_cents });
+      meta.title = title;
+      meta.range = { low: Math.min(...pitches), high: Math.max(...pitches) };
+      meta.lyrics = false;
+      const encoded = [strToU8(JSON.stringify(notes)), { level: 6 }];
+      files['notes.json'] = encoded;
+      files['notes_learning.json'] = encoded;
+      files['meta.json'] = [strToU8(JSON.stringify(meta)), { level: 6 }];
+      files['melody.mid'] = [new Uint8Array(midi), { level: 0 }];
+      files['melody_learning.mid'] = files['melody.mid'];
+    } else {
+      for (const f of JSON_FILES) {
+        const p = path.join(dir, f);
+        if (fs.existsSync(p)) files[f] = [strToU8(fs.readFileSync(p, 'utf8')), { level: 6 }];
+      }
     }
     for (const f of BINARY_FILES) {
+      if (selection && f !== 'instrumental.ogg') continue;
       if (f === 'vocals.ogg' && !includeVocals) continue;
       const p = path.join(dir, f);
       if (fs.existsSync(p)) files[f] = [new Uint8Array(fs.readFileSync(p)), { level: 0 }]; // ogg/mid ya vienen comprimidos o son chicos
@@ -107,10 +128,10 @@ class Packager {
     const manifest = {
       app: 'solfy',
       format: FORMAT,
-      id,
-      title: song.title,
+      id: selection ? crypto.randomUUID() : id,
+      title,
       duration: song.duration || 0,
-      hasLyrics: !!song.hasLyrics,
+      hasLyrics: !selection && !!song.hasLyrics,
       source: song.source || 'audio',
       exportedBy: `Solfy ${this.appVersion}`,
       exported: new Date().toISOString(),

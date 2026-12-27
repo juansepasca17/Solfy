@@ -16,9 +16,9 @@ Elige una fila. Lee solo el primer archivo pertinente. La flecha indica qué seg
 | pantalla | JS/practice.js _lyricClock → app/renderer/index.html #lyric-clock | humo LYRIC_UI y REVIEW | Pegar, guardar, reabrir, comprobar línea y deshacer. |
 | paquetes | LIB/package.js sanitizeJsonFile → LIB/library.js saveLyrics | package.test.js | Original idéntico, borrador privado, paquete antiguo válido. |
 | editor | JS/editor.js _down y _move → JS/practice.js _setNotes | editor.test.mjs y silabas.test.mjs | Bordes, alta, borrado, límites, deshacer, reabrir. |
-| voces | JS/roles.js selectVoice → JS/chorus.js | chorus.test.mjs, humo CHORUS | Separar alternancia y simultaneidad. Revisar coros a oído. |
+| voces | JS/editor.js assignVoice → JS/practice.js _practiceNotes → JS/chorus.js simultaneous | editor.test.mjs, scripts/bench_duet13.py, humo VOICES | Separar asignación manual, coros por tiempo y seguimiento automático. Reabrir y exportar una sola voz. |
 | midi | LIB/midi.js → app/main.js | midi.test.js y exportación | Reimportar y contar notas ajenas a la voz elegida. |
-| motor | PY/cli.py _run → PY/pitch.py o PY/notes.py | test_pitch.py, test_notes.py, scripts/eval.py | Comparar F1 ±50 ms y ±50 cents con y sin letra. |
+| motor | PY/cli.py _run → PY/pitch.py o PY/notes.py | scripts/bench_lyrics13.py, test_pitch.py, test_notes.py | Comparar F1 ±50 ms y ±50 cents. Reusar curvas y tiempos guardados en los ensayos. |
 | audio | PY/audio_io.py → LIB/engine-runner.js | test_audio_io.py, engine-runner.test.js, humo FORMATS | Cola, cancelación, formatos, límites CPU/GPU. |
 | micro | JS/pitch-worklet.js → dsp/yin.rs o JS/mic.js | pitch.test.js, humo DSP | Paridad, silencio y latencia física por separado. |
 | informe | JS/song-report.js → JS/compare-take.js | song-report.test.mjs, compare.test.mjs, humo COMPARE | Mediana absoluta, repaso, referencia vocal válida. |
@@ -34,7 +34,7 @@ Elige una fila. Lee solo el primer archivo pertinente. La flecha indica qué seg
 1. Define una pregunta y una prueba de salida. Ejemplo · ¿una edición de la primera palabra borra las demás? Verificar con reloj.test.mjs.
 2. Ubica el símbolo con `./scripts/foco.ps1 zona app/renderer/js/silabas.js corregirLetra -Cantidad 15`. Usa coincidencia literal específica. Identifica los 1–2 rangos por archivo y línea. No abras archivos completos ni hagas búsquedas globales.
 3. Modifica una función o contrato. Si el archivo tiene 30 000 líneas, numera bloques por función o sección y guarda el próximo bloque. Consulta el segundo rango solo si hay dependencia o fallo concreto.
-4. Ejecuta `./scripts/foco.ps1 test app/test/reloj.test.mjs`. Amplía a `test` y `check` cuando cambie un contrato. Devuelve el cambio exacto, la prueba y el límite. Evita repetir código intacto o registros completos.
+4. Agrupa cambios relacionados y ejecuta una prueba puntual al cerrar el bloque, por ejemplo `./scripts/foco.ps1 test app/test/reloj.test.mjs`. Adelántala si hay riesgo de pérdida de datos o un fallo que aislar. Reserva la suite completa para integraciones grandes y antes de publicar. Reutiliza resultados si el código, los datos y el entorno relevantes siguen iguales. Devuelve el cambio exacto, la prueba y el límite. Evita repetir código intacto o registros completos.
 5. Al cerrar cada tarea sustituye docs/RELEVO.md por cinco líneas. Hazlo también antes de compactar o cambiar de modelo. Ciclo de Astra · tarea, prueba, relevo, compactación si procede. No dependas de un umbral automático de tokens.
 
 ## Bloc de notas de cinco líneas
